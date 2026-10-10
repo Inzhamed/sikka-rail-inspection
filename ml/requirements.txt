@@ -1,0 +1,7 @@
+# GPU build of PyTorch (adjust cu126 to your CUDA version, or drop the index for CPU):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+ultralytics>=8.3
+onnx>=1.16
+onnxruntime>=1.19
+onnxslim>=0.1
+pyyaml>=6

@@ -1,0 +1,47 @@
+{
+  "weights": "yolov8x-80ep-aug.pt",
+  "split": "test",
+  "images": 184,
+  "precision": 0.9393,
+  "recall": 0.9583,
+  "mAP50": 0.9776,
+  "mAP50_95": 0.7204,
+  "defect_classes_only": {
+    "precision": 0.9285,
+    "recall": 0.9444,
+    "mAP50": 0.9718,
+    "mAP50_95": 0.6295
+  },
+  "per_class": {
+    "Healthy": {
+      "precision": 0.9716,
+      "recall": 1.0,
+      "mAP50": 0.9948,
+      "mAP50_95": 0.9932
+    },
+    "Joint": {
+      "precision": 0.9418,
+      "recall": 1.0,
+      "mAP50": 0.995,
+      "mAP50_95": 0.6438
+    },
+    "SSquats": {
+      "precision": 0.8937,
+      "recall": 0.9347,
+      "mAP50": 0.9725,
+      "mAP50_95": 0.7774
+    },
+    "Squats": {
+      "precision": 0.9501,
+      "recall": 0.8986,
+      "mAP50": 0.948,
+      "mAP50_95": 0.4673
+    }
+  },
+  "speed_ms_per_image": {
+    "preprocess": 2.47,
+    "inference": 38.61,
+    "loss": 0.0,
+    "postprocess": 0.82
+  }
+}

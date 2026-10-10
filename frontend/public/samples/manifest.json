@@ -1,0 +1,42 @@
+[
+  {
+    "file": "squats-1.jpg",
+    "title": "Squat",
+    "hint": "Test set \u00b7 labelled Squat"
+  },
+  {
+    "file": "squats-2.jpg",
+    "title": "Squat",
+    "hint": "Test set \u00b7 labelled Squat"
+  },
+  {
+    "file": "ssquats-1.jpg",
+    "title": "Squat cluster",
+    "hint": "Test set \u00b7 labelled Squat cluster"
+  },
+  {
+    "file": "ssquats-2.jpg",
+    "title": "Squat cluster",
+    "hint": "Test set \u00b7 labelled Squat cluster"
+  },
+  {
+    "file": "joint-1.jpg",
+    "title": "Rail joint",
+    "hint": "Test set \u00b7 labelled Rail joint"
+  },
+  {
+    "file": "joint-2.jpg",
+    "title": "Rail joint",
+    "hint": "Test set \u00b7 labelled Rail joint"
+  },
+  {
+    "file": "healthy-1.jpg",
+    "title": "Healthy rail",
+    "hint": "Test set \u00b7 labelled Healthy"
+  },
+  {
+    "file": "field-1.jpg",
+    "title": "Field photo (colour)",
+    "hint": "Colour side view \u00b7 model finds: Joint"
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "weights": "yolov8m-adamw-800.pt",
+  "split": "test",
+  "images": 184,
+  "precision": 0.9801,
+  "recall": 0.9298,
+  "mAP50": 0.9746,
+  "mAP50_95": 0.6894,
+  "defect_classes_only": {
+    "precision": 0.9818,
+    "recall": 0.9127,
+    "mAP50": 0.9685,
+    "mAP50_95": 0.59
+  },
+  "per_class": {
+    "Healthy": {
+      "precision": 0.975,
+      "recall": 0.9811,
+      "mAP50": 0.9931,
+      "mAP50_95": 0.9879
+    },
+    "Joint": {
+      "precision": 0.9937,
+      "recall": 1.0,
+      "mAP50": 0.995,
+      "mAP50_95": 0.5808
+    },
+    "SSquats": {
+      "precision": 1.0,
+      "recall": 0.8824,
+      "mAP50": 0.974,
+      "mAP50_95": 0.719
+    },
+    "Squats": {
+      "precision": 0.9516,
+      "recall": 0.8557,
+      "mAP50": 0.9365,
+      "mAP50_95": 0.4701
+    }
+  },
+  "speed_ms_per_image": {
+    "preprocess": 3.81,
+    "inference": 23.99,
+    "loss": 0.0,
+    "postprocess": 0.91
+  }
+}

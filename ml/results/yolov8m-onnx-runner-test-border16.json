@@ -1,0 +1,42 @@
+{
+  "runner": "backend ONNX Runtime (CPU)",
+  "onnx": "../backend/models/defects.onnx",
+  "split": "test",
+  "resize": "stretch",
+  "border_px": 16,
+  "images": 184,
+  "precision": 0.9428,
+  "recall": 0.9174,
+  "mAP50": 0.9705,
+  "mAP50_95": 0.7259,
+  "per_class": {
+    "Healthy": {
+      "precision": 0.9432,
+      "recall": 1.0,
+      "mAP50": 0.9941,
+      "mAP50_95": 0.9941
+    },
+    "Joint": {
+      "precision": 0.9159,
+      "recall": 1.0,
+      "mAP50": 0.995,
+      "mAP50_95": 0.6658
+    },
+    "SSquats": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "mAP50": 0.9553,
+      "mAP50_95": 0.7836
+    },
+    "Squats": {
+      "precision": 0.9122,
+      "recall": 0.8696,
+      "mAP50": 0.9376,
+      "mAP50_95": 0.4603
+    }
+  },
+  "cpu_ms_per_image": {
+    "mean": 197.9,
+    "p95": 202.1
+  }
+}

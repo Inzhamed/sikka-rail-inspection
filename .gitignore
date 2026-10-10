@@ -1,0 +1,39 @@
+# Secrets: never commit real credentials
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Models: the two deployed ONNX files in backend/models are committed. PyTorch
+# checkpoints and the YOLOv8m comparison models are GitHub release assets (see ml/README.md).
+backend/models/*
+!backend/models/rails.onnx
+!backend/models/defects.onnx
+ml/weights/
+ml/runs/
+
+# Evaluation output: JSON reports are committed, Ultralytics run folders are not.
+ml/results/*/
+ml/results/dataset.yaml
+
+# Desktop builds
+desktop/build/
+desktop/dist/
+*.spec
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,7 @@
+# Lint settings for ml/ and desktop/ (backend/ has its own in pyproject.toml).
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv", "**/.venv"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

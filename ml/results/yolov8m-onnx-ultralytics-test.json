@@ -1,0 +1,47 @@
+{
+  "weights": "../backend/models/defects.onnx",
+  "split": "test",
+  "images": 184,
+  "precision": 0.9226,
+  "recall": 0.92,
+  "mAP50": 0.9452,
+  "mAP50_95": 0.6719,
+  "defect_classes_only": {
+    "precision": 0.9091,
+    "recall": 0.8983,
+    "mAP50": 0.9291,
+    "mAP50_95": 0.565
+  },
+  "per_class": {
+    "Healthy": {
+      "precision": 0.9631,
+      "recall": 0.985,
+      "mAP50": 0.9935,
+      "mAP50_95": 0.9926
+    },
+    "Joint": {
+      "precision": 0.9128,
+      "recall": 1.0,
+      "mAP50": 0.995,
+      "mAP50_95": 0.6264
+    },
+    "SSquats": {
+      "precision": 0.968,
+      "recall": 0.8399,
+      "mAP50": 0.9626,
+      "mAP50_95": 0.6999
+    },
+    "Squats": {
+      "precision": 0.8464,
+      "recall": 0.8551,
+      "mAP50": 0.8297,
+      "mAP50_95": 0.3686
+    }
+  },
+  "speed_ms_per_image": {
+    "preprocess": 1.55,
+    "inference": 203.49,
+    "loss": 0.0,
+    "postprocess": 0.92
+  }
+}
