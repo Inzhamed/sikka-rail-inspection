@@ -1,6 +1,6 @@
 # Critique of the first 2026 version
 
-Reviewed from the code and screenshots of commit `f627d81`, before the redesign. Contrast ratios are computed (WCAG 2.x).
+Reviewed from the code and screenshots of commit `88e0c77`, before the redesign. Contrast ratios are computed (WCAG 2.x).
 
 
 **Overall:** honest content and a real working product, wrapped in a kit that hides both. The biggest opportunity is making the photo the interface.
