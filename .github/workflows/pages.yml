@@ -1,4 +1,5 @@
-# Publishes the website to GitHub Pages, only from commits on main that passed CI.
+# Publishes the website to GitHub Pages, only from commits on main that passed CI. A run started by hand, for example
+# after a change of API_URL, checks that first.
 # Before the first run: set Pages > Source to "GitHub Actions", and add the repository variable API_URL
 # (Settings > Secrets and variables > Actions > Variables), e.g. https://sikka-api.onrender.com/api
 name: Deploy website
@@ -11,6 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -29,7 +31,16 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - name: Stop if CI has not passed for this commit
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: .
+        run: |
+          result=$(gh run list --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
+          test "$result" = success || { echo "::error::The last CI run of $GITHUB_SHA on main: ${result:-none, or still running}"; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Stop if the API address is missing
@@ -37,7 +48,7 @@ jobs:
         run: test -n "$API_URL" || { echo "::error::Set the repository variable API_URL first"; exit 1; }
         env:
           API_URL: ${{ vars.API_URL }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -49,7 +60,7 @@ jobs:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           VITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist
 
@@ -61,4 +72,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
