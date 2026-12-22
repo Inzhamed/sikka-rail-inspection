@@ -3,24 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rail View Guardian · AI rail defect detection</title>
-    <meta
-      name="description"
-      content="Detect rail defects from inspection photos with computer vision, map them and follow repairs. PFC internship project at CDTA, rebuilt in 2026."
-    />
+    <!-- Before the stylesheet, so the first paint already has the right theme. Same key as src/app/theme.tsx. -->
+    <script>
+      try {
+        const theme = localStorage.getItem("sikka.theme");
+        const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      } catch {
+        // Storage is blocked: light is fine.
+      }
+    </script>
+    <!-- route-head: title, description, canonical and Open Graph tags, written per route by build/route-pages.ts -->
     <meta name="author" content="Hamed Abdelaziz Inezarene" />
-    <meta property="og:title" content="Rail View Guardian · AI rail defect detection" />
-    <meta
-      property="og:description"
-      content="Two-stage YOLOv8 pipeline (rail localisation + defect detection) with a maintenance dashboard. Try the live demo."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="__SITE_URL__" />
-    <meta property="og:image" content="__SITE_URL__og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#EDF0F1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17212B" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/src/assets/fonts/dinish.woff2" as="font" type="font/woff2" crossorigin />
   </head>
 
   <body>

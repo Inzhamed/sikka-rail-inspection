@@ -1,45 +1,48 @@
-# Rail View Guardian
+# Sikka: rail defect detection from photos
 
-**AI-assisted rail defect detection, from an inspection photo to a repair report.**
+**Find rail damage in a photo. Follow the repair on a map.**
 
-[![CI](https://github.com/Inzhamed/rail-view-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/Inzhamed/rail-view-guardian/actions/workflows/ci.yml)
-![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
-![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
-![React + TypeScript](https://img.shields.io/badge/react-typescript-61dafb)
+<!-- After the first deployment, uncomment the demo link and the CI badge below.
+**[Open the demo](https://inzhamed.github.io/sikka-rail-inspection/)** (no sign-up)
 
-**[Live demo](https://inzhamed.github.io/rail-view-guardian/)** (no sign-up) ·
-[Model card](ml/README.md) · [API](backend/README.md) · [Desktop app](desktop/README.md)
+[![CI](https://github.com/Inzhamed/sikka-rail-inspection/actions/workflows/ci.yml/badge.svg)](https://github.com/Inzhamed/sikka-rail-inspection/actions/workflows/ci.yml)
+-->
 
-![Dashboard](docs/screenshots/dashboard.png)
+![The landing page: a strip of rail photos with the damage marked in each](docs/screenshots/landing.png)
 
-A two-stage computer-vision pipeline finds the rail in a photo and detects **squats**, **squat
-clusters** and **rail joints** on the rail head. Every defect lands on a map of the network with
-its photo, and maintenance teams take it from there: schedule, repair, add notes, file a report.
+Sikka marks squats (small depressions caused by repeated wheel contact) and rail joints in photos of
+the rail surface. Each finding you save goes on a map of Algeria's rail network with its photo,
+severity, notes and repair reports.
 
-Started as my end-of-cycle project (PFC) during an internship at **CDTA** (Centre de
-Développement des Technologies Avancées) in 2025 with a team of five USTHB students, and rebuilt
-in 2026 as one tested, deployable system.
+It began in 2025 as the end-of-cycle project (PFC) of a team of five USTHB students, on internship at
+CDTA in Algiers. I rebuilt it in 2026: the API, the web app, the desktop tool and the way the models
+are measured. The name is Arabic for the track (سكة), short for *sikkat hadid*, the railway.
 
-## Highlights
+**In a minute, for engineers**
 
-- **0.989 mAP@50 / 0.739 mAP@50-95** on 184 held-out test images, measured with the exact code
-  the API runs ([model card](ml/README.md)).
-- **3M-parameter model, ~35 ms per image on a laptop CPU**: no GPU and no PyTorch on the server.
-- **Measured, not assumed**: re-scoring every 2025 experiment on the untouched test set showed the
-  smallest model (YOLOv8n) beating the YOLOv8m we shipped (0.989 vs 0.970 mAP@50) at 3× the speed.
-- **Train/serve mismatches found and fixed**: grayscale input, rail crop only where it helps,
-  and a validation-tuned border that recovered +3 pts mAP@50 for the 2025 model.
-- **Secure by default**: JWT roles, rate limiting, a sandboxed public demo whose data expires
-  after 24 h, unguessable image URLs, 50 backend tests in CI.
+- Two YOLOv8n models run one after the other in a FastAPI service, on CPU with ONNX Runtime. No
+  PyTorch on the server.
+- Measuring the 2025 models again showed we had picked the wrong one. The smallest already led in our
+  own validation logs. It scores 0.988 against 0.973 mAP50 on the same 175 test photos, and takes
+  35 ms against 198 ms per photo on the same laptop.
+- Nine of the 184 test photos turned out to be [in the training set too](ml/results/duplicates.json), so
+  those scores leave them out. The [results](#results) add a stricter test, on footage held out in whole
+  blocks.
+- The demo opens on stored results, so it also works while a free server sleeps. Visitors see sample
+  records and their own, and what they save is deleted after 24 hours.
+
+[Model card](ml/README.md) | [API](backend/README.md) | [Desktop tool](desktop/README.md) | [Brand and voice](docs/brand.md)
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/screenshots/detect.png" alt="Detect page"></td>
-    <td><img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on a phone"></td>
+    <td width="40%"><img src="docs/screenshots/inspect.png" alt="Inspect: a rail photo with a squat marked, the verdict beside it"></td>
+    <td width="40%"><img src="docs/screenshots/map.png" alt="Map: sample defects on Algeria's rail network, worst first in the list"></td>
+    <td><img src="docs/screenshots/phone.png" alt="The same result on a phone"></td>
   </tr>
   <tr>
-    <td>Detect: the rail is found, cropped and turned upright, then the joint is detected.</td>
-    <td>Works on phones.</td>
+    <td>Inspect: what was found, and where in the photo.</td>
+    <td>Map: sample records, worst first.</td>
+    <td>On a phone.</td>
   </tr>
 </table>
 
@@ -47,71 +50,106 @@ in 2026 as one tested, deployable system.
 
 ```mermaid
 flowchart LR
-    subgraph Clients
-        W[Web dashboard<br/>React + TypeScript]
-        D[Desktop field tool<br/>PySide6]
+    subgraph Site["Static site"]
+        W["Web app<br/>draws boxes on the photo"]
+        S["Stored demo<br/>8 results, sample records"]
     end
-    subgraph API[FastAPI on CPU]
-        R[Rail localiser<br/>YOLOv8n] --> P[Crop, rotate,<br/>grayscale, pad]
-        P --> M[Defect detector<br/>YOLOv8n]
+    D["Desktop field tool"]
+    subgraph API["FastAPI on CPU"]
+        G["Checks<br/>size, format, limits"] --> Q["Bounded queue<br/>one photo at a time"]
+        Q --> R["Rail model<br/>find, crop, turn upright"]
+        R --> M["Defect model<br/>grayscale, gray border"]
+        M --> F["Boxes as fractions<br/>of the original photo"]
     end
-    W -- photo --> R
-    D -- photo --> R
-    M -- detections --> DB[(MongoDB<br/>defects, photos,<br/>reports, users)]
-    DB --> W
+    S -->|works while the API sleeps| W
+    W -->|photo| G
+    D -->|photo| G
+    Q -->|full| B["503 and Retry-After"]
+    F -->|result| W
+    F -->|result| D
+    F --> DB[("MongoDB<br/>photo, thumbnail,<br/>defects, reports")]
 ```
 
-1. **Capture**: a photo is uploaded from the web app or the desktop field tool.
-2. **Find the rail**: colour photos go through a YOLOv8n rail localiser; the crop is turned
-   upright to match the training images. Grayscale close-ups skip this step.
-3. **Detect defects**: a YOLOv8n defect detector runs with ONNX Runtime on the grayscale rail head.
-4. **Act on it**: the technician places the defect on the map and saves it. Status changes,
-   notes and repair reports are tracked per defect.
+1. **Find the rail.** In colour photos, a first model locates the rail, crops it and turns it upright.
+   Grayscale close-ups skip this step.
+2. **Mark what is on it.** A second model marks squats, squat clusters and joints. A joint is a normal
+   part of the track, so the app shows it as "Monitor", not as damage.
+3. **Draw it where it is.** The API returns boxes as fractions of the original photo, so any client can
+   draw them at any size.
+4. **Follow the repair.** Place the finding on the map, schedule the work, add notes, file a report.
 
 ## Results
 
-| Class | Precision | Recall | mAP@50 | mAP@50-95 |
-|---|---|---|---|---|
-| Squat | 0.970 | 0.925 | 0.971 | 0.473 |
-| Squat cluster (`SSquats`) | 1.000 | 0.960 | 0.995 | 0.836 |
-| Rail joint | 0.986 | 1.000 | 0.995 | 0.657 |
-| Healthy | 0.991 | 1.000 | 0.995 | 0.988 |
-| **All** | **0.987** | **0.971** | **0.989** | **0.739** |
+Scores run from 0 to 1. They cover the defect model on grayscale close-ups, not the step that finds
+the rail in a colour photo.
 
-These are scores on images from the same sources as the training data, and each source mostly
-carries one class; expect lower accuracy on photos from other cameras. Limitations and the full
-evaluation protocol are in the [model card](ml/README.md).
+| Test | Photos | mAP50 | mAP50-95 |
+|---|---|---|---|
+| Deployed model, without the 9 copies | 175<!-- score:test_dedup.images --> | **0.988**<!-- score:test_dedup.mAP50 --> (0.976 to 0.994) | 0.738<!-- score:test_dedup.mAP50_95 --> (0.712 to 0.767) |
+| Same model retrained, whole blocks of footage held out | 171<!-- score:strict_split.test.images --> | pending<!-- score:strict.mAP50 --> | pending<!-- score:strict.mAP50_95 --> |
+| Deployed model, all test photos, copies included | 184<!-- score:test_all.images --> | 0.989<!-- score:test_all.mAP50 --> | 0.738<!-- score:test_all.mAP50_95 --> |
 
-## v1 (2025) → v2 (2026)
+The ranges are 95% bootstrap intervals. With so few photos, small differences mean little.
 
-| | v1: PFC, 2025 | v2: rebuild, 2026 |
+**The weak number:** 0.465<!-- score:test_dedup.per_class.Squats.mAP50_95 --> mAP50-95 on squats. The
+model finds them but draws loose boxes around them.
+
+**Small against large.** On the 175 photos the small model leads the 2025 one by 0.014 mAP50 (interval
+0.002 to 0.033). On mAP50-95 the two can't be told apart. The clear gain is speed.
+
+**One gray border was worth 3 points.** The validation code padded every photo and the 2025 app did
+not. Adding a 16-pixel border took the 2025 model from 0.940 to 0.970 mAP50 on all 184 photos, with no
+retraining.
+
+**Speed.** With the settings the API uses (one thread), the defect model takes about 97 ms per photo on
+an i5-12450H laptop. With all cores it took 35 ms, against 198 ms for the 2025 model.
+
+The files behind these numbers are in [`ml/results/`](ml/results), and the
+[model card](ml/README.md) has per-class scores, the method and the error analysis.
+
+### What it gets wrong
+
+- The training and test photos come from the same few sources, and each source mostly shows one kind of
+  finding. Expect lower scores on photos from other cameras.
+- There is no labelled set of colour field photos, so accuracy on them is unknown.
+- It sometimes calls a squat cluster healthy. Large, faint damage is its hardest case.
+- Most of its false alarms are extra squat boxes on marks nobody labelled.
+- The dataset does not define the "squat cluster" label (`SSquats`). The name is our reading of it.
+- It has not been tested for safety decisions and does not replace an inspection.
+
+## 2025 and 2026
+
+| | 2025, team of five | 2026, rebuilt |
 |---|---|---|
-| Inference | Desktop app ran PyTorch locally | API runs ONNX Runtime on CPU; any client can upload |
-| Model | YOLOv8m, 26M params, scored on validation only | YOLOv8n, 3M params, chosen on the untouched test set |
-| Photos | Stayed on the PC that ran detection (broken on the web) | Stored with each defect, served by the API |
-| Security | No auth on the API; database password in source | JWT roles, rate limits, secrets only in env vars |
-| Map | Leaflet from a CDN, centered on Chicago; defect types did not match the model's classes | Algeria's rail network from OpenStreetMap; classes come from the API |
-| Quality | No tests | 50 backend tests, strict TypeScript, CI building Docker images |
+| Defect model | YOLOv8m, 26 million parameters | YOLOv8n, 3 million parameters, also trained in 2025 |
+| mAP50, same 175 photos | 0.973 | 0.988 |
+| Time per photo, same laptop, all cores | 198 ms | 35 ms |
+| Where it runs | On the inspector's PC, with PyTorch | In the API, with ONNX Runtime |
+| Photos | Stayed on the PC that made them | Stored with each defect |
+| Access | No sign-in on the API | Roles, rate limits, a demo that expires |
+| Map | Centred on Chicago | Algeria's rail network, from OpenStreetMap |
+| Tests | None | Automated tests and strict types |
 
 <details>
-<summary>The v1 dashboard</summary>
+<summary>The 2025 dashboard</summary>
 
-![v1 dashboard](docs/v1-dashboard.png)
+![The 2025 dashboard](docs/v1-dashboard.png)
 
 </details>
 
 ## Run it locally
 
-With Docker:
+With Docker, put a secret in a `.env` file at the repository root, then start everything:
 
 ```bash
+echo "JWT_SECRET=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" > .env
 docker compose up --build
 ```
 
-Dashboard at http://localhost:8080, API docs at http://localhost:8000/docs. Sign in with the
-`ADMIN_EMAIL` / `ADMIN_PASSWORD` from `docker-compose.yml`, or use the demo button.
+The site is at http://localhost:8080 and the API docs at http://localhost:8000/docs. Use the demo
+button. To sign in as staff, add `ADMIN_EMAIL` and `ADMIN_PASSWORD` to `.env` and start again.
 
-Without Docker (Python 3.11+, Node 20+, a MongoDB on localhost):
+Without Docker, you need Python 3.12, Node 22 and MongoDB on localhost:
 
 ```bash
 cd backend
@@ -128,31 +166,32 @@ npm install
 npm run dev
 ```
 
-Load the sample map data with `python -m app.seed --images <folder of test images>`. Seeded records
-are labelled *Sample data* in the app: real model outputs on test images, with simulated locations
-and follow-up.
+The [API guide](backend/README.md) covers settings, sample data and deployment.
 
 ## Repository
 
 ```
-backend/    FastAPI API, ONNX inference pipeline, tests, Dockerfile
-frontend/   React + TypeScript dashboard (Vite, Tailwind, shadcn/ui, Leaflet)
-desktop/    PySide6 field tool that talks to the API
-ml/         Evaluation, ONNX export, quantisation, parity checks, model card
-docs/       Screenshots and model plots
+backend/    FastAPI service, ONNX inference, tests
+frontend/   React and TypeScript web app
+desktop/    PySide6 field tool that uses the same API
+ml/         Evaluation, export, results and model card
+docs/       Brand guide, screenshots, model plots
 ```
 
 ## Credits
 
-- **2025 team (PFC, USTHB, internship at CDTA):** Hamed Abdelaziz Inezarene and teammates.
-- **Data:** rail images collected and labelled within CDTA's Roboflow workspace.
-- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), tiles
-  and the rail-network overlay.
-- Built on [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics),
+- **2025:** a team of five USTHB students, on internship at CDTA (Centre de Développement des
+  Technologies Avancées).
+- **2026:** rebuilt by [Hamed Abdelaziz Inezarene](https://github.com/Inzhamed).
+- **Data:** rail photos collected and labelled in CDTA's Roboflow workspace. The dataset is private;
+  this repository holds 8 sample photos.
+- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.
+- **Built with** [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics),
   [ONNX Runtime](https://onnxruntime.ai), [FastAPI](https://fastapi.tiangolo.com),
-  [shadcn/ui](https://ui.shadcn.com) and [Leaflet](https://leafletjs.com).
+  [Leaflet](https://leafletjs.com) and [shadcn/ui](https://ui.shadcn.com).
+
+Sikka is a portfolio project. It is not affiliated with or endorsed by SNTF.
 
 ## License
 
-[AGPL-3.0](LICENSE). The detectors are trained with Ultralytics YOLOv8, which is AGPL-3.0, so
-this project uses the same license.
+[AGPL-3.0](LICENSE), because the detectors are trained with Ultralytics YOLOv8, which is AGPL-3.0.

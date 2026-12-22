@@ -1,22 +1,40 @@
-import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
-import path from "path";
+import path from "node:path";
+import { loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
+import { routePages } from "./build/route-pages";
 
-// https://vitejs.dev/config/
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, __dirname, "");
-  // "/" locally; set VITE_BASE_PATH=/rail-view-guardian/ when deploying to GitHub Pages.
-  const base = env.VITE_BASE_PATH || "/";
-  // Link previews (LinkedIn, X...) need absolute URLs in the Open Graph tags.
-  const siteUrl = env.VITE_SITE_URL || base;
+const withSlash = (url: string) => url.replace(/\/*$/, "/");
+
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, __dirname, "VITE_");
+  // "/" locally, /sikka-rail-inspection/ on GitHub Pages.
+  const base = withSlash(env.VITE_BASE_PATH || "/");
+  const siteUrl = env.VITE_SITE_URL ? withSlash(env.VITE_SITE_URL) : "";
+
+  if (command === "build" && siteUrl && !env.VITE_API_URL) {
+    throw new Error("VITE_SITE_URL is set but VITE_API_URL is not: the published site would have no API to call.");
+  }
+
   return {
-    plugins: [react(), { name: "site-url", transformIndexHtml: (html) => html.replaceAll("__SITE_URL__", siteUrl) }],
     base,
+    plugins: [react(), routePages({ base, siteUrl })],
     server: { port: 5173 },
-    resolve: {
-      alias: {
-        "@": path.resolve(__dirname, "./src"),
-      },
+    resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+    build: {
+      target: "es2022",
+      // Slower than esbuild and about 3% smaller, on every file.
+      minify: "terser",
+      // Without the polyfill, a browser too old for modulepreload only loses the head start.
+      modulePreload: { polyfill: false },
+    },
+    test: {
+      environment: "./src/test/environment.ts",
+      setupFiles: "./src/test/setup.ts",
+      css: false,
+      // Above the 5 s that queries wait, so a failure shows the page and not only "timed out".
+      testTimeout: 15_000,
+      restoreMocks: true,
     },
   };
 });

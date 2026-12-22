@@ -1,0 +1,18 @@
+/* DINish, SIL OFL 1.1 (assets/fonts/OFL.txt). Made by scripts/subset_font.py: upright, 400 to 600, English and French. */
+@font-face {
+  font-family: "DINish";
+  src: url("../assets/fonts/dinish.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Arial scaled to the width and height of DINish, so text does not move when the font arrives. */
+@font-face {
+  font-family: "DINish fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 90.9%;
+  ascent-override: 112.8%;
+  descent-override: 26.6%;
+  line-gap-override: 0%;
+}

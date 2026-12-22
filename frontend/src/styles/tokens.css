@@ -1,0 +1,63 @@
+/*
+ * Every colour in the app. Values are RGB channels, so Tailwind can add opacity: bg-primary/80.
+ * Contrast ratios and the reasons are in docs/design/system.md.
+ *
+ * Warm colours only ever mean "someone has to repair this". The interface itself never uses them.
+ */
+:root {
+  color-scheme: light;
+
+  --background: 237 240 241; /* #EDF0F1 Ballast: the page */
+  --foreground: 20 33 43; /* #14212B Ink: text, errors, icons */
+  --card: 255 255 255; /* #FFFFFF Paper: raised surfaces */
+  --muted: 225 230 232; /* #E1E6E8 Sunk: photo frames, wells */
+  --muted-foreground: 76 91 102; /* #4C5B66 Slate: secondary text */
+  --border: 203 211 215; /* #CBD3D7 Line: decorative dividers */
+  --input: 117 131 141; /* #75838D Control: borders of things you can use, 3:1 */
+  --primary: 18 64 143; /* #12408F Plate: main button, nameplate, selection */
+  --primary-foreground: 255 255 255; /* #FFFFFF */
+  --ring: 18 64 143; /* #12408F Links and focus */
+  --accent: 227 234 246; /* #E3EAF6 Tint: hover and selected rows */
+  --map-ground: 228 233 235; /* #E4E9EB */
+  --severity-critical: 168 18 28; /* #A8121C */
+  --severity-high: 207 71 17; /* #CF4711 */
+  --severity-medium: 238 154 43; /* #EE9A2B */
+  --severity-low: 18 64 143; /* #12408F */
+  --severity-resolved: 107 122 133; /* #6B7A85 */
+
+  /* Labels drawn on photos keep the light values in both themes, because photos do not change. */
+  --photo-critical: 168 18 28; /* #A8121C */
+  --photo-high: 207 71 17; /* #CF4711 */
+  --photo-medium: 238 154 43; /* #EE9A2B */
+  --photo-low: 18 64 143; /* #12408F */
+  --photo-healthy: 76 91 102; /* #4C5B66 */
+  --photo-ink: 20 33 43; /* #14212B, text on medium */
+
+  --radius-control: 6px; /* things you press */
+  --radius-float: 10px; /* things that float; only these have a shadow */
+  --shadow-float: 0 8px 28px rgb(20 33 43 / 0.18);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: 23 33 43; /* #17212B */
+  --foreground: 234 239 242; /* #EAEFF2 */
+  --card: 32 45 57; /* #202D39 */
+  --muted: 17 26 34; /* #111A22 */
+  --muted-foreground: 170 183 192; /* #AAB7C0 */
+  --border: 54 70 83; /* #364653 */
+  --input: 126 143 155; /* #7E8F9B */
+  --primary: 47 99 196; /* #2F63C4 */
+  --primary-foreground: 255 255 255; /* #FFFFFF */
+  --ring: 157 189 245; /* #9DBDF5 */
+  --accent: 36 57 90; /* #24395A */
+  --map-ground: 27 39 50; /* #1B2732 */
+  --severity-critical: 240 82 74; /* #F0524A */
+  --severity-high: 245 122 49; /* #F57A31 */
+  --severity-medium: 255 184 71; /* #FFB847 */
+  --severity-low: 157 189 245; /* #9DBDF5 */
+  --severity-resolved: 140 154 165; /* #8C9AA5 */
+
+  --shadow-float: 0 8px 28px rgb(0 0 0 / 0.45);
+}

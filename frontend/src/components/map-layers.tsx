@@ -1,38 +1,35 @@
-import { useEffect } from "react";
+import "@/styles/map.css";
 import { useQuery } from "@tanstack/react-query";
 import type { GeoJsonObject } from "geojson";
+import { useEffect } from "react";
 import { GeoJSON, TileLayer, useMap } from "react-leaflet";
-import { useTheme } from "@/components/theme-provider";
-
-/** Algeria's northern rail network. */
-export const DEFAULT_CENTER: [number, number] = [35.6, 3.2];
-export const DEFAULT_ZOOM = 6;
+import { queryKeys } from "@/lib/query-keys";
 
 /** Main and branch lines, simplified from OpenStreetMap (backend/scripts/simplify_rail_network.py). */
-function RailNetwork({ dark }: { dark: boolean }) {
+function RailNetwork() {
   const { data } = useQuery({
-    queryKey: ["rail-network"],
-    queryFn: () =>
-      fetch(`${import.meta.env.BASE_URL}rail-network.geojson`).then((r) => r.json() as Promise<GeoJsonObject>),
+    queryKey: queryKeys.railNetwork,
+    queryFn: async ({ signal }): Promise<GeoJsonObject> => {
+      const response = await fetch(`${import.meta.env.BASE_URL}rail-network.geojson`, { signal });
+      if (!response.ok) throw new Error(`rail-network.geojson: HTTP ${response.status}`);
+      return response.json();
+    },
     staleTime: Infinity,
   });
   if (!data) return null;
   return (
     <GeoJSON
-      key={dark ? "dark" : "light"}
       data={data}
       interactive={false}
-      style={(feature) => ({
-        color: dark ? "#a5b4fc" : "#4f46e5",
-        weight: feature?.properties?.usage === "main" ? 2.2 : 1.4,
-        opacity: dark ? 0.55 : 0.45,
-        dashArray: feature?.properties?.usage === "main" ? undefined : "4 4",
-      })}
+      style={(feature) => {
+        const main = feature?.properties?.usage === "main";
+        return { color: "rgb(var(--muted-foreground))", weight: main ? 2 : 1.25, dashArray: main ? undefined : "4 4" };
+      }}
     />
   );
 }
 
-/** Leaflet measures its container once; re-measure whenever the layout changes it. */
+/** Leaflet measures its container once; measure again whenever the layout changes it. */
 function AutoResize() {
   const map = useMap();
   useEffect(() => {
@@ -44,8 +41,6 @@ function AutoResize() {
 }
 
 export function BaseLayers() {
-  const { resolvedTheme } = useTheme();
-  // OpenStreetMap tiles; dark mode inverts the tile pane only (see index.css), not markers or rail lines.
   return (
     <>
       <TileLayer
@@ -53,7 +48,7 @@ export function BaseLayers() {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         maxZoom={19}
       />
-      <RailNetwork dark={resolvedTheme === "dark"} />
+      <RailNetwork />
       <AutoResize />
     </>
   );

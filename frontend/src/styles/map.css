@@ -1,0 +1,45 @@
+/* Imported with the map, so pages without one do not load it. */
+@import "leaflet/dist/leaflet.css";
+
+/* Leaflet numbers its layers up to 1000. This keeps them inside the map, below menus, drawers and toasts. */
+.map-frame {
+  position: relative;
+  isolation: isolate;
+}
+.leaflet-container {
+  font: inherit;
+  background: rgb(var(--map-ground));
+}
+.leaflet-control-attribution {
+  font-size: 11px;
+}
+.leaflet-tile-pane {
+  filter: grayscale(1);
+}
+.dark .leaflet-tile-pane {
+  filter: grayscale(1) invert(1) brightness(0.9) contrast(0.85);
+}
+.leaflet-container .leaflet-control-attribution,
+.leaflet-container .leaflet-bar a {
+  background: rgb(var(--card));
+  color: rgb(var(--foreground));
+  border-color: rgb(var(--border));
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: rgb(var(--ring));
+}
+.leaflet-container .leaflet-tooltip {
+  background: rgb(var(--card));
+  color: rgb(var(--foreground));
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-float);
+}
+.leaflet-container .leaflet-tooltip::before {
+  display: none;
+}
+/* Leaflet draws a white square behind div icons by default. */
+.leaflet-container .severity-marker {
+  background: none;
+  border: 0;
+}
