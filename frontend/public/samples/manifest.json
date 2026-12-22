@@ -8,8 +8,8 @@
     "location": {
       "lat": 36.13309,
       "lng": 5.36505,
-      "trackId": "DZ-07",
-      "kmMarker": 306.2
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Sétif",
     "result": {
@@ -52,9 +52,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.5,
-        "defects": 105.2,
-        "total": 109.1
+        "rail": 3.7,
+        "defects": 145.4,
+        "total": 152.6
       }
     }
   },
@@ -67,8 +67,8 @@
     "location": {
       "lat": 36.29137,
       "lng": 2.26784,
-      "trackId": "DZ-04",
-      "kmMarker": 118.9
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Khemis Miliana",
     "result": {
@@ -111,9 +111,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.2,
-        "defects": 108.3,
-        "total": 112.2
+        "rail": 4.0,
+        "defects": 142.0,
+        "total": 148.7
       }
     }
   },
@@ -126,8 +126,8 @@
     "location": {
       "lat": 36.70259,
       "lng": 4.10679,
-      "trackId": "DZ-06",
-      "kmMarker": 107.4
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Tizi Ouzou",
     "result": {
@@ -170,9 +170,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.9,
-        "defects": 105.0,
-        "total": 110.1
+        "rail": 3.2,
+        "defects": 134.8,
+        "total": 140.9
       }
     }
   },
@@ -185,8 +185,8 @@
     "location": {
       "lat": 34.78,
       "lng": 0.14449,
-      "trackId": "DZ-02",
-      "kmMarker": 174.6
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Saïda",
     "result": {
@@ -229,9 +229,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.6,
-        "defects": 105.3,
-        "total": 109.9
+        "rail": 2.5,
+        "defects": 136.6,
+        "total": 141.1
       }
     }
   },
@@ -244,8 +244,8 @@
     "location": {
       "lat": 36.23783,
       "lng": 7.93774,
-      "trackId": "DZ-10",
-      "kmMarker": 102.3
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Souk Ahras",
     "result": {
@@ -288,9 +288,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.4,
-        "defects": 105.1,
-        "total": 109.2
+        "rail": 3.4,
+        "defects": 147.2,
+        "total": 153.0
       }
     }
   },
@@ -303,8 +303,8 @@
     "location": {
       "lat": 35.75191,
       "lng": 4.54932,
-      "trackId": "DZ-07",
-      "kmMarker": 63.8
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near M'Sila",
     "result": {
@@ -347,9 +347,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.4,
-        "defects": 105.4,
-        "total": 109.5
+        "rail": 3.2,
+        "defects": 138.4,
+        "total": 145.2
       }
     }
   },
@@ -362,8 +362,8 @@
     "location": {
       "lat": 33.17968,
       "lng": 6.06445,
-      "trackId": "DZ-08",
-      "kmMarker": 208.5
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Touggourt",
     "result": {
@@ -394,9 +394,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 2.7,
-        "defects": 104.7,
-        "total": 109.0
+        "rail": 4.0,
+        "defects": 149.6,
+        "total": 156.2
       }
     }
   },
@@ -409,8 +409,8 @@
     "location": {
       "lat": 31.67465,
       "lng": -2.18804,
-      "trackId": "DZ-00",
-      "kmMarker": 611.7
+      "trackId": "",
+      "kmMarker": null
     },
     "place": "near Béchar",
     "result": {
@@ -458,9 +458,9 @@
       ],
       "timingsMs": {
         "queue": 0.0,
-        "rail": 102.4,
-        "defects": 106.2,
-        "total": 210.6
+        "rail": 148.5,
+        "defects": 168.9,
+        "total": 321.0
       }
     }
   }

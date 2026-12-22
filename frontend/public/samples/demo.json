@@ -12,8 +12,8 @@
       "location": {
         "lat": 36.73603,
         "lng": 3.11777,
-        "trackId": "DZ-05",
-        "kmMarker": 11.4
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/squats-1.webp",
       "detectedAt": "2026-12-21T14:24:00Z",
@@ -75,8 +75,8 @@
       "location": {
         "lat": 36.46598,
         "lng": 2.75557,
-        "trackId": "DZ-05",
-        "kmMarker": 52.8
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/joint-1.webp",
       "detectedAt": "2026-12-20T16:48:00Z",
@@ -132,8 +132,8 @@
       "location": {
         "lat": 35.62538,
         "lng": -0.5903,
-        "trackId": "DZ-01",
-        "kmMarker": 407.2
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/ssquats-1.webp",
       "detectedAt": "2026-12-19T15:36:00Z",
@@ -189,8 +189,8 @@
       "location": {
         "lat": 36.33126,
         "lng": 6.66067,
-        "trackId": "DZ-09",
-        "kmMarker": 455.6
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/squats-2.webp",
       "detectedAt": "2026-12-18T09:36:00Z",
@@ -251,8 +251,8 @@
       "location": {
         "lat": 36.83896,
         "lng": 7.75305,
-        "trackId": "DZ-10",
-        "kmMarker": 9.7
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/field-1.webp",
       "detectedAt": "2026-12-17T13:12:00Z",
@@ -313,8 +313,8 @@
       "location": {
         "lat": 36.142,
         "lng": 5.48798,
-        "trackId": "DZ-07",
-        "kmMarker": 317.5
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/ssquats-2.webp",
       "detectedAt": "2026-12-16T16:48:00Z",
@@ -375,8 +375,8 @@
       "location": {
         "lat": 35.60789,
         "lng": 6.23583,
-        "trackId": "DZ-08",
-        "kmMarker": 121.9
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/squats-1.webp",
       "detectedAt": "2026-12-15T10:48:00Z",
@@ -448,8 +448,8 @@
       "location": {
         "lat": 36.19438,
         "lng": 1.3894,
-        "trackId": "DZ-03",
-        "kmMarker": 214.3
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/joint-2.webp",
       "detectedAt": "2026-12-13T14:24:00Z",
@@ -510,8 +510,8 @@
       "location": {
         "lat": 34.85014,
         "lng": -1.37786,
-        "trackId": "DZ-01",
-        "kmMarker": 561.0
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/squats-2.webp",
       "detectedAt": "2026-12-11T09:36:00Z",
@@ -567,8 +567,8 @@
       "location": {
         "lat": 35.15755,
         "lng": -0.69323,
-        "trackId": "DZ-01",
-        "kmMarker": 498.1
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/ssquats-1.webp",
       "detectedAt": "2026-12-08T16:48:00Z",
@@ -634,8 +634,8 @@
       "location": {
         "lat": 34.90361,
         "lng": 5.74188,
-        "trackId": "DZ-08",
-        "kmMarker": 196.4
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/joint-1.webp",
       "detectedAt": "2026-12-05T12:00:00Z",
@@ -701,8 +701,8 @@
       "location": {
         "lat": 35.35922,
         "lng": 8.18686,
-        "trackId": "DZ-10",
-        "kmMarker": 239.8
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/ssquats-2.webp",
       "detectedAt": "2026-12-02T14:24:00Z",
@@ -763,8 +763,8 @@
       "location": {
         "lat": 36.42807,
         "lng": 3.86499,
-        "trackId": "DZ-06",
-        "kmMarker": 118.6
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/squats-1.webp",
       "detectedAt": "2026-11-27T10:48:00Z",
@@ -841,8 +841,8 @@
       "location": {
         "lat": 36.02054,
         "lng": 4.744,
-        "trackId": "DZ-07",
-        "kmMarker": 243.7
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/field-1.webp",
       "detectedAt": "2026-11-20T14:24:00Z",
@@ -913,8 +913,8 @@
       "location": {
         "lat": 35.78216,
         "lng": 0.60972,
-        "trackId": "DZ-03",
-        "kmMarker": 291.2
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/ssquats-1.webp",
       "detectedAt": "2026-11-13T09:36:00Z",
@@ -985,8 +985,8 @@
       "location": {
         "lat": 34.72525,
         "lng": 3.2574,
-        "trackId": "DZ-05",
-        "kmMarker": 286.5
+        "trackId": "",
+        "kmMarker": null
       },
       "thumbnailId": "static:thumbs/squats-2.webp",
       "detectedAt": "2026-11-04T15:36:00Z",

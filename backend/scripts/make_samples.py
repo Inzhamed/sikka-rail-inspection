@@ -26,7 +26,7 @@ from app.defect_classes import CLASS_INFO  # noqa: E402
 from app.images import THUMBNAIL_SIDE, shrink  # noqa: E402
 from app.inference.photo import read_photo  # noqa: E402
 from app.inference.pipeline import InspectionPipeline  # noqa: E402
-from app.samples import SAMPLES_DIR, build_samples, track_id  # noqa: E402
+from app.samples import SAMPLES_DIR, build_samples  # noqa: E402
 from app.schemas import defect_detail, inspection_result, report_out  # noqa: E402
 
 PUBLIC_DIR = BACKEND_DIR.parent / "frontend" / "public" / "samples"
@@ -38,14 +38,14 @@ LABELS = {"squats": "Squats", "ssquats": "SSquats", "joint": "Joint", "healthy":
 
 # In display order: photo, a point on a real railway (from app/data/dz_rail_points.json) and a simulated distance.
 PHOTOS = [
-    ("squats-1", 36.13309, 5.36505, 306.2),
-    ("ssquats-1", 36.29137, 2.26784, 118.9),
-    ("joint-1", 36.70259, 4.10679, 107.4),
-    ("squats-2", 34.78, 0.14449, 174.6),
-    ("ssquats-2", 36.23783, 7.93774, 102.3),
-    ("joint-2", 35.75191, 4.54932, 63.8),
-    ("healthy-1", 33.17968, 6.06445, 208.5),
-    ("field-1", 31.67465, -2.18804, 611.7),
+    ("squats-1", 36.13309, 5.36505),
+    ("ssquats-1", 36.29137, 2.26784),
+    ("joint-1", 36.70259, 4.10679),
+    ("squats-2", 34.78, 0.14449),
+    ("ssquats-2", 36.23783, 7.93774),
+    ("joint-2", 35.75191, 4.54932),
+    ("healthy-1", 33.17968, 6.06445),
+    ("field-1", 31.67465, -2.18804),
 ]
 
 CITIES = {
@@ -122,7 +122,7 @@ def main() -> None:
     SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 
     manifest = []
-    for sample_id, lat, lng, km in PHOTOS:
+    for sample_id, lat, lng in PHOTOS:
         photo_path = PUBLIC_DIR / f"{sample_id}.jpg"
         result = inspect(pipeline, photo_path)
         with Image.open(photo_path) as photo:
@@ -136,7 +136,7 @@ def main() -> None:
                 "thumbnail": f"thumbs/{sample_id}.webp",
                 "title": CLASS_INFO[label]["display"] if label else "Colour field photo",
                 "origin": "test-image" if label else "field-photo",
-                "location": {"lat": lat, "lng": lng, "trackId": track_id(lng), "kmMarker": km},
+                "location": {"lat": lat, "lng": lng, "trackId": "", "kmMarker": None},
                 "place": f"near {nearest_city(lat, lng)}",
                 "result": result,
             }

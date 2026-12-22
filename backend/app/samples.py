@@ -37,7 +37,6 @@ class SampleRecord:
     photo: str
     lat: float  # positions are points of data/dz_rail_points.json, so markers sit on a railway
     lng: float
-    km: float
     found: float
     # When it reached each later status, in order.
     steps: tuple[tuple[str, float], ...] = ()
@@ -48,30 +47,28 @@ class SampleRecord:
 
 
 RECORDS = (
-    SampleRecord("squats-1", 36.73603, 3.11777, 11.4, 0.4, severity="critical", note="Raised to critical."),
-    SampleRecord("joint-1", 36.46598, 2.75557, 52.8, 1.3),
-    SampleRecord("ssquats-1", 35.62538, -0.5903, 407.2, 2.35),
-    SampleRecord("squats-2", 36.33126, 6.66067, 455.6, 3.6, (("scheduled", 2.5),), "Sample team C", 2.4),
-    SampleRecord("field-1", 36.83896, 7.75305, 9.7, 4.45),
-    SampleRecord("ssquats-2", 36.142, 5.48798, 317.5, 5.3, (("scheduled", 4.4),), "Sample team C", 4.3),
+    SampleRecord("squats-1", 36.73603, 3.11777, 0.4, severity="critical", note="Raised to critical."),
+    SampleRecord("joint-1", 36.46598, 2.75557, 1.3),
+    SampleRecord("ssquats-1", 35.62538, -0.5903, 2.35),
+    SampleRecord("squats-2", 36.33126, 6.66067, 3.6, (("scheduled", 2.5),), "Sample team C", 2.4),
+    SampleRecord("field-1", 36.83896, 7.75305, 4.45),
+    SampleRecord("ssquats-2", 36.142, 5.48798, 5.3, (("scheduled", 4.4),), "Sample team C", 4.3),
     SampleRecord(
         "squats-1",
         35.60789,
         6.23583,
-        121.9,
         6.55,
         (("scheduled", 5.6), ("in-progress", 0.6)),
         "Sample team C",
         severity="critical",
         note="Speed limit in place until the repair.",
     ),
-    SampleRecord("joint-2", 36.19438, 1.3894, 214.3, 8.4, (("scheduled", 6.3),), "Sample team A", 6.3),
-    SampleRecord("squats-2", 34.85014, -1.37786, 561.0, 10.6),
+    SampleRecord("joint-2", 36.19438, 1.3894, 8.4, (("scheduled", 6.3),), "Sample team A", 6.3),
+    SampleRecord("squats-2", 34.85014, -1.37786, 10.6),
     SampleRecord(
         "ssquats-1",
         35.15755,
         -0.69323,
-        498.1,
         13.3,
         (("scheduled", 11.5), ("in-progress", 1.4)),
         "Sample team B",
@@ -80,17 +77,15 @@ RECORDS = (
         "joint-1",
         34.90361,
         5.74188,
-        196.4,
         16.5,
         (("scheduled", 14.4), ("resolved", 9.5)),
         "Sample team C",
     ),
-    SampleRecord("ssquats-2", 35.35922, 8.18686, 239.8, 19.4, (("scheduled", 15.6),), "Sample team C", 1.35),
+    SampleRecord("ssquats-2", 35.35922, 8.18686, 19.4, (("scheduled", 15.6),), "Sample team C", 1.35),
     SampleRecord(
         "squats-1",
         36.42807,
         3.86499,
-        118.6,
         24.55,
         (("scheduled", 22.5), ("in-progress", 13.6), ("resolved", 12.4)),
         "Sample team A",
@@ -100,7 +95,6 @@ RECORDS = (
         "field-1",
         36.02054,
         4.744,
-        243.7,
         31.4,
         (("scheduled", 29.5), ("in-progress", 3.6)),
         "Sample team A",
@@ -109,7 +103,6 @@ RECORDS = (
         "ssquats-1",
         35.78216,
         0.60972,
-        291.2,
         38.6,
         (("scheduled", 35.5), ("in-progress", 21.6), ("resolved", 20.4)),
         "Sample team B",
@@ -118,7 +111,6 @@ RECORDS = (
         "squats-2",
         34.72525,
         3.2574,
-        286.5,
         47.35,
         (("scheduled", 44.5), ("in-progress", 33.6), ("resolved", 33.3)),
         "Sample team A",
@@ -129,11 +121,6 @@ RECORDS = (
 def load_manifest() -> dict[str, dict]:
     entries = json.loads((SAMPLES_DIR / "manifest.json").read_text(encoding="utf-8"))
     return {entry["id"]: entry for entry in entries}
-
-
-def track_id(lng: float) -> str:
-    # Neutral codes from longitude bands: the open map data has no official line numbers.
-    return f"DZ-{int(lng + 2.5):02d}"
 
 
 def _record_id(kind: str, number: int) -> ObjectId:
@@ -167,8 +154,9 @@ def build_samples(
             "location": {
                 "lat": record.lat,
                 "lng": record.lng,
-                "track_id": track_id(record.lng),
-                "km_marker": record.km,
+                # Left empty: the open map data has no line numbers or kilometre posts to show.
+                "track_id": "",
+                "km_marker": None,
             },
             "detections": [
                 {"label": d.label, "confidence": d.confidence, "box": list(d.box)} for d in result.detections
