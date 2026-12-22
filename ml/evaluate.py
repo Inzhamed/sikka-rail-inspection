@@ -78,7 +78,7 @@ def main() -> None:
     )
 
     report = {
-        "weights": str(args.weights),
+        "weights": Path(args.weights).name,
         "split": args.split,
         "images": image_count,
         "precision": round(float(box.mp), 4),

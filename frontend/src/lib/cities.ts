@@ -21,7 +21,7 @@ const REGION = 7.25;
 
 /** Written by hand. The first 24 are also in backend/scripts/make_samples.py, so both name the same places. */
 export const CITIES: City[] = [
-  { name: "Alger", lat: 36.754, lng: 3.059, side: "top", from: ALWAYS },
+  { name: "Algiers", lat: 36.754, lng: 3.059, side: "top", from: ALWAYS },
   { name: "Annaba", lat: 36.9, lng: 7.767, side: "top", from: ALWAYS },
   { name: "Batna", lat: 35.556, lng: 6.174, side: "left", from: TABLET },
   { name: "Béchar", lat: 31.617, lng: -2.217, side: "right", from: ALWAYS },

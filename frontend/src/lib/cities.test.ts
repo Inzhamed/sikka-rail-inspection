@@ -4,11 +4,11 @@ import { CITIES, distanceKm, lineName, nearestCity, placeName } from "@/lib/citi
 
 describe("places", () => {
   it("measures distances on the globe", () => {
-    // Alger to Oran is about 350 km in a straight line.
-    const [alger, oran] = ["Alger", "Oran"].map((name) => CITIES.find((city) => city.name === name)!);
-    expect(distanceKm(alger, oran)).toBeGreaterThan(340);
-    expect(distanceKm(alger, oran)).toBeLessThan(360);
-    expect(distanceKm(alger, alger)).toBe(0);
+    // Algiers to Oran is about 350 km in a straight line.
+    const [algiers, oran] = ["Algiers", "Oran"].map((name) => CITIES.find((city) => city.name === name)!);
+    expect(distanceKm(algiers, oran)).toBeGreaterThan(340);
+    expect(distanceKm(algiers, oran)).toBeLessThan(360);
+    expect(distanceKm(algiers, algiers)).toBe(0);
   });
 
   it("names the nearest city, and the distance where there is none around", () => {
