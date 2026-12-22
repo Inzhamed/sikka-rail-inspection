@@ -26,8 +26,8 @@ are measured. The name is Arabic for the track (سكة), short for *sikkat hadid
   own validation logs. It scores 0.988 against 0.973 mAP50 on the same 175 test photos, and takes
   35 ms against 198 ms per photo on the same laptop.
 - Nine of the 184 test photos turned out to be [in the training set too](ml/results/duplicates.json), so
-  those scores leave them out. The [results](#results) add a stricter test, on footage held out in whole
-  blocks.
+  those scores leave them out. A stricter test, on footage held out in whole blocks, gives
+  [0.970](#results).
 - The demo opens on stored results, so it also works while a free server sleeps. Visitors see sample
   records and their own, and what they save is deleted after 24 hours.
 
@@ -86,10 +86,15 @@ the rail in a colour photo.
 | Test | Photos | mAP50 | mAP50-95 |
 |---|---|---|---|
 | Deployed model, without the 9 copies | 175<!-- score:test_dedup.images --> | **0.988**<!-- score:test_dedup.mAP50 --> (0.976 to 0.994) | 0.738<!-- score:test_dedup.mAP50_95 --> (0.712 to 0.767) |
-| Same model retrained, whole blocks of footage held out | 171<!-- score:strict_split.test.images --> | pending<!-- score:strict.mAP50 --> | pending<!-- score:strict.mAP50_95 --> |
+| Same model retrained, whole blocks of footage held out | 171<!-- score:strict_split.test.images --> | **0.970**<!-- score:strict.mAP50 --> (0.942 to 0.988) | 0.691<!-- score:strict.mAP50_95 --> (0.660 to 0.728) |
 | Deployed model, all test photos, copies included | 184<!-- score:test_all.images --> | 0.989<!-- score:test_all.mAP50 --> | 0.738<!-- score:test_all.mAP50_95 --> |
 
 The ranges are 95% bootstrap intervals. With so few photos, small differences mean little.
+
+![Both tests side by side, for every class](docs/model/scores.png)
+
+The strict test is the one to trust: the photos before and after each test photo were kept out of training
+too. The same recipe holds up on that footage, at a lower score. Squat clusters drop the most.
 
 **The weak number:** 0.465<!-- score:test_dedup.per_class.Squats.mAP50_95 --> mAP50-95 on squats. The
 model finds them but draws loose boxes around them.
@@ -101,7 +106,7 @@ model finds them but draws loose boxes around them.
 not. Adding a 16-pixel border took the 2025 model from 0.940 to 0.970 mAP50 on all 184 photos, with no
 retraining.
 
-**Speed.** With the settings the API uses (one thread), the defect model takes about 97 ms per photo on
+**Speed.** With the settings the API uses (one thread), the defect model takes about 99 ms per photo on
 an i5-12450H laptop. With all cores it took 35 ms, against 198 ms for the 2025 model.
 
 The files behind these numbers are in [`ml/results/`](ml/results), and the
@@ -112,7 +117,7 @@ The files behind these numbers are in [`ml/results/`](ml/results), and the
 - The training and test photos come from the same few sources, and each source mostly shows one kind of
   finding. Expect lower scores on photos from other cameras.
 - There is no labelled set of colour field photos, so accuracy on them is unknown.
-- It sometimes calls a squat cluster healthy. Large, faint damage is its hardest case.
+- Large, faint damage is its hardest case. In the strict test it called 2 of 35 squat clusters healthy.
 - Most of its false alarms are extra squat boxes on marks nobody labelled.
 - The dataset does not define the "squat cluster" label (`SSquats`). The name is our reading of it.
 - It has not been tested for safety decisions and does not replace an inspection.

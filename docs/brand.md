@@ -109,7 +109,7 @@ A claim without a row here is not used. File names without a folder are in `ml/r
 | 0.465 mAP50-95 on squats | `summary.json`, `test_dedup.per_class.Squats` | "finds them, outlines them loosely" |
 | 0.988 against 0.973 mAP50 | `summary.json`, `test_dedup` and `yolov8m_test_dedup` | "same 175 photos". Never say it wins on mAP50-95: the gap is within the uncertainty |
 | 35 ms against 198 ms per photo, five times faster | `summary.json`, `latency.october_2026_all_cores` | "same laptop, all cores, defect model only" |
-| About 97 ms per photo as the API runs it | `summary.json`, `latency.api_settings_one_thread` | "one thread, laptop CPU" |
+| About 99 ms per photo as the API runs it | `summary.json`, `latency.api_settings_one_thread` | "one thread, laptop CPU" |
 | The smallest model led our 2025 validation logs | Table "Every 2025 model" in [`ml/README.md`](../ml/README.md), from the 2025 `results.csv` files (0.986 / 0.729) | "validation" |
 | The border was worth 3 points | `yolov8m-onnx-runner-test-border0.json` (0.940) and `summary.json`, `yolov8m_test_all` (0.970) | "on the 2025 model" |
 | Nine test photos were also in training | `ml/results/duplicates.json`, found by `ml/find_duplicates.py` | "under other names" |

@@ -1,0 +1,154 @@
+{
+  "block_size": 25,
+  "guard": 5,
+  "seed": 0,
+  "tries": 3000,
+  "parts": {
+    "train": {
+      "images": 2667,
+      "distinct_file_names": 1044,
+      "from_original_split": {
+        "train": 2397,
+        "valid": 181,
+        "test": 89
+      },
+      "instances": {
+        "Healthy": 628,
+        "Joint": 674,
+        "SSquats": 522,
+        "Squats": 852
+      }
+    },
+    "valid": {
+      "images": 81,
+      "distinct_file_names": 79,
+      "from_original_split": {
+        "valid": 54,
+        "test": 27
+      },
+      "instances": {
+        "Healthy": 21,
+        "Joint": 17,
+        "SSquats": 19,
+        "Squats": 24
+      }
+    },
+    "test": {
+      "images": 171,
+      "distinct_file_names": 167,
+      "from_original_split": {
+        "valid": 118,
+        "test": 53
+      },
+      "instances": {
+        "Healthy": 49,
+        "Joint": 35,
+        "SSquats": 35,
+        "Squats": 52
+      }
+    }
+  },
+  "dropped_images": 1493,
+  "highest_similarity_between_parts": {
+    "test_vs_train": 0.9124,
+    "valid_vs_train": 0.8654,
+    "test_vs_valid": 0.8677
+  },
+  "test_blocks": [
+    "Sn:50-74",
+    "Sn:75-99",
+    "Sn:200-224",
+    "Sn:350-374",
+    "Sn:375-399",
+    "Sn:500-524",
+    "arz:125-149",
+    "arz:275-299",
+    "arz:550-574",
+    "arz:1275-1299",
+    "arz:1400-1424",
+    "arz:2075-2099",
+    "arz:2150-2174",
+    "arz:2225-2249",
+    "arz:2250-2274",
+    "arz:2375-2399",
+    "arz:2825-2849",
+    "arz:2925-2949",
+    "arz:3025-3049",
+    "arz:3100-3124",
+    "arz:3175-3199",
+    "arz:3425-3449",
+    "arz:3750-3774",
+    "arz:3975-3999",
+    "arz:4150-4174",
+    "arz:4250-4274",
+    "arz:4325-4349",
+    "arz:5125-5149",
+    "arz:5600-5624",
+    "arz:6350-6374",
+    "arz:7225-7249",
+    "arz:7275-7299",
+    "arz:8000-8024",
+    "arz:8450-8474",
+    "arz:9850-9874",
+    "arz:11125-11149",
+    "arz:15825-15849",
+    "arz:15850-15874",
+    "arz:16150-16174",
+    "arz:22175-22199",
+    "arz:25625-25649",
+    "arz:25950-25974",
+    "holes:525-549",
+    "holes:550-574",
+    "holes:925-949",
+    "holes:1025-1049",
+    "holes:1050-1074",
+    "holes:1075-1099"
+  ],
+  "valid_blocks": [
+    "Sn:25-49",
+    "Sn:225-249",
+    "Sn:325-349",
+    "arz:100-124",
+    "arz:1600-1624",
+    "arz:1825-1849",
+    "arz:1925-1949",
+    "arz:1975-1999",
+    "arz:2400-2424",
+    "arz:3725-3749",
+    "arz:4200-4224",
+    "arz:5625-5649",
+    "arz:6400-6424",
+    "arz:7950-7974",
+    "arz:10800-10824",
+    "holes:300-324",
+    "holes:600-624",
+    "holes:1000-1024"
+  ],
+  "merged_blocks": [
+    [
+      "Sn:25-49",
+      "holes:1000-1024"
+    ],
+    [
+      "Sn:50-74",
+      "holes:1025-1049",
+      "holes:1050-1074"
+    ],
+    [
+      "Sn:450-474",
+      "holes:450-474"
+    ],
+    [
+      "Sn:475-499",
+      "holes:500-524"
+    ],
+    [
+      "Sn:500-524",
+      "holes:525-549"
+    ],
+    [
+      "Sn:750-774",
+      "holes:800-824"
+    ]
+  ]
+}

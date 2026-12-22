@@ -1,16 +1,53 @@
-# Model card: rail defect detection
+# Model card: Sikka rail defect detection
 
 Two YOLOv8 detectors run in sequence: a **rail localiser** crops the rail out of colour photos,
-then a **defect detector** looks for defects on the rail head. Both are served by the API with
-ONNX Runtime on CPU (`backend/app/inference/`).
+then a **defect detector** looks for defects on the rail head. The API serves both with ONNX
+Runtime on CPU (`backend/app/inference/`). This page is about the defect detector.
+
+| | Original test split, copies removed | Strict split |
+|---|---|---|
+| Question | How does the deployed model do on photos like its training photos? | Does the same recipe hold on stretches of footage it never saw? |
+| Model scored | The deployed YOLOv8n | A second YOLOv8n, trained in 2026 for this test only |
+| Test photos | 175 | 171 |
+| mAP50 | **0.988** (0.976 to 0.994) | **0.970** (0.942 to 0.988) |
+| mAP50-95 | **0.738** (0.712 to 0.767) | **0.691** (0.660 to 0.728) |
+| mAP50-95 without the Healthy class | 0.654 (0.623 to 0.694) | 0.594 (0.555 to 0.641) |
+| Precision at the served threshold (0.25) | 0.960 (0.927 to 0.989) | 0.921 (0.881 to 0.960) |
+| Recall at the served threshold (0.25) | 0.971 (0.943 to 0.994) | 0.959 (0.930 to 0.988) |
+
+Ranges are 95% intervals from resampling the test photos 2,000 times. Every number is in
+[`results/summary.json`](results/summary.json) with its source file.
+
+![Scores per class with intervals](../docs/model/scores.png)
+
+**What the first column means.** Nine of the 184 original test photos are also in the training set
+under another file name, so they are left out. With them the deployed model scores 0.989 / 0.738,
+which means the copies barely moved the average. The remaining photos still come from the same
+recordings as the training photos, often with neighbouring frame numbers.
+
+**What the second column means.** Whole blocks of 25 consecutive frame numbers were held out, together
+with every block that shares a copied photo with them and a margin of 5 numbers on each side. The
+model was then trained from scratch with the 2025 settings. The score is lower, mostly for squat
+clusters (mAP50-95 of 0.640 against 0.841).
+
+**Where the gap comes from.** The deployed model was trained on frames from those blocks, and on exact
+copies of 12 of the photos, so its score on the strict test photos is contaminated and is not a
+result to quote as accuracy. It is still informative: it gets 0.970 / 0.692, the same as the model
+that never saw them (difference in mAP50: -0.001, interval -0.014 to 0.013). So the strict photos are
+harder, and having seen neighbouring frames gave no advantage this test can detect.
+
+**What neither column proves.** Both tests use the same three image sources and the same cameras.
+Neither says how the model does on another camera, another railway, colour field photos or rare
+defects, and neither makes it fit for safety decisions. A test that holds out a whole source would be
+the natural next step, but source and class are entangled here (see [Data](#data)): removing a source
+removes whole classes, so the result would mean nothing.
 
 | Deployed defect model | |
 |---|---|
-| Architecture | YOLOv8n, 3.0M parameters, 640×640 input |
+| Architecture | YOLOv8n, 3.0M parameters, 640×640 input, trained in April 2025 |
 | File | `backend/models/defects.onnx` (12.3 MB, FP32) |
-| Test mAP@50 / mAP@50-95 | **0.989 / 0.739** (184 held-out images) |
-| Precision / recall | 0.987 / 0.971 |
-| CPU latency | ~35 ms per image (Intel i5-12450H laptop, ONNX Runtime) |
+| CPU time per photo, API settings (one thread) | 99 ms median (Intel i5-12450H laptop, ONNX Runtime) |
+| CPU time per photo, all cores | 38 ms median (35 ms mean when first measured in October 2026) |
 
 ## Classes
 
@@ -19,7 +56,7 @@ ONNX Runtime on CPU (`backend/app/inference/`).
 | `Squats` | Squat | high | Localised rolling-contact-fatigue depression; boxes cover ~9% of the image |
 | `SSquats` | Squat cluster | medium | Not defined by the dataset. Its boxes cover ~67% of the image, so the app treats it as large-area squat damage. **This is an assumption.** |
 | `Joint` | Rail joint | low | Bolted joint between two rails, a point to monitor rather than a defect |
-| `Healthy` | Healthy rail | — | Labelled as one box covering the whole image: an image-level tag |
+| `Healthy` | Healthy rail | none | Labelled as one box covering the whole image: an image-level tag |
 
 Severity is a maintenance choice, not a model output; it lives in
 `backend/app/defect_classes.py`, and technicians can override it per defect.
@@ -28,27 +65,51 @@ Severity is a maintenance choice, not a model output; it lives in
 
 Roboflow export *rail defect detection v2* (CDTA workspace, December 2024).
 
-- **4,412 images**: train 3,861 · validation 367 · test 184. Images are resized to 640×640
-  (stretched); Roboflow added 3 augmented versions of each training image (90° rotations,
-  ±15° rotation, 0.1% salt-and-pepper noise).
+- **4,412 images**: train 3,861, validation 367, test 184. Images are resized to 640×640
+  (stretched). Roboflow added 3 augmented versions of each training photo (90° rotations,
+  ±15° rotation, 0.1% salt-and-pepper noise). Validation and test photos are not augmented.
 - Test instances: 69 Squats, 36 Squat clusters, 26 Joints, 53 Healthy.
 - **All 4,412 images are grayscale**, as top-down views of the rail head.
-- Each image source (filename prefix) mostly carries one class: `holes_*` are almost all Squats,
-  `arz_*` are Joints and Squat clusters, `Sn_*` are mostly Healthy. A model can partly learn the
-  source instead of the defect, so scores on images from other cameras will be lower.
+- **Copies across splits.** `find_duplicates.py` found 9 test photos and 13 validation photos that are
+  also in training under another name (for example test `Sn_43` is training `holes_1014`). Copies
+  correlate above 0.99 and the next best pair is at 0.91, so there is no grey zone. Five more
+  pairs repeat a photo among the validation and test photos. The list is in `results/duplicates.json`.
+- **Source and class are entangled.** The file name gives one of three sources: `holes_*` are almost
+  all Squats, `arz_*` are Joints and Squat clusters, `Sn_*` are mostly Healthy. A model can partly
+  learn the source instead of the defect, so expect lower scores on images from other cameras.
 
 ## Evaluation protocol
 
-- The **test split was never used** for training, checkpoint selection or tuning. Every
-  preprocessing choice below was made on the **validation split**, then reported once on test.
-- Scores are computed by `evaluate_backend_runner.py`: the exact ONNX runner the API uses,
-  scored with Ultralytics' own AP code (`ap_per_class`, same matching as `model.val()`).
-- Results are in `results/*.json` and the plots in [`docs/model/`](../docs/model).
+- The choice of model and every preprocessing choice below were made on the **validation split**,
+  then confirmed on test. The test split was not used for training on purpose, but nine of its photos
+  were in training as copies.
+- `evaluate_backend_runner.py` scores the exact ONNX runner the API uses. Average precision needs all
+  boxes above 0.001 confidence. Precision and recall are counted at the API's own settings
+  (confidence 0.25, NMS overlap 0.45), over all boxes, at IoU 0.5.
+- The AP formula lives in `metrics.py`, because Ultralytics has changed its own more than once. For
+  the same predictions of the deployed model, 8.3.107 gives 0.989 / 0.752, 8.4.253 gives
+  0.991 / 0.738 and `metrics.py` gives 0.989 / 0.738. Only compare scores computed with the same formula.
+- Intervals resample whole photos. Photos from one recording resemble each other, so the true
+  uncertainty is somewhat larger.
+
+**The strict split** (`make_strict_split.py`, metadata in `results/strict-split.json`): 171 test, 81
+validation and 2,667 training images. 1,493 images were dropped because they belong to a held-out
+block or its margin, or repeat a photo. Held-out photos are unaugmented and come from the original validation and test
+folders; the validation and test photos outside the held-out blocks joined the training set. The
+script chooses blocks by image and class counts only, and checks by pixels that no photo appears
+in two parts. Two limits: the strict model learned from fewer images than the deployed one (2,667
+against 3,861), and the 32 px border was chosen earlier on validation photos, some of which are now
+strict test photos.
+
+**Training the strict model**: `train_strict.py`, Ultralytics 8.3.107 as in 2025, YOLOv8n from random
+weights, 100 epochs, batch 16, 640 px, seed 0. It took 63.5 minutes on an RTX 4060 Laptop GPU. The
+only setting changed was one data-loading worker instead of two, to save memory.
 
 ## Every 2025 model, re-scored
 
-The 2025 PFC compared several detectors but only on the validation split, through Ultralytics'
-`val()`. Re-scoring them in 2026 showed that **the smallest model was the best one**.
+The 2025 project compared several detectors on the validation split. The smallest one, YOLOv8n,
+already ranked **first on validation** there, but a larger YOLOv8m was shipped. Re-scoring all of them
+on the test split in 2026 confirmed the ranking, so the 2026 deployment uses the YOLOv8n.
 
 | 2025 experiment | Model | Params | Val mAP50 / 50-95 (best epoch) | Test mAP50 / 50-95 (`val()`, .pt) |
 |---|---|---|---|---|
@@ -59,10 +120,24 @@ The 2025 PFC compared several detectors but only on the validation split, throug
 | `PFC2.2`, AdamW 800 px (stopped 64/80) | YOLOv8m | 26M | 0.977 / 0.690 | 0.975 / 0.689 (at 800 px) |
 | Colab, 50 epochs Adam: **shipped in 2025** (`defauts.pt`) | YOLOv8m | 25.9M | 0.971 / 0.711 | 0.966 / 0.708 |
 
-All six runs sit within 0.016 mAP50 of each other on the test set, which suggests the dataset,
-not model capacity, is the ceiling. The smallest model is the best on both metrics, and the one
-shipped in 2025 was the weakest on mAP50. The 2026 deployment uses the `PFC2` YOLOv8n.
-Test reports: `results/*-pt-test.json`.
+The validation column comes from the 2025 training logs, which used the older AP formula, so read each
+column on its own. The test column includes the nine copies, for every model.
+
+All six runs sit within 0.016 mAP50 of each other on the test set, which suggests that the dataset is
+the ceiling, not the size of the model. Test reports: `results/*-pt-test.json`.
+
+**YOLOv8n against the YOLOv8m shipped in 2025**, both through the API's runner with the border that
+suits each (32 px and 16 px), on the same photos:
+
+| | YOLOv8n (deployed) | YOLOv8m, FP32 | Difference and 95% interval |
+|---|---|---|---|
+| mAP50, 175 photos | 0.988 | 0.973 | 0.014 (0.002 to 0.033): larger than the uncertainty |
+| mAP50-95, 175 photos | 0.738 | 0.730 | 0.008 (-0.015 to 0.032): not distinguishable |
+| mAP50, all 184 photos | 0.989 | 0.970 | 0.018 (0.003 to 0.036): larger than the uncertainty |
+| mAP50-95, all 184 photos | 0.738 | 0.726 | 0.013 (-0.011 to 0.036): not distinguishable |
+| CPU time per photo, all cores | 35 ms | 198 ms | |
+
+The intervals come from a paired bootstrap: both models are scored on the same resampled photos.
 
 An earlier ResNet-50 classifier (folders `PFC`, `PFC1.1`, seven classes, 10-fold
 cross-validation) used a different dataset and task and is not comparable.
@@ -84,44 +159,54 @@ On top-down close-ups it crops the wrong strip, turning a correct *Squat* into
 **3. A border around the image matters.** Ultralytics' `val()` pads each 640 px image to a
 672 px canvas for `.pt` models, so the 2025 validation scores were measured with a gray border
 the deployed code did not add. Keeping a gray border inside the 640 canvas, chosen on the
-validation split:
+validation split (test scores on all 184 photos):
 
 | Model | Border | Val mAP50 / 50-95 | Test mAP50 / 50-95 |
 |---|---|---|---|
 | YOLOv8m | 0 px | 0.959 / 0.643 | 0.940 / 0.671 |
-| YOLOv8m | **16 px** | 0.977 / 0.704 | **0.971 / 0.726** |
+| YOLOv8m | **16 px** | 0.977 / 0.704 | **0.970 / 0.726** |
 | YOLOv8n | 0 px | 0.986 / 0.699 | 0.982 / 0.734 |
-| YOLOv8n | **32 px** | 0.982 / 0.720 | **0.989 / 0.739** |
+| YOLOv8n | **32 px** | 0.982 / 0.720 | **0.989 / 0.738** |
 
 For the deployed YOLOv8n the border was picked with Ultralytics' fitness score
-(0.1·mAP50 + 0.9·mAP50-95); for the YOLOv8m, by validation mAP50.
+(0.1 × mAP50 + 0.9 × mAP50-95); for the YOLOv8m, by validation mAP50.
 
-**4. The ONNX export is exact.** For identical inputs, PyTorch and ONNX outputs match within
-0.002 px on boxes with no difference in class scores (checked on the YOLOv8m export). The backend runner reproduces Ultralytics'
-own ONNX evaluation: identical mAP50 for every class, mAP50-95 within 0.001.
+**4. The ONNX export is exact.** For the deployed YOLOv8n and identical inputs (the 184 test photos),
+PyTorch and ONNX outputs differ by at most 0.0011 px on boxes and 0.0000034 on class scores.
+Final detections also agree: same count and class on all 184 photos, confidence within 0.0007. On 60
+random non-square crops, 5 give a different number of boxes. Ultralytics pads such images less
+than we do, which is the likely reason. Run `check_onnx_parity.py` to repeat this; the report is `results/onnx-parity.json`.
 
-**5. INT8 works but was not needed.** Static INT8 quantisation of the YOLOv8m
-(`quantize_onnx.py`, calibrated on 300 training images, detection head kept in FP32):
+**5. INT8 is a separate experiment, not deployed.** Static INT8 quantisation of the YOLOv8m
+(`quantize_onnx.py`, calibrated on 300 training images, detection head kept in FP32) halves its time
+for a small loss. The YOLOv8n in FP32 is still smaller and faster. Test scores on all 184 photos,
+all cores:
 
-| YOLOv8m | Size | CPU / image | Test mAP50 / 50-95 |
+| Model | Size | CPU time per photo | Test mAP50 / 50-95 |
 |---|---|---|---|
-| FP32 | 103.6 MB | 198 ms | 0.971 / 0.726 |
-| INT8 | 37.9 MB | 100 ms | 0.970 / 0.720 |
-| *YOLOv8n FP32 (deployed)* | *12.3 MB* | *35 ms* | *0.989 / 0.739* |
+| YOLOv8m FP32 | 103.6 MB | 198 ms | 0.970 / 0.726 |
+| YOLOv8m INT8 | 37.9 MB | 100 ms | 0.970 / 0.720 |
+| YOLOv8n FP32 (deployed) | 12.3 MB | 35 ms | 0.989 / 0.738 |
 
 ## Error analysis
 
-![Confusion matrix](../docs/model/confusion-matrix.png)
+![Confusion matrices at the served threshold](../docs/model/confusion-matrix.png)
 
-- Joints and Squats are almost never confused with another class.
-- 8% of Squat clusters are called Healthy: large, faint damage is the hardest case.
-- Most false alarms are **extra Squat boxes** on unlabelled spots (60% of false positives).
-- Squats have the lowest mAP50-95 (0.47): the model finds them but outlines them loosely.
+Counts at the settings the API serves. The bottom row holds extra boxes where nothing is labelled.
+
+- **Squats have the lowest mAP50-95** (0.465 and 0.498): the model finds them but outlines them loosely.
+- **Most false alarms are extra Squat boxes** on spots nobody labelled: 6 of 7 on the first set, 7 of 11
+  on the strict set.
+- **Squat clusters are the least stable class.** Large, faint damage is hard: on the strict set the
+  retrained model calls 2 of 35 Healthy and misses 1.
+- Joints are found every time in both tests, with loose boxes. There are only 26 and 35 of them.
+- No Healthy photo in the first set got a damage box. One of 49 did in the strict set.
 
 ## Limitations
 
-- **Same-source test set**: test images come from the same cameras and sources as training.
-- **Small test set**: 184 images, only 26 joints; differences under ~0.01 mAP are within noise.
+- **Same sources everywhere.** Both tests use the cameras and sources of the training photos.
+- **Small test sets**: 175 and 171 photos, with 26 and 35 joints. The intervals above show how much
+  that matters.
 - **Field photos are out of distribution.** Colour side-view photos are adapted (crop, rotate,
   grayscale) but there is no labelled field set to measure accuracy on them.
 - The `SSquats` definition is an assumption (see Classes).
@@ -133,11 +218,26 @@ python -m venv .venv && .venv\Scripts\activate          # Windows
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 
-python inspect_weights.py weights/defects-yolov8n.pt                       # training metadata
-python evaluate.py --data-dir path/to/data --split test                    # Ultralytics val() + plots
+python find_duplicates.py --data-dir path/to/data                          # results/duplicates.json
+python evaluate_backend_runner.py --onnx ../backend/models/defects.onnx --data-dir path/to/data \
+    --exclude results/duplicates.json --compare weights/defects-yolov8m.onnx --name test-dedup
+python measure_latency.py --onnx ../backend/models/defects.onnx --images path/to/data/test/images
+python check_onnx_parity.py --weights weights/defects-yolov8n.pt --onnx ../backend/models/defects.onnx \
+    --images path/to/data/test/images
+python summarize.py && python plot_results.py                              # summary.json and figures
 python export_onnx.py --out ../backend/models                              # rails.onnx + defects.onnx
-python evaluate_backend_runner.py --onnx ../backend/models/defects.onnx --data-dir path/to/data --split valid
-python check_onnx_parity.py --weights weights/defects-yolov8n.pt --onnx ../backend/models/defects.onnx --images path/to/data/test/images
+pytest tests
+```
+
+The strict test. Work on a copy of the dataset, because Ultralytics writes cache files next to the
+labels, and train in a separate environment with `ultralytics==8.3.107` to match 2025:
+
+```bash
+python make_strict_split.py --data-dir path/to/copy --lists-dir path/to/lists
+python train_strict.py --data path/to/lists/data.yaml --project path/to/runs
+python export_onnx.py --out path/to/onnx --model defects-strict=path/to/runs/strict-yolov8n/weights/best.pt
+python evaluate_backend_runner.py --onnx path/to/onnx/defects-strict.onnx --list path/to/lists/test.txt \
+    --compare ../backend/models/defects.onnx --compare-border 32 --name strict-test
 ```
 
 `path/to/data` is the Roboflow export with `train/`, `valid/` and `test/` folders.
@@ -145,4 +245,5 @@ python check_onnx_parity.py --weights weights/defects-yolov8n.pt --onnx ../backe
 ## Weights
 
 `weights/` is not in git. The PyTorch checkpoints (`defects-yolov8n.pt`, `rails.pt`,
-`defects-yolov8m.pt`) and the YOLOv8m ONNX files are attached to the GitHub release.
+`defects-yolov8m.pt`) and the YOLOv8m ONNX files are attached to the GitHub release. The strict-split model
+(`strict-yolov8n.pt`) exists only for the test above and is not deployed.

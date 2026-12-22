@@ -1,0 +1,24 @@
+{
+  "weights": "defects-yolov8n.pt",
+  "onnx": "defects.onnx",
+  "network": {
+    "images": 184,
+    "max_box_gap_px": 0.0011,
+    "max_score_gap": 3.4e-06
+  },
+  "detections": {
+    "images": 244,
+    "of_which_random_crops": 60,
+    "reference_detections": 239,
+    "images_with_a_different_count": 5,
+    "class_mismatches": 1,
+    "matched_box_iou": {
+      "mean": 0.9891,
+      "min": 0.002
+    },
+    "confidence_gap": {
+      "mean": 0.0122,
+      "max": 0.4228
+    }
+  }
+}

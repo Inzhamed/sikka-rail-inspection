@@ -1,0 +1,203 @@
+{
+  "method": "correlation of 48x48 grayscale centres, column means removed, best over all augmentation rotations",
+  "threshold": 0.95,
+  "copies_in_train": {
+    "test": [
+      {
+        "image": "holes_1006_jpg.rf.78173859fb4c987adc0bbb89a230021d.jpg",
+        "photo": "holes_1006",
+        "train_photo": "Sn_34",
+        "score": 0.9974
+      },
+      {
+        "image": "holes_1012_jpg.rf.ae6180a331ecbb21ac2de20a91838c23.jpg",
+        "photo": "holes_1012",
+        "train_photo": "Sn_41",
+        "score": 0.9976
+      },
+      {
+        "image": "holes_1016_jpg.rf.d32e890bf27045bdf15ba4b5b68d5087.jpg",
+        "photo": "holes_1016",
+        "train_photo": "Sn_45",
+        "score": 0.9977
+      },
+      {
+        "image": "Sn_43_jpg.rf.1229132566b8d2c07eec7ea5f8f371dd.jpg",
+        "photo": "Sn_43",
+        "train_photo": "holes_1014",
+        "score": 0.9987
+      },
+      {
+        "image": "Sn_461_jpg.rf.1070c8a94514c2cf45b1f9fbc7e9aac5.jpg",
+        "photo": "Sn_461",
+        "train_photo": "holes_473",
+        "score": 0.9969
+      },
+      {
+        "image": "Sn_55_jpg.rf.d1564fc07412ed7b774086210a390939.jpg",
+        "photo": "Sn_55",
+        "train_photo": "holes_1036",
+        "score": 0.9957
+      },
+      {
+        "image": "Sn_60_jpg.rf.532426f66d35495656360757b54052a9.jpg",
+        "photo": "Sn_60",
+        "train_photo": "holes_1041",
+        "score": 0.9976
+      },
+      {
+        "image": "Sn_66_jpg.rf.54408e00e4519ac3dee33f216b6cc3f9.jpg",
+        "photo": "Sn_66",
+        "train_photo": "holes_1048",
+        "score": 0.9973
+      },
+      {
+        "image": "Sn_68_jpg.rf.39229e4429a4cbd468195efd10426be2.jpg",
+        "photo": "Sn_68",
+        "train_photo": "holes_1050",
+        "score": 0.9974
+      }
+    ],
+    "valid": [
+      {
+        "image": "holes_1001_jpg.rf.31ecd7311e903beefba8c2150b465b66.jpg",
+        "photo": "holes_1001",
+        "train_photo": "Sn_29",
+        "score": 0.9946
+      },
+      {
+        "image": "holes_1005_jpg.rf.cd5d8f74eaee4efafc85abd5a18c5e1d.jpg",
+        "photo": "holes_1005",
+        "train_photo": "Sn_33",
+        "score": 0.9975
+      },
+      {
+        "image": "holes_1033_jpg.rf.68de7a2eb16e242330e6bb794b3d1ca8.jpg",
+        "photo": "holes_1033",
+        "train_photo": "Sn_52",
+        "score": 0.9965
+      },
+      {
+        "image": "holes_1044_jpg.rf.19b8fe5a4950dff83669fb8da2111608.jpg",
+        "photo": "holes_1044",
+        "train_photo": "Sn_63",
+        "score": 0.9972
+      },
+      {
+        "image": "holes_1046_jpg.rf.7d0c3d3d0ad88ecc4e77175ce7e82b0c.jpg",
+        "photo": "holes_1046",
+        "train_photo": "Sn_65",
+        "score": 0.9984
+      },
+      {
+        "image": "holes_1049_jpg.rf.a3a57610021485e9e0b174985d8b69bf.jpg",
+        "photo": "holes_1049",
+        "train_photo": "Sn_67",
+        "score": 0.994
+      },
+      {
+        "image": "holes_464_jpg.rf.a7ef4ae6433d8e4d1cd7fe59bc24dcf2.jpg",
+        "photo": "holes_464",
+        "train_photo": "Sn_451",
+        "score": 0.9986
+      },
+      {
+        "image": "holes_535_jpg.rf.68869c6e0ab4e4714ccd5f6edb9cd75d.jpg",
+        "photo": "holes_535",
+        "train_photo": "Sn_517",
+        "score": 0.9988
+      },
+      {
+        "image": "Sn_37_jpg.rf.dae0cf52896cd938040d98316ece0703.jpg",
+        "photo": "Sn_37",
+        "train_photo": "holes_1009",
+        "score": 0.9966
+      },
+      {
+        "image": "Sn_487_jpg.rf.33e37093085fa51177a87423988b35ca.jpg",
+        "photo": "Sn_487",
+        "train_photo": "holes_501",
+        "score": 0.9979
+      },
+      {
+        "image": "Sn_51_jpg.rf.5e125038a0c2ae8a275bebcbd45c4ab5.jpg",
+        "photo": "Sn_51",
+        "train_photo": "holes_1027",
+        "score": 0.9979
+      },
+      {
+        "image": "Sn_53_jpg.rf.3ebf90174f2bb40df7bf76b6096c1935.jpg",
+        "photo": "Sn_53",
+        "train_photo": "holes_1034",
+        "score": 0.9966
+      },
+      {
+        "image": "Sn_64_jpg.rf.cc0e03d4209fe02a85ac86e51e5f396d.jpg",
+        "photo": "Sn_64",
+        "train_photo": "holes_1045",
+        "score": 0.9983
+      }
+    ]
+  },
+  "next_best_score": {
+    "test": 0.9124,
+    "valid": 0.9117
+  },
+  "copies_among_held_out": [
+    {
+      "photos": [
+        "valid/holes_1017",
+        "valid/Sn_46"
+      ],
+      "images": [
+        "holes_1017_jpg.rf.70810b41f2e671c179b707e676385496.jpg",
+        "Sn_46_jpg.rf.7beb6f3f8bbbdb3ca4010e961b7c3cdf.jpg"
+      ],
+      "score": 0.9985
+    },
+    {
+      "photos": [
+        "valid/holes_536",
+        "valid/Sn_518"
+      ],
+      "images": [
+        "holes_536_jpg.rf.72ac4638f81ec0c1f6d44a855517f4f9.jpg",
+        "Sn_518_jpg.rf.5ecde9988bdab7ba0f57a7a38179618b.jpg"
+      ],
+      "score": 0.9993
+    },
+    {
+      "photos": [
+        "valid/holes_813",
+        "test/Sn_773"
+      ],
+      "images": [
+        "holes_813_jpg.rf.127c297b578859ee6c031c3e14d5b15e.jpg",
+        "Sn_773_jpg.rf.f48d480cfcd9ff428b5a2817bc952fb2.jpg"
+      ],
+      "score": 0.9986
+    },
+    {
+      "photos": [
+        "test/holes_1015",
+        "test/Sn_44"
+      ],
+      "images": [
+        "holes_1015_jpg.rf.7e48c78f2c2ce2d1e461973b0f0ffc7d.jpg",
+        "Sn_44_jpg.rf.d15b34e9eb1c16088f7b3be231525a27.jpg"
+      ],
+      "score": 0.9977
+    },
+    {
+      "photos": [
+        "test/holes_1042",
+        "test/Sn_61"
+      ],
+      "images": [
+        "holes_1042_jpg.rf.978422872553a8fb4fe8939932d07720.jpg",
+        "Sn_61_jpg.rf.461fc7b0b6590a92f65b7690b6957cb9.jpg"
+      ],
+      "score": 0.9972
+    }
+  ]
+}

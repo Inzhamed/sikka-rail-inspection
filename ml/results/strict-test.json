@@ -1,0 +1,387 @@
+{
+  "runner": "backend ONNX Runtime (CPU)",
+  "set": "test",
+  "excluded_images": 0,
+  "resize": "stretch",
+  "note": "YOLOv8n retrained on the strict split, not the deployed model. compared_with is the deployed model, which is CONTAMINATED here: it was trained on frames from these blocks.",
+  "onnx": "defects-strict.onnx",
+  "border_px": 32,
+  "images": 171,
+  "mAP50": 0.96976,
+  "mAP50_interval": [
+    0.94169,
+    0.98778
+  ],
+  "mAP50_95": 0.69128,
+  "mAP50_95_interval": [
+    0.66019,
+    0.72808
+  ],
+  "precision_at_0.25": 0.92135,
+  "precision_at_0.25_interval": [
+    0.88108,
+    0.95954
+  ],
+  "recall_at_0.25": 0.95906,
+  "recall_at_0.25_interval": [
+    0.92982,
+    0.9883
+  ],
+  "without_healthy": {
+    "mAP50": 0.96474,
+    "mAP50_interval": [
+      0.93138,
+      0.98555
+    ],
+    "mAP50_95": 0.59407,
+    "mAP50_95_interval": [
+      0.55461,
+      0.64112
+    ],
+    "precision_at_0.25": 0.90625,
+    "precision_at_0.25_interval": [
+      0.85712,
+      0.95277
+    ],
+    "recall_at_0.25": 0.95082,
+    "recall_at_0.25_interval": [
+      0.90984,
+      0.98374
+    ]
+  },
+  "per_class": {
+    "Healthy": {
+      "instances": 49,
+      "mAP50": 0.98483,
+      "mAP50_interval": [
+        0.96199,
+        0.995
+      ],
+      "mAP50_95": 0.98291,
+      "mAP50_95_interval": [
+        0.95974,
+        0.995
+      ],
+      "precision_at_0.25": 0.96,
+      "precision_at_0.25_interval": [
+        0.89583,
+        1.0
+      ],
+      "recall_at_0.25": 0.97959,
+      "recall_at_0.25_interval": [
+        0.93617,
+        1.0
+      ]
+    },
+    "Joint": {
+      "instances": 35,
+      "mAP50": 0.995,
+      "mAP50_interval": [
+        0.995,
+        0.995
+      ],
+      "mAP50_95": 0.64461,
+      "mAP50_95_interval": [
+        0.57207,
+        0.72081
+      ],
+      "precision_at_0.25": 1.0,
+      "precision_at_0.25_interval": [
+        1.0,
+        1.0
+      ],
+      "recall_at_0.25": 1.0,
+      "recall_at_0.25_interval": [
+        1.0,
+        1.0
+      ]
+    },
+    "SSquats": {
+      "instances": 35,
+      "mAP50": 0.95077,
+      "mAP50_interval": [
+        0.87154,
+        0.99082
+      ],
+      "mAP50_95": 0.64002,
+      "mAP50_95_interval": [
+        0.55816,
+        0.73449
+      ],
+      "precision_at_0.25": 0.86486,
+      "precision_at_0.25_interval": [
+        0.74286,
+        0.97297
+      ],
+      "recall_at_0.25": 0.91429,
+      "recall_at_0.25_interval": [
+        0.80645,
+        1.0
+      ]
+    },
+    "Squats": {
+      "instances": 52,
+      "mAP50": 0.94844,
+      "mAP50_interval": [
+        0.88435,
+        0.99015
+      ],
+      "mAP50_95": 0.49756,
+      "mAP50_95_interval": [
+        0.44488,
+        0.55273
+      ],
+      "precision_at_0.25": 0.875,
+      "precision_at_0.25_interval": [
+        0.78182,
+        0.95459
+      ],
+      "recall_at_0.25": 0.94231,
+      "recall_at_0.25_interval": [
+        0.86667,
+        1.0
+      ]
+    }
+  },
+  "false_alarms_on_healthy_at_0.25": {
+    "healthy_images": 49,
+    "flagged": 1
+  },
+  "confusion_at_0.25": {
+    "Healthy": {
+      "Healthy": 48,
+      "SSquats": 1
+    },
+    "Joint": {
+      "Joint": 35
+    },
+    "SSquats": {
+      "Healthy": 2,
+      "SSquats": 32,
+      "missed": 1
+    },
+    "Squats": {
+      "Squats": 49,
+      "missed": 3
+    },
+    "no label": {
+      "SSquats": 4,
+      "Squats": 7
+    }
+  },
+  "cpu_ms_per_image": {
+    "mean": 54.0,
+    "p95": 69.5
+  },
+  "bootstrap": {
+    "unit": "image",
+    "resamples": 2000,
+    "seed": 0,
+    "interval": "95%"
+  },
+  "compared_with": {
+    "onnx": "defects.onnx",
+    "border_px": 32,
+    "images": 171,
+    "mAP50": 0.9704,
+    "mAP50_interval": [
+      0.94121,
+      0.98874
+    ],
+    "mAP50_95": 0.69229,
+    "mAP50_95_interval": [
+      0.65984,
+      0.73272
+    ],
+    "precision_at_0.25": 0.93258,
+    "precision_at_0.25_interval": [
+      0.89129,
+      0.96571
+    ],
+    "recall_at_0.25": 0.97076,
+    "recall_at_0.25_interval": [
+      0.94152,
+      0.99415
+    ],
+    "without_healthy": {
+      "mAP50": 0.96613,
+      "mAP50_interval": [
+        0.93187,
+        0.98673
+      ],
+      "mAP50_95": 0.59531,
+      "mAP50_95_interval": [
+        0.55455,
+        0.64821
+      ],
+      "precision_at_0.25": 0.92126,
+      "precision_at_0.25_interval": [
+        0.86992,
+        0.96581
+      ],
+      "recall_at_0.25": 0.95902,
+      "recall_at_0.25_interval": [
+        0.92063,
+        0.99153
+      ]
+    },
+    "per_class": {
+      "Healthy": {
+        "instances": 49,
+        "mAP50": 0.98322,
+        "mAP50_interval": [
+          0.95828,
+          0.995
+        ],
+        "mAP50_95": 0.98322,
+        "mAP50_95_interval": [
+          0.95828,
+          0.995
+        ],
+        "precision_at_0.25": 0.96078,
+        "precision_at_0.25_interval": [
+          0.89796,
+          1.0
+        ],
+        "recall_at_0.25": 1.0,
+        "recall_at_0.25_interval": [
+          1.0,
+          1.0
+        ]
+      },
+      "Joint": {
+        "instances": 35,
+        "mAP50": 0.99392,
+        "mAP50_interval": [
+          0.985,
+          0.995
+        ],
+        "mAP50_95": 0.63056,
+        "mAP50_95_interval": [
+          0.55482,
+          0.71654
+        ],
+        "precision_at_0.25": 0.97143,
+        "precision_at_0.25_interval": [
+          0.90472,
+          1.0
+        ],
+        "recall_at_0.25": 0.97143,
+        "recall_at_0.25_interval": [
+          0.90472,
+          1.0
+        ]
+      },
+      "SSquats": {
+        "instances": 35,
+        "mAP50": 0.93462,
+        "mAP50_interval": [
+          0.83928,
+          0.99306
+        ],
+        "mAP50_95": 0.6571,
+        "mAP50_95_interval": [
+          0.55827,
+          0.76483
+        ],
+        "precision_at_0.25": 0.91667,
+        "precision_at_0.25_interval": [
+          0.81073,
+          1.0
+        ],
+        "recall_at_0.25": 0.94286,
+        "recall_at_0.25_interval": [
+          0.85294,
+          1.0
+        ]
+      },
+      "Squats": {
+        "instances": 52,
+        "mAP50": 0.96985,
+        "mAP50_interval": [
+          0.92985,
+          0.99149
+        ],
+        "mAP50_95": 0.49827,
+        "mAP50_95_interval": [
+          0.45603,
+          0.54136
+        ],
+        "precision_at_0.25": 0.89286,
+        "precision_at_0.25_interval": [
+          0.80851,
+          0.96491
+        ],
+        "recall_at_0.25": 0.96154,
+        "recall_at_0.25_interval": [
+          0.90196,
+          1.0
+        ]
+      }
+    },
+    "false_alarms_on_healthy_at_0.25": {
+      "healthy_images": 49,
+      "flagged": 0
+    },
+    "confusion_at_0.25": {
+      "Healthy": {
+        "Healthy": 49
+      },
+      "Joint": {
+        "Joint": 34,
+        "missed": 1
+      },
+      "SSquats": {
+        "Healthy": 2,
+        "SSquats": 33
+      },
+      "Squats": {
+        "Squats": 50,
+        "missed": 2
+      },
+      "no label": {
+        "Joint": 1,
+        "SSquats": 3,
+        "Squats": 6
+      }
+    },
+    "cpu_ms_per_image": {
+      "mean": 55.5,
+      "p95": 83.1
+    }
+  },
+  "paired_difference": {
+    "all/mAP50": {
+      "difference": -0.00064,
+      "interval": [
+        -0.01369,
+        0.01258
+      ],
+      "larger_than_uncertainty": false
+    },
+    "all/mAP50_95": {
+      "difference": -0.00101,
+      "interval": [
+        -0.02272,
+        0.01984
+      ],
+      "larger_than_uncertainty": false
+    },
+    "without_healthy/mAP50": {
+      "difference": -0.00139,
+      "interval": [
+        -0.01851,
+        0.01622
+      ],
+      "larger_than_uncertainty": false
+    },
+    "without_healthy/mAP50_95": {
+      "difference": -0.00124,
+      "interval": [
+        -0.02998,
+        0.02645
+      ],
+      "larger_than_uncertainty": false
+    }
+  }
+}

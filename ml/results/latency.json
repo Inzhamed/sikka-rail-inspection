@@ -1,0 +1,31 @@
+{
+  "onnx": "defects.onnx",
+  "scope": "defect model only: resize, inference, box decoding",
+  "machine": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "python": "3.12.5",
+  "images": 100,
+  "ms_per_image": {
+    "api_one_thread": {
+      "median": 98.7,
+      "p95": 111.4,
+      "median_of_each_pass": [
+        99.4,
+        98.7,
+        100.4,
+        99.5,
+        100.8
+      ]
+    },
+    "all_cores": {
+      "median": 37.7,
+      "p95": 42.5,
+      "median_of_each_pass": [
+        38.7,
+        50.5,
+        37.7,
+        42.1,
+        44.2
+      ]
+    }
+  }
+}

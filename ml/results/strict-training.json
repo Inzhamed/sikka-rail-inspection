@@ -1,0 +1,22 @@
+{
+  "source": "ml/train_strict.py",
+  "ultralytics": "8.3.107",
+  "settings": {
+    "epochs": 100,
+    "patience": 100,
+    "batch": 16,
+    "imgsz": 640,
+    "seed": 0,
+    "workers": 1,
+    "device": 0
+  },
+  "difference_from_2025": "1 data-loading worker instead of 2, to save memory; fewer training images",
+  "training_images": 2667,
+  "training_images_2025": 3861,
+  "minutes": 63.5,
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop, 8 GB",
+  "validation_best_checkpoint_ultralytics_8.3": {
+    "mAP50": 0.98,
+    "mAP50_95": 0.762
+  }
+}
