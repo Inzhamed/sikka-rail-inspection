@@ -1,12 +1,13 @@
-# Publishes the dashboard to GitHub Pages.
-# Set the repository variable API_URL (Settings > Secrets and variables > Actions > Variables)
-# to the deployed API, e.g. https://rail-view-guardian-api.onrender.com/api
-name: Deploy dashboard
+# Publishes the website to GitHub Pages, only from commits on main that passed CI.
+# Before the first run: set Pages > Source to "GitHub Actions", and add the repository variable API_URL
+# (Settings > Secrets and variables > Actions > Variables), e.g. https://sikka-api.onrender.com/api
+name: Deploy website
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths: ["frontend/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -20,12 +21,22 @@ concurrency:
 
 jobs:
   build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Stop if the API address is missing
+        working-directory: .
+        run: test -n "$API_URL" || { echo "::error::Set the repository variable API_URL first"; exit 1; }
+        env:
+          API_URL: ${{ vars.API_URL }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22

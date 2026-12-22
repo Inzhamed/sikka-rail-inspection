@@ -36,7 +36,7 @@ ANCHOR = datetime(2026, 12, 22, tzinfo=UTC)
 # The class each photo is labelled with in the test set, by the first part of its name.
 LABELS = {"squats": "Squats", "ssquats": "SSquats", "joint": "Joint", "healthy": "Healthy"}
 
-# In display order: photo, a point on a real railway (from app/data/dz_rail_points.json) and a simulated distance.
+# In display order: photo and a point on a real railway (from app/data/dz_rail_points.json).
 PHOTOS = [
     ("squats-1", 36.13309, 5.36505),
     ("ssquats-1", 36.29137, 2.26784),
