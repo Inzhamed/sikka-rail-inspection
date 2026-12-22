@@ -51,7 +51,8 @@ const USER_KEY = "sikka.user";
 const RETRY_AFTER = 3;
 
 const DEMO_STARTING: User = { id: "", name: ui.users.roles.demo, email: "", role: "demo", createdAt: null };
-const NOBODY = { status: "anonymous", user: null, token: null } as const;
+/** A visitor who has not signed in. */
+export const NOBODY: SessionState = { status: "anonymous", user: null, token: null, ended: null, demoRenewed: false };
 
 type SessionApi = Pick<typeof api, "me" | "demo" | "login" | "changePassword">;
 
@@ -63,7 +64,7 @@ interface Dependencies {
 }
 
 export function createSessionStore({ api, server, onIdentityChange }: Dependencies): SessionStore {
-  const store = createStore<SessionState>({ ...NOBODY, ended: null, demoRenewed: false });
+  const store = createStore<SessionState>(NOBODY);
   /** Demo tokens replaced by a renewal. A late 401 for one of them means "use the new token". */
   const replaced = new Set<string>();
   let confirming = false;
@@ -93,7 +94,7 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
     clearTimeout(retryTimer);
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    update({ ...NOBODY, ended: reason, demoRenewed: false });
+    update({ ...NOBODY, ended: reason });
     onIdentityChange();
   }
 

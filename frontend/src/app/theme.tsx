@@ -16,14 +16,18 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 const ThemeContext = createContext<ThemeState | null>(null);
 
+/** The landing page is also rendered at build time (src/prerender.tsx), where there is no visitor to ask. */
+const isPrerender = typeof window === "undefined";
+
 function storedTheme(): Theme {
+  if (isPrerender) return "system";
   const stored = localStorage.getItem(STORAGE_KEY);
   return stored === "light" || stored === "dark" ? stored : "system";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState(storedTheme);
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
+  const [systemDark, setSystemDark] = useState(() => !isPrerender && window.matchMedia(DARK_QUERY).matches);
 
   useEffect(() => {
     const query = window.matchMedia(DARK_QUERY);

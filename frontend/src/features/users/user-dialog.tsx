@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { useSession } from "@/app/services";
 import { ErrorNotice } from "@/components/error-notice";
+import { InlineNotice } from "@/components/inline-notice";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,6 +24,7 @@ interface UserDialogProps {
 }
 
 export function UserDialog({ user, open, onClose }: UserDialogProps) {
+  const { user: me } = useSession();
   const save = useSaveUser();
   const [form, setForm] = useState({
     name: user?.name ?? "",
@@ -30,6 +33,7 @@ export function UserDialog({ user, open, onClose }: UserDialogProps) {
     password: "",
   });
   const problem = passwordProblem(form.password);
+  const endsSessions = user !== null && (form.password !== "" || form.role !== user.role);
   const valid = form.name.trim() && form.email.trim() && !problem && (user || form.password);
 
   const submit = () => {
@@ -50,7 +54,7 @@ export function UserDialog({ user, open, onClose }: UserDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
+        <DialogHeader className="text-left">
           <DialogTitle>{user ? copy.edit : copy.add}</DialogTitle>
         </DialogHeader>
         <form
@@ -111,10 +115,11 @@ export function UserDialog({ user, open, onClose }: UserDialogProps) {
               {problem ?? (user ? copy.newPasswordHint : ui.settings.passwordHint(MIN_PASSWORD_LENGTH))}
             </p>
           </div>
+          {endsSessions && <InlineNotice>{user.id === me?.id ? copy.ownSession : copy.endsSessions}</InlineNotice>}
           {save.isError && <ErrorNotice error={save.error} action="saveUser" />}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={onClose}>
-              {ui.common.close}
+              {copy.cancel}
             </Button>
             <Button type="submit" disabled={!valid || save.isPending}>
               {copy.save}

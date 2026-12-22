@@ -149,7 +149,7 @@ function Frame(props: FrameProps) {
             style={photoStyle}
           />
           <div className={cn("absolute inset-0", animate && "animate-in fade-in-0 duration-200")} aria-hidden="true">
-            <Boxes detections={detections} railBox={railBox} region={region} />
+            <DetectionBoxes detections={detections} railBox={railBox} region={region} />
             {labels && <Labels detections={detections} region={region} />}
           </div>
           {busy && <ReadingLine />}
@@ -174,17 +174,23 @@ function describe(detections: FigureDetection[]): string {
     .concat(".");
 }
 
-interface OverlayProps {
-  detections: FigureDetection[];
-  region: Region;
+export type BoxedDetection = Pick<Detection, "box" | "severity">;
+
+interface DetectionBoxesProps {
+  detections: BoxedDetection[];
+  railBox?: Box | null;
+  /** The part of the photo that fills the frame. */
+  region?: Region;
 }
 
-function Boxes({ detections, railBox, region }: OverlayProps & { railBox?: Box | null }) {
+/** Outlines over a photo that fills its frame. Decorative: say in words what they mark. */
+export function DetectionBoxes({ detections, railBox, region = FULL_PHOTO }: DetectionBoxesProps) {
   return (
     <svg
       viewBox={`${region.x} ${region.y} ${region.width} ${region.height}`}
       preserveAspectRatio="none"
       className="absolute inset-0 size-full"
+      aria-hidden="true"
     >
       {railBox && <Outline box={railBox} color="rgb(var(--photo-low))" width={2} dashed />}
       {detections.map((detection, index) => (
@@ -207,7 +213,7 @@ function Outline({ box, color, width, dashed }: { box: Box; color: string; width
 }
 
 /** Labels are HTML so they keep their size whatever the size of the photo, and stay inside the frame. */
-function Labels({ detections, region }: OverlayProps) {
+function Labels({ detections, region }: { detections: FigureDetection[]; region: Region }) {
   const layer = useRef<HTMLDivElement>(null);
   const [positions, setPositions] = useState<LabelPosition[] | null>(null);
 

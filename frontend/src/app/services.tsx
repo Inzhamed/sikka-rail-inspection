@@ -9,8 +9,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { createServerMonitor, type ServerMonitor, type ServerState } from "@/app/server-monitor";
-import { createSessionStore, type SessionState, type SessionStore } from "@/app/session-store";
+import { createServerMonitor, NOT_ASKED, type ServerMonitor, type ServerState } from "@/app/server-monitor";
+import { createSessionStore, NOBODY, type SessionState, type SessionStore } from "@/app/session-store";
 import { configureClient } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { ApiError, isTransient } from "@/lib/api/error";
@@ -81,7 +81,9 @@ function useServices(): Services {
   return services;
 }
 
-const useStore = <T,>(store: Store<T>): T => useSyncExternalStore(store.subscribe, store.get);
+/** `prerendered` is what the page in index.html was made with, so React finds what it expects when it takes over. */
+const useStore = <T,>(store: Store<T>, prerendered: T): T =>
+  useSyncExternalStore(store.subscribe, store.get, () => prerendered);
 
 type SessionActions = Pick<
   SessionStore,
@@ -91,7 +93,7 @@ export type Session = SessionState & SessionActions & { isDemo: boolean };
 
 export function useSession(): Session {
   const { session } = useServices();
-  const state = useStore(session);
+  const state = useStore(session, NOBODY);
   return useMemo(
     () => ({
       ...state,
@@ -109,7 +111,7 @@ export function useSession(): Session {
 
 export function useServer(): ServerState & { retry: () => void } {
   const { server } = useServices();
-  const state = useStore(server);
+  const state = useStore(server, NOT_ASKED);
   return useMemo(() => ({ ...state, retry: server.check }), [server, state]);
 }
 

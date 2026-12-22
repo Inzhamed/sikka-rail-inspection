@@ -30,12 +30,13 @@ export function InlineNotice({ tone = "info", children, action, onDismiss, class
         <div className="min-w-0 flex-1">{children}</div>
       </div>
       {action && (
-        <Button variant="outline" size="sm" onClick={action.onClick} disabled={action.disabled}>
+        // The type matters inside a form: without it, Retry would also submit the form.
+        <Button type="button" variant="outline" size="sm" onClick={action.onClick} disabled={action.disabled}>
           {action.label}
         </Button>
       )}
       {onDismiss && (
-        <Button variant="ghost" size="icon" onClick={onDismiss} aria-label={ui.common.close}>
+        <Button type="button" variant="ghost" size="icon" onClick={onDismiss} aria-label={ui.common.close}>
           <X aria-hidden="true" />
         </Button>
       )}

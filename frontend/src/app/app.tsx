@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { ErrorBoundary } from "@/app/error-boundary";
 import { FullPageSpinner } from "@/app/full-page-spinner";
@@ -68,15 +68,21 @@ export function AppRoutes() {
   );
 }
 
-export function App({ services }: { services: Services }) {
+interface AppProps {
+  services: Services;
+  /** The prerender has no address bar and brings its own. */
+  Router?: ComponentType<{ basename: string; children: ReactNode }>;
+}
+
+export function App({ services, Router = BrowserRouter }: AppProps) {
   return (
     <ThemeProvider>
       <ErrorBoundary>
         <ServicesProvider services={services}>
-          <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <Router basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <SkipLink />
             <AppRoutes />
-          </BrowserRouter>
+          </Router>
         </ServicesProvider>
       </ErrorBoundary>
     </ThemeProvider>

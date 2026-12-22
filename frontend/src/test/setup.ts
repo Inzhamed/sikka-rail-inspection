@@ -6,7 +6,7 @@ import { server } from "@/test/server";
 
 expect.extend(axeMatchers);
 // Pages are loaded on demand, and the first one of a test file also has to be compiled.
-configure({ asyncUtilTimeout: 5_000 });
+configure({ asyncUtilTimeout: 10_000 });
 
 /** What jsdom lacks. `matches` answers media queries; a test can change it with setMedia(). */
 const media = { dark: false, reducedMotion: false };

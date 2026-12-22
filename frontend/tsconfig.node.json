@@ -6,13 +6,16 @@
     "moduleResolution": "bundler",
     "moduleDetection": "force",
     "isolatedModules": true,
+    "jsx": "react-jsx",
     "noEmit": true,
     "skipLibCheck": true,
 
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+
+    "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["vite.config.ts", "tailwind.config.ts", "build"]
+  "include": ["vite.config.ts", "tailwind.config.ts", "build", "src/vite-env.d.ts"]
 }

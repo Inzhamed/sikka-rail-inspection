@@ -25,12 +25,15 @@ export interface ServerMonitor extends Store<ServerState> {
   stop: () => void;
 }
 
+/** Before the first answer. */
+export const NOT_ASKED: ServerState = { status: "checking", waitingSince: null };
+
 const WAKING_AFTER = 2_000;
 const POLL_EVERY = 3_000;
 const OFFLINE_AFTER = 120_000;
 
 export function createServerMonitor(probe: (signal: AbortSignal) => Promise<unknown>): ServerMonitor {
-  const store = createStore<ServerState>({ status: "checking", waitingSince: null });
+  const store = createStore<ServerState>(NOT_ASKED);
   let running: AbortController | null = null;
 
   const finish = (status: "ready" | "offline") => {

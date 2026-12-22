@@ -1,5 +1,5 @@
 import type { RepairStatus } from "@/lib/api/types";
-import { STATUS } from "@/lib/severity";
+import { STATUS, STATUSES } from "@/lib/severity";
 import { cn } from "@/lib/utils";
 
 interface StatusTrackProps {
@@ -25,5 +25,25 @@ export function StatusTrack({ status, compact = false, className }: StatusTrackP
       </span>
       <span className={cn(compact && "sr-only")}>{label}</span>
     </span>
+  );
+}
+
+/** The same track at full width with every step named, for the detail of one defect. Say the status next to it. */
+export function StatusSteps({ status, className }: Omit<StatusTrackProps, "compact">) {
+  const { segments } = STATUS[status];
+  return (
+    <div className={className} aria-hidden="true">
+      <div className="flex gap-1 text-sm">
+        {STATUSES.slice(1).map((step, index) => (
+          <div key={step} className="flex-1">
+            <div
+              data-filled={index < segments}
+              className={cn("h-2 border border-foreground", index < segments && "bg-foreground")}
+            />
+            <div className={cn("mt-1", index >= segments && "text-muted-foreground")}>{STATUS[step].label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

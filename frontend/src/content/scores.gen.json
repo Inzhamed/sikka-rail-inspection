@@ -1,0 +1,52 @@
+{
+  "test": {
+    "photos": 175,
+    "copiesRemoved": 9,
+    "map50": {
+      "text": "0.988",
+      "interval": "0.976 to 0.994",
+      "value": 0.98763,
+      "low": 0.9756,
+      "high": 0.99414
+    },
+    "squatMap50_95": {
+      "text": "0.465",
+      "interval": "0.419 to 0.517",
+      "value": 0.46524,
+      "low": 0.41862,
+      "high": 0.51702
+    }
+  },
+  "strict": {
+    "photos": 171,
+    "map50": {
+      "text": "0.970",
+      "interval": "0.942 to 0.988",
+      "value": 0.96976,
+      "low": 0.94169,
+      "high": 0.98778
+    },
+    "deployedMap50": "0.970"
+  },
+  "apiMs": 98.7,
+  "comparison": {
+    "photos": 175,
+    "old": {
+      "name": "YOLOv8m",
+      "millionParams": 25.9,
+      "map50": "0.973",
+      "cpuMs": 197.9
+    },
+    "new": {
+      "name": "YOLOv8n",
+      "millionParams": 3,
+      "map50": "0.988",
+      "cpuMs": 34.9
+    }
+  },
+  "border": {
+    "before": "0.940",
+    "after": "0.970",
+    "points": 3
+  }
+}

@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useSession } from "@/app/services";
 import { useTheme, type Theme } from "@/app/theme";
@@ -17,11 +18,13 @@ const copy = ui.settings;
 
 export default function SettingsPage() {
   return (
-    <div className="max-w-2xl space-y-8 p-4 md:p-6">
+    <div className="max-w-2xl px-4 md:px-6">
       <PageHeader title={copy.title} />
-      <Profile />
-      <Password />
-      <Appearance />
+      <div className="divide-y">
+        <Profile />
+        <Password />
+        <Appearance />
+      </div>
     </div>
   );
 }
@@ -41,7 +44,7 @@ function Profile() {
 
   return (
     <form
-      className="space-y-4 border-t pt-4"
+      className="space-y-4 py-6"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
@@ -68,19 +71,24 @@ function Profile() {
 }
 
 function Password() {
-  const { changePassword } = useSession();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const save = useMutation({
-    mutationFn: () => changePassword(current, next),
-    onSuccess: () => {
-      setCurrent("");
-      setNext("");
-      setConfirm("");
-      toast(ui.toast.passwordChanged);
-    },
+    mutationFn: () => api.changePassword(current, next),
+    // A note for the sign-in page, which gets the address this page was left from.
+    onSuccess: () => navigate(".", { replace: true, state: { passwordChanged: true } }),
   });
+
+  // The server has ended this session, but the app only learns that from its next request. Send one now, and only
+  // once the note is in place: the answer opens the sign-in page.
+  const noted = save.isSuccess && location.state?.passwordChanged === true;
+  useEffect(() => {
+    if (noted) api.me().catch(() => undefined);
+  }, [noted]);
+
   const problem = passwordProblem(next) ?? (confirm && next !== confirm ? copy.passwordMismatch : null);
 
   const field = (id: string, label: string, value: string, onChange: (value: string) => void, complete: string) => (
@@ -99,13 +107,14 @@ function Password() {
 
   return (
     <form
-      className="space-y-4 border-t pt-4"
+      className="space-y-4 py-6"
       onSubmit={(event) => {
         event.preventDefault();
         if (!problem && next === confirm) save.mutate();
       }}
     >
       <h2 className="text-xl font-semibold">{copy.passwordSection}</h2>
+      <p className="text-muted-foreground">{copy.endsSessions}</p>
       {field("current", copy.currentPassword, current, setCurrent, "current-password")}
       <div className="grid gap-4 sm:grid-cols-2">
         {field("new", copy.newPassword, next, setNext, "new-password")}
@@ -127,7 +136,7 @@ const THEMES: Theme[] = ["light", "dark", "system"];
 function Appearance() {
   const { theme, setTheme } = useTheme();
   return (
-    <fieldset className="border-t pt-4">
+    <fieldset className="py-6">
       <legend className="float-left mb-3 w-full text-xl font-semibold">{copy.appearance}</legend>
       <div className="clear-both flex flex-wrap gap-2">
         {THEMES.map((value) => (

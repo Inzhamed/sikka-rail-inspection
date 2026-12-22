@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Link } from "react-router";
 import { turnClockwise } from "@/lib/boxes";
 import { useReducedMotion } from "@/lib/motion";
@@ -23,9 +23,11 @@ interface RailStripProps {
   className?: string;
 }
 
+/** How much of a frame the line has crossed, 0 to 1. Its boxes are drawn up to there. */
+const READ = "--read";
+
 /**
- * A length of rail made of photos. A reading line crosses it once, and what the model found appears as the line
- * passes. Then it can be dragged, scrolled, or walked through with Tab and the arrow keys.
+ * A length of rail made of photos. A reading line crosses it once and draws what the model found as it passes. Then it can be dragged, scrolled, or walked through with Tab and the arrow keys.
  */
 export function RailStrip({ frames, label, to, onSelect, selectedId, play = true, className }: RailStripProps) {
   const reducedMotion = useReducedMotion();
@@ -41,14 +43,18 @@ export function RailStrip({ frames, label, to, onSelect, selectedId, play = true
     if (!running || !element) return;
     let request = 0;
     let start: number | null = null;
+    const items = Array.from(element.querySelectorAll<HTMLElement>("[data-frame]"));
 
     const step = (now: number) => {
       start ??= now;
+      // Read everything first, then write, so the browser lays the strip out once per step.
+      const edges = items.map((item) => ({ left: item.offsetLeft, width: item.offsetWidth }));
       const { scroll, line: x, read } = passPosition(now - start, element.scrollWidth, element.clientWidth);
       element.scrollLeft = scroll;
       if (line.current) line.current.style.transform = `translateX(${x}px)`;
-      const items = Array.from(element.querySelectorAll<HTMLElement>("[data-frame]"));
-      setReadCount(items.filter((item) => item.offsetLeft + item.offsetWidth / 2 <= read).length);
+      const shares = edges.map(({ left, width }) => Math.min(Math.max((read - left) / width, 0), 1));
+      shares.forEach((share, index) => items[index].style.setProperty(READ, share.toFixed(3)));
+      setReadCount(shares.filter((share) => share === 1).length);
       if (now - start < PASS_DURATION) request = requestAnimationFrame(step);
       else setPlayed(true);
     };
@@ -62,6 +68,7 @@ export function RailStrip({ frames, label, to, onSelect, selectedId, play = true
     return () => {
       observer.disconnect();
       cancelAnimationFrame(request);
+      items.forEach((item) => item.style.removeProperty(READ));
     };
   }, [running]);
 
@@ -126,6 +133,10 @@ interface FrameProps {
 function Frame({ frame, read, selected, to, onSelect }: FrameProps) {
   const [photoWidth, photoHeight] = frame.imageSize;
   const ratio = frame.turned ? photoHeight / photoWidth : photoWidth / photoHeight;
+  // Turned by 90 degrees, the photo's height runs along the frame's width, so the sizes swap.
+  const photoStyle: CSSProperties = frame.turned
+    ? { width: `${100 / ratio}%`, height: `${100 * ratio}%`, transform: "translate(-50%, -50%) rotate(90deg)" }
+    : { width: "100%", height: "100%", transform: "translate(-50%, -50%)" };
   const shared = {
     "data-frame": "",
     "aria-label": frame.label,
@@ -136,45 +147,50 @@ function Frame({ frame, read, selected, to, onSelect }: FrameProps) {
   };
   const content = (
     <>
-      <img
-        src={frame.src}
-        alt=""
-        draggable={false}
-        decoding="async"
-        className="absolute left-1/2 top-1/2 max-w-none"
-        // Turned by 90 degrees, the photo's height runs along the frame's width, so the sizes swap.
-        style={
-          frame.turned
-            ? { width: `${100 / ratio}%`, height: `${100 * ratio}%`, transform: "translate(-50%, -50%) rotate(90deg)" }
-            : { width: "100%", height: "100%", transform: "translate(-50%, -50%)" }
-        }
-      />
+      <picture>
+        {frame.largeSrc && <source media="(min-width: 768px)" srcSet={frame.largeSrc} />}
+        <img
+          src={frame.src}
+          alt=""
+          draggable={false}
+          decoding="async"
+          className="absolute left-1/2 top-1/2 max-w-none"
+          style={photoStyle}
+        />
+      </picture>
+      <svg
+        viewBox="0 0 1 1"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="absolute inset-0 size-full"
+        style={read ? undefined : { clipPath: `inset(0 calc(100% - var(${READ}, 0) * 100%) 0 0)` }}
+      >
+        {frame.detections.map(({ box, severity }, index) => {
+          const [x1, y1, x2, y2] = frame.turned ? turnClockwise(box) : box;
+          const shape = { x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: "none" };
+          return (
+            <g key={index}>
+              <rect {...shape} vectorEffect="non-scaling-stroke" stroke="#fff" strokeWidth="5" />
+              <rect
+                {...shape}
+                vectorEffect="non-scaling-stroke"
+                stroke={photoTag(severity).background}
+                strokeWidth="2.5"
+              />
+            </g>
+          );
+        })}
+      </svg>
       <span
         data-read={read}
         aria-hidden="true"
-        className={cn("absolute inset-0 transition-opacity duration-200", !read && "opacity-0")}
+        className={cn(
+          "absolute bottom-0 left-0 flex max-w-full items-center gap-1.5 bg-card px-2 py-1 text-sm font-semibold text-foreground",
+          !read && "invisible",
+        )}
       >
-        <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 size-full">
-          {frame.detections.map(({ box, severity }, index) => {
-            const [x1, y1, x2, y2] = frame.turned ? turnClockwise(box) : box;
-            const shape = { x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: "none" };
-            return (
-              <g key={index}>
-                <rect {...shape} vectorEffect="non-scaling-stroke" stroke="#fff" strokeWidth="5" />
-                <rect
-                  {...shape}
-                  vectorEffect="non-scaling-stroke"
-                  stroke={photoTag(severity).background}
-                  strokeWidth="2.5"
-                />
-              </g>
-            );
-          })}
-        </svg>
-        <span className="absolute bottom-0 left-0 flex max-w-full items-center gap-1.5 bg-card px-2 py-1 text-sm font-semibold text-foreground">
-          {frame.severity && <SeverityMark mark={frame.severity} size={12} />}
-          <span className="truncate">{frame.caption}</span>
-        </span>
+        {frame.severity && <SeverityMark mark={frame.severity} size={12} />}
+        <span className="truncate">{frame.caption}</span>
       </span>
       {selected && (
         <span aria-hidden="true" className="absolute inset-0 border-4 border-primary shadow-[inset_0_0_0_2px_#fff]" />

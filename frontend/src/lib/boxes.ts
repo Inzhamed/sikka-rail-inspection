@@ -28,6 +28,21 @@ export function closeUpRegion(box: Box, [photoWidth, photoHeight]: readonly [num
   return { x: place((x1 + x2) / 2, width), y: place((y1 + y2) / 2, height), width, height };
 }
 
+interface Crop {
+  /** Width and height of the whole photo. */
+  imageSize: readonly [number, number];
+  /** Null for the whole photo. */
+  railBox: Box | null;
+  rotated: boolean;
+}
+
+/** Width divided by height of the rail crop, after it was turned. */
+export function cropAspect({ imageSize: [width, height], railBox, rotated }: Crop): number {
+  const [x1, y1, x2, y2] = railBox ?? [0, 0, 1, 1];
+  const aspect = ((x2 - x1) * width) / ((y2 - y1) * height);
+  return rotated ? 1 / aspect : aspect;
+}
+
 /** Where a box is in the photo, in words, for people who cannot see it. */
 export function describePosition([x1, y1, x2, y2]: Box): string {
   if ((x2 - x1) * (y2 - y1) > 0.6) return "most of the photo";

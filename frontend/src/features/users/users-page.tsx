@@ -19,9 +19,14 @@ export default function UsersPage() {
   const edit = (user: User | null) => setDialog(({ key }) => ({ open: true, user, key: key + 1 }));
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <PageHeader title={ui.users.title} actions={<Button onClick={() => edit(null)}>{ui.users.add}</Button>} />
-      <QueryState resource={users} action="loadUsers">
+    <>
+      <PageHeader
+        title={ui.users.title}
+        description={ui.users.intro}
+        actions={<Button onClick={() => edit(null)}>{ui.users.add}</Button>}
+        className="items-center px-4 py-4 md:px-6"
+      />
+      <QueryState resource={users} action="loadUsers" className="px-4 md:px-6">
         {(items) => <UserTable users={items} onEdit={edit} />}
       </QueryState>
       <UserDialog
@@ -30,6 +35,6 @@ export default function UsersPage() {
         user={dialog.user}
         onClose={() => setDialog((current) => ({ ...current, open: false }))}
       />
-    </div>
+    </>
   );
 }

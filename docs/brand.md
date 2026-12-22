@@ -105,13 +105,13 @@ A claim without a row here is not used. File names without a folder are in `ml/r
 |---|---|---|
 | 0.988 mAP50, 0.738 mAP50-95, without the nine copies | `summary.json`, `test_dedup` | "on 175 test photos" |
 | 0.989 mAP50, copies included | `summary.json`, `test_all` | "all 184, copies included" |
-| Score on held-out footage | `summary.json`, `strict` (null until measured) | "the same small model, retrained": it is not the deployed file |
+| Score on held-out footage | `summary.json`, `strict` | "the same small model, retrained": it is not the deployed file |
 | 0.465 mAP50-95 on squats | `summary.json`, `test_dedup.per_class.Squats` | "finds them, outlines them loosely" |
 | 0.988 against 0.973 mAP50 | `summary.json`, `test_dedup` and `yolov8m_test_dedup` | "same 175 photos". Never say it wins on mAP50-95: the gap is within the uncertainty |
 | 35 ms against 198 ms per photo, five times faster | `summary.json`, `latency.october_2026_all_cores` | "same laptop, all cores, defect model only" |
 | About 99 ms per photo as the API runs it | `summary.json`, `latency.api_settings_one_thread` | "one thread, laptop CPU" |
 | The smallest model led our 2025 validation logs | Table "Every 2025 model" in [`ml/README.md`](../ml/README.md), from the 2025 `results.csv` files (0.986 / 0.729) | "validation" |
-| The border was worth 3 points | `yolov8m-onnx-runner-test-border0.json` (0.940) and `summary.json`, `yolov8m_test_all` (0.970) | "on the 2025 model" |
+| The border was worth 3 points | `summary.json`, `yolov8m_test_all_without_border` (0.940) and `yolov8m_test_all` (0.970) | "on the 2025 model" |
 | Nine test photos were also in training | `ml/results/duplicates.json`, found by `ml/find_duplicates.py` | "under other names" |
 | Clusters are sometimes called healthy, false alarms are mostly extra squats | `ml/README.md`, error analysis | |
 | Results under 25% are not shown | `defect_confidence` in `backend/app/config.py` | |

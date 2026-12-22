@@ -1,98 +1,228 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
+import { NO_SIDE_PANEL, useMediaQuery } from "@/app/layout/use-media-query";
+import { useSession } from "@/app/services";
+import { useMeta } from "@/app/use-meta";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, QueryState } from "@/components/query-state";
-import { SeverityLabel } from "@/components/severity-mark";
 import { Button } from "@/components/ui/button";
 import { ui } from "@/content/ui";
-import { DefectDetailPanel } from "@/features/defects/defect-detail";
-import { useDefect, useDefects } from "@/features/defects/queries";
+import { DefectDetailView } from "@/features/defects/defect-detail";
+import { FilterPanel } from "@/features/defects/filter-panel";
+import { FilterSelect } from "@/features/defects/filter-select";
+import { OPEN_DEFECTS, STATUS_OPTIONS, applyFilters, countActive, originLabel } from "@/features/defects/filters";
+import { useDefects } from "@/features/defects/queries";
+import { DefectList } from "@/features/map/defect-list";
 import { DefectMap } from "@/features/map/defect-map";
-import { FilterControls } from "@/features/map/filter-controls";
-import { relativeTime } from "@/lib/dates";
-import { EMPTY_FILTERS, byUrgency, defectStats, filterDefects, locationLabel } from "@/lib/defects";
+import { rowId } from "@/features/map/row-id";
+import { SeverityBar } from "@/features/map/severity-bar";
+import type { DefectSummary, Severity } from "@/lib/api/types";
+import { byUrgency } from "@/lib/defects";
+import { SEVERITIES } from "@/lib/severity";
+
+const loadDrawer = () => import("@/features/map/detail-drawer");
+const DetailDrawer = lazy(loadDrawer);
+
+const PERIODS = ["7", "30", "90"];
+type Order = "worst" | "newest";
+const ORDERS: [Order, string][] = [
+  ["worst", ui.map.worstFirst],
+  ["newest", ui.map.newestFirst],
+];
+
+const countBySeverity = (defects: DefectSummary[]) =>
+  Object.fromEntries(
+    SEVERITIES.map((severity) => [severity, defects.filter((defect) => defect.severity === severity).length]),
+  ) as Record<Severity, number>;
 
 export default function MapPage() {
   const defects = useDefects();
+  const { isDemo } = useSession();
+  const { classes } = useMeta();
   const [params, setParams] = useSearchParams();
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(OPEN_DEFECTS);
+  const [order, setOrder] = useState<Order>("worst");
+  const [activeId, setActiveId] = useState<string | null>(null);
   const selectedId = params.get("defect");
-  const selected = useDefect(selectedId);
+  const inDrawer = useMediaQuery(NO_SIDE_PANEL);
 
   const items = defects.data?.items;
-  const visible = useMemo(() => {
-    if (!items) return [];
-    const matches = filterDefects(items, filters);
+  // The bar shows what each severity would give, so its own choice does not count.
+  const counts = useMemo(
+    () => (items ? countBySeverity(applyFilters(items, { ...filters, severity: [] })) : null),
+    [items, filters],
+  );
+  const matches = useMemo(() => {
+    const found = applyFilters(items ?? [], filters);
+    // The server sends the newest first.
+    return order === "worst" ? found.sort(byUrgency) : found;
+  }, [items, filters, order]);
+  const onMap = useMemo(() => {
     // Keep the selected defect on the map even if a filter would hide it.
-    const hidden = items.filter((defect) => defect.id === selectedId && !matches.includes(defect));
-    return [...matches, ...hidden].sort(byUrgency);
-  }, [items, filters, selectedId]);
+    const hidden = items?.filter((defect) => defect.id === selectedId && !matches.includes(defect)) ?? [];
+    return [...matches, ...hidden];
+  }, [items, matches, selectedId]);
 
-  const select = (id: string | null) => setParams(id ? { defect: id } : {}, { replace: true });
+  const select = useCallback(
+    (id: string | null) => {
+      setActiveId(null);
+      setParams(id ? { defect: id } : {}, { replace: true });
+    },
+    [setParams],
+  );
+  const clear = () => setFilters(OPEN_DEFECTS);
+  const originOf = useCallback((defect: DefectSummary) => originLabel(defect, isDemo), [isDemo]);
+  const toggleSeverity = (severity: Severity) =>
+    setFilters({
+      ...filters,
+      severity: filters.severity.includes(severity)
+        ? filters.severity.filter((other) => other !== severity)
+        : [...filters.severity, severity],
+    });
+
+  // A visitor who opens a link to a defect starts at the top of the page, everyone else at the detail they asked for.
+  const openedWithDefect = useRef(useLocation().key === "default" ? selectedId : null);
+  const takeFocus = selectedId !== openedWithDefect.current;
+  useEffect(() => {
+    if (takeFocus) openedWithDefect.current = null;
+  }, [takeFocus]);
+
+  const panel = useRef<HTMLDivElement>(null);
+  const returnTo = useRef<string | null>(null);
+  const closePanel = () => {
+    returnTo.current = selectedId;
+    select(null);
+  };
+  useEffect(() => {
+    panel.current?.scrollTo?.(0, 0);
+    // The list is on screen again, so its row can take the focus back.
+    if (selectedId === null && returnTo.current) document.getElementById(rowId(returnTo.current))?.focus();
+    returnTo.current = null;
+  }, [selectedId]);
+
+  const showsDetail = selectedId !== null && !inDrawer;
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-      <PageHeader
-        title={ui.map.title}
-        description={items && ui.map.openCount(defectStats(items).open)}
-        actions={
-          <Button asChild>
-            <Link to="/inspect">{ui.inspect.title}</Link>
-          </Button>
-        }
-      />
-      <div className="grid flex-1 gap-4 xl:grid-cols-[1fr,24rem]">
-        <div className="h-[24rem] xl:sticky xl:top-20 xl:h-[calc(100dvh-11rem)]">
-          <DefectMap defects={visible} selectedId={selectedId} onSelect={select} />
+    <div className="flex flex-1 flex-col xl:h-[calc(100dvh-3.5rem)] xl:min-h-[34rem] xl:flex-none">
+      <PageHeader title={ui.map.title} />
+      <FilterPanel
+        className="border-b px-3 py-3 md:px-6"
+        active={countActive({ ...filters, severity: [] }, OPEN_DEFECTS)}
+        onClear={clear}
+        lead={<SeverityBar counts={counts} selected={filters.severity} onToggle={toggleSeverity} />}
+      >
+        <FilterSelect
+          label={ui.defects.type}
+          anyLabel={ui.defects.anyType}
+          value={filters.type[0] ?? null}
+          options={classes.filter((c) => c.severity).map((c) => [c.label, c.displayName])}
+          onChange={(type) => setFilters({ ...filters, type: type ? [type] : [] })}
+          className="xl:w-36"
+        />
+        <FilterSelect
+          label={ui.status.label}
+          value={filters.status}
+          options={[...STATUS_OPTIONS, ["all", ui.defects.openAndResolved]]}
+          onChange={(status) => status && setFilters({ ...filters, status })}
+          className="xl:w-40"
+        />
+        <FilterSelect
+          label={ui.defects.dateRange}
+          anyLabel={ui.defects.anyDate}
+          value={filters.days === null ? null : String(filters.days)}
+          options={PERIODS.map((days) => [days, ui.defects.lastDays(Number(days))])}
+          onChange={(days) => setFilters({ ...filters, days: days ? Number(days) : null })}
+          className="xl:w-36"
+        />
+      </FilterPanel>
+
+      <div className="grid min-h-0 flex-1 max-xl:grid-rows-[auto,1fr] xl:grid-cols-[minmax(0,1fr),25rem]">
+        <div className="h-64 md:h-[26rem] xl:h-auto">
+          <DefectMap
+            defects={onMap}
+            selectedId={selectedId}
+            activeId={activeId}
+            onSelect={select}
+            onHover={setActiveId}
+          />
         </div>
-        <div className="min-w-0 space-y-6">
-          {selectedId ? (
-            <>
-              {/* A link to a defect that is gone must not be a dead end. The panel has its own close button. */}
-              {selected.state !== "ready" && (
-                <Button variant="outline" size="sm" onClick={() => select(null)}>
-                  {ui.common.back}
-                </Button>
+
+        <div
+          ref={panel}
+          onKeyDown={(event) => {
+            // Menus and dialogs opened from the panel use Escape for themselves first.
+            const inDialog = (event.target as Element).closest("dialog, [role=dialog], [role=alertdialog]");
+            if (event.key === "Escape" && showsDetail && !event.defaultPrevented && !inDialog) closePanel();
+          }}
+          className="min-w-0 border-t bg-card xl:overflow-y-auto xl:overscroll-contain xl:border-l xl:border-t-0"
+        >
+          {showsDetail && <DefectDetailView id={selectedId} onClose={closePanel} takeFocus={takeFocus} />}
+          {/* Hidden, not removed: the list keeps its place while a defect is open. */}
+          <div hidden={showsDetail}>
+            <QueryState
+              resource={defects}
+              action="loadDefects"
+              className="px-4 py-3 md:px-5"
+              isEmpty={() => matches.length === 0}
+              empty={
+                items?.length ? (
+                  <EmptyState
+                    action={
+                      <Button variant="outline" onClick={clear}>
+                        {ui.defects.clearFilters}
+                      </Button>
+                    }
+                  >
+                    {ui.defects.noMatch}
+                  </EmptyState>
+                ) : (
+                  <EmptyState
+                    action={
+                      <Button asChild>
+                        <Link to="/inspect">{ui.inspect.action}</Link>
+                      </Button>
+                    }
+                  >
+                    {ui.map.empty}
+                  </EmptyState>
+                )
+              }
+            >
+              {({ items: all }) => (
+                <>
+                  <div className="flex items-center justify-between gap-3 border-b py-1.5 pl-4 pr-2">
+                    <h2 className="font-semibold">
+                      {countActive(filters, OPEN_DEFECTS)
+                        ? ui.map.shown(matches.length, all.length)
+                        : ui.map.openCount(matches.length)}
+                    </h2>
+                    <FilterSelect
+                      label={ui.map.sort}
+                      value={order}
+                      options={ORDERS}
+                      onChange={(next) => next && setOrder(next)}
+                      className="h-9 w-auto gap-2 border-0 px-2 text-sm md:h-9"
+                    />
+                  </div>
+                  <DefectList
+                    defects={matches}
+                    activeId={activeId}
+                    onSelect={select}
+                    onHover={setActiveId}
+                    originOf={originOf}
+                  />
+                </>
               )}
-              <QueryState resource={selected} action="loadDefect">
-                {(defect) => <DefectDetailPanel defect={defect} onClose={() => select(null)} />}
-              </QueryState>
-            </>
-          ) : (
-            <>
-              <FilterControls filters={filters} onChange={setFilters} />
-              <QueryState
-                resource={defects}
-                action="loadDefects"
-                isEmpty={() => visible.length === 0}
-                empty={<EmptyState>{items?.length ? ui.defects.noMatch : ui.map.empty}</EmptyState>}
-              >
-                {() => (
-                  <ul aria-label={ui.map.listLabel} className="divide-y border-y">
-                    {visible.map((defect) => (
-                      <li key={defect.id}>
-                        <button
-                          type="button"
-                          onClick={() => select(defect.id)}
-                          className="flex w-full items-start justify-between gap-3 px-2 py-2.5 text-left hover:bg-accent"
-                        >
-                          <span className="min-w-0">
-                            <span className="block font-semibold">{defect.displayName}</span>
-                            <span className="block text-sm text-muted-foreground">
-                              {locationLabel(defect.location)}, {relativeTime(defect.detectedAt)}
-                            </span>
-                          </span>
-                          <SeverityLabel severity={defect.severity} className="text-sm" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </QueryState>
-            </>
-          )}
+            </QueryState>
+          </div>
         </div>
       </div>
+
+      {inDrawer && (
+        <Suspense fallback={null}>
+          <DetailDrawer defectId={selectedId} onClose={() => select(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

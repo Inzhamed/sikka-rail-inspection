@@ -15,3 +15,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Made by build/landing-data.ts from ml/results/summary.json and public/samples/manifest.json. */
+declare module "virtual:landing-data" {
+  export const scores: import("@/content/scores").Scores;
+  export const samples: import("@/lib/strip-frames").SampleSummary[];
+}

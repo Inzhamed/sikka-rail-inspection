@@ -1,118 +1,222 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useServer } from "@/app/services";
-import { DetectionFigure } from "@/components/detection-figure";
+import { useMeta } from "@/app/use-meta";
 import { ErrorNotice } from "@/components/error-notice";
 import { InlineNotice } from "@/components/inline-notice";
 import { PageHeader } from "@/components/page-header";
 import { RailStrip } from "@/components/rail-strip";
-import { SeverityMark } from "@/components/severity-mark";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { ui } from "@/content/ui";
-import { ImageDropzone } from "@/features/inspect/image-dropzone";
-import { useAnalyze, useSamples, useSaveFinding, type Photo } from "@/features/inspect/queries";
-import type { Analysis, DefectLocation, InspectionResult } from "@/lib/api/types";
+import { HowDecided } from "@/features/inspect/how-decided";
+import { PhotoButtons } from "@/features/inspect/photo-buttons";
+import { PhotoView, type View } from "@/features/inspect/photo-view";
+import type { PreparedPhoto } from "@/features/inspect/prepare-photo";
+import { useAnalyze, useSamples } from "@/features/inspect/queries";
+import { SaveForm } from "@/features/inspect/save-form";
+import { strings } from "@/features/inspect/strings";
+import { usePhotoInput } from "@/features/inspect/use-photo-input";
+import { KnownClasses, Verdict } from "@/features/inspect/verdict";
+import { ApiError } from "@/lib/api/error";
+import type { Analysis, InspectionResult, RailCropMode } from "@/lib/api/types";
 import { sampleUrl } from "@/lib/images";
-import type { Sample } from "@/lib/stored";
 import { framesFromSamples } from "@/lib/strip-frames";
+import { useElapsed } from "@/lib/use-seconds";
+import { cn } from "@/lib/utils";
 
-// Leaflet is only needed once there is something to place.
-const LocationPicker = lazy(() =>
-  import("@/features/inspect/location-picker").then((module) => ({ default: module.LocationPicker })),
-);
+/** Say how long it takes only once it takes long. */
+const SHOW_SECONDS_AFTER = 8;
+/** Sending the same file again gives the same answer. */
+const POINTLESS_TO_RETRY = [413, 415, 422];
+/** Until the size of a photo is known. */
+const UNKNOWN_SIZE = [4, 3] as const;
 
 export default function InspectPage() {
   const samples = useSamples();
-  const server = useServer();
   const [params, setParams] = useSearchParams();
-  const [upload, setUpload] = useState<File | null>(null);
+  const [upload, setUpload] = useState<PreparedPhoto | null>(null);
+  const [railCrop, setRailCrop] = useState<RailCropMode>("auto");
+  const [view, setView] = useState<View>("photo");
+  /** Which finding the close-up shows. Null: the main one. */
+  const [chosenFocus, setFocus] = useState<number | null>(null);
   const analysis = useAnalyze();
+  /** The last result for this photo, to keep on screen while it is inspected again. */
+  const [previous, setPrevious] = useState<Analysis | null>(null);
+  const uploadUrl = useObjectUrl(upload?.file ?? null);
 
   // A sample lives in the address (?sample=squats-1), so the landing page can link to one.
   const sampleId = params.get("sample");
-  const sample = samples.data?.find(({ id }) => id === sampleId) ?? null;
-  const photo: Photo | null = upload ?? sample;
-  const uploadUrl = useObjectUrl(upload);
+  const sample = upload ? null : (samples.data?.find(({ id }) => id === sampleId) ?? null);
+  const photo = upload?.file ?? sample;
+  const src = upload ? uploadUrl : sample && sampleUrl(sample.photo);
 
-  const live = analysis.data ?? null;
-  const result: InspectionResult | null = live ?? (upload ? null : (sample?.result ?? null));
+  // What is on screen stays until there is something newer: a stored result, a result from before, a filled-in form.
+  const live = analysis.data ?? previous;
+  const result: InspectionResult | null = live ?? sample?.result ?? null;
   const isStored = result !== null && live === null;
 
-  const inspect = (next: Photo) => analysis.mutate({ photo: next, railCrop: "auto" });
+  const focus = chosenFocus ?? primaryIndex(result);
 
-  const chooseFile = (file: File) => {
-    setUpload(file);
-    setParams({}, { replace: true });
-    inspect(file);
+  const { headingRef, askForFocus } = useResultFocus(result, analysis.isPending);
+
+  const inspect = (next = photo) => {
+    if (!next) return;
+    askForFocus();
+    setFocus(null);
+    setPrevious(next === photo ? live : null);
+    analysis.mutate({ photo: next, railCrop });
   };
+  const input = usePhotoInput((next) => {
+    setUpload(next);
+    setView("photo");
+    setParams({}, { replace: true });
+    window.scrollTo(0, 0);
+    inspect(next.file);
+  });
   const chooseSample = (id: string) => {
     setUpload(null);
+    setView("photo");
+    setFocus(null);
+    input.clearProblem();
+    setPrevious(null);
     analysis.reset();
+    askForFocus();
     setParams({ sample: id }, { replace: true });
   };
 
-  const src = upload ? uploadUrl : sample && sampleUrl(sample.photo);
-
-  return (
-    <div className="grid gap-6 p-4 md:p-6 xl:grid-cols-[3fr,2fr]">
-      <div className="min-w-0 space-y-4">
-        <PageHeader title={ui.inspect.title} description={ui.inspect.tip} />
-        <ImageDropzone onFile={chooseFile} disabled={analysis.isPending} />
-
-        {samples.isError ? (
-          <InlineNotice tone="problem" action={{ label: ui.common.retry, onClick: () => void samples.refetch() }}>
-            {ui.inspect.samplesMissing}
-          </InlineNotice>
-        ) : (
-          samples.data && (
-            <RailStrip
-              frames={framesFromSamples(samples.data, ui.inspect.sampleFrame)}
-              label={ui.inspect.samples}
-              onSelect={chooseSample}
-              selectedId={upload ? null : sampleId}
-              play={false}
-              className="h-28"
-            />
-          )
-        )}
-
-        {src && (
-          <DetectionFigure
-            src={src}
-            alt={ui.inspect.photoAlt(result?.primary?.displayName ?? sample?.title ?? "")}
-            imageSize={result?.imageSize ?? [1, 1]}
-            detections={result?.detections}
-            railBox={result?.railBox}
-            busy={analysis.isPending}
-            animate
-            zoomable
-            loading="eager"
+  const strip = samples.isError ? (
+    <InlineNotice tone="problem" action={{ label: ui.common.retry, onClick: () => void samples.refetch() }}>
+      {ui.inspect.samplesMissing}
+    </InlineNotice>
+  ) : (
+    <section>
+      <h2 className="mb-2 font-semibold">{ui.inspect.samples}</h2>
+      <div className={cn("-mx-4 md:mx-0", src ? "h-28" : "h-44 lg:h-60")}>
+        {samples.data && (
+          <RailStrip
+            frames={framesFromSamples(samples.data, ui.inspect.sampleFrame)}
+            label={ui.inspect.samples}
+            onSelect={chooseSample}
+            selectedId={sample?.id}
+            play={false}
+            className="h-full"
           />
         )}
-        {analysis.isPending && (
-          <InlineNotice>{server.status === "ready" ? ui.inspect.inspecting : ui.server.photoWaiting}</InlineNotice>
-        )}
-        {analysis.isError && photo && (
-          <ErrorNotice error={analysis.error} action="inspect" onRetry={() => inspect(photo)} />
-        )}
       </div>
+    </section>
+  );
+  const problem = input.problem && <InlineNotice tone="problem">{input.problem}</InlineNotice>;
 
-      <div className="min-w-0 space-y-6">
-        {result && !analysis.isPending && (
-          <Verdict result={result} isStored={isStored} onInspectAgain={photo ? () => inspect(photo) : undefined} />
-        )}
-        {result?.primary && !analysis.isPending && (
-          <SaveForm key={live?.id ?? sample?.id} finding={(live ?? sample)!} sample={upload ? null : sample} />
+  return (
+    <>
+      <PageHeader title={ui.inspect.title} className="empty:hidden" />
+      {/* On a phone: verdict, photo, form. On a wide screen the photo takes the left side. */}
+      <div className="grid gap-x-8 gap-y-5 p-4 md:p-6 lg:grid-cols-[minmax(0,3fr),minmax(0,2fr)] lg:grid-rows-[auto,1fr]">
+        {photo && src ? (
+          <>
+            <div className="min-w-0 lg:col-start-2">
+              {analysis.isPending && <Progress hasResult={result !== null} />}
+              {/* In the place of the verdict and not under the photo, which can be as tall as the window. */}
+              {analysis.isError && (
+                <ErrorNotice
+                  error={analysis.error}
+                  action="inspect"
+                  onRetry={isPointless(analysis.error) ? undefined : () => inspect()}
+                  className={result ? "mb-5" : "lg:mb-8"}
+                />
+              )}
+              {result && (
+                <Verdict
+                  result={result}
+                  focus={focus}
+                  onFocusChange={(index) => {
+                    setFocus(index);
+                    setView("closeup");
+                  }}
+                  headingRef={headingRef}
+                />
+              )}
+              {!result && !analysis.isPending && (
+                <div className="hidden lg:block">
+                  <KnownClasses />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+              {problem}
+              <PhotoView
+                src={src}
+                title={result?.primary?.displayName ?? sample?.title ?? ui.inspect.viewPhoto}
+                size={result?.imageSize ?? upload?.size ?? UNKNOWN_SIZE}
+                result={result}
+                isInspecting={analysis.isPending}
+                view={view}
+                onViewChange={setView}
+                focus={focus}
+                onFile={input.accept}
+              />
+              {isStored && !analysis.isPending && (
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <p className="max-w-[62ch] flex-1 basis-72 text-muted-foreground">
+                    {ui.inspect.storedLabel}. {ui.inspect.storedExplanation}
+                  </p>
+                  <Button variant="outline" onClick={() => inspect()}>
+                    {ui.inspect.inspectAgain}
+                  </Button>
+                </div>
+              )}
+              {result && (
+                <HowDecided
+                  key={src}
+                  src={src}
+                  result={result}
+                  isStored={isStored}
+                  railCrop={railCrop}
+                  onRailCropChange={setRailCrop}
+                  onInspectAgain={() => inspect()}
+                  isInspecting={analysis.isPending}
+                />
+              )}
+              {strip}
+            </div>
+            {result?.primary && (
+              <SaveArea>
+                <SaveForm
+                  // One form per photo: inspecting the same photo again keeps what was typed.
+                  key={src}
+                  finding={(live ?? sample)!}
+                  isJoint={result.verdict === "joint"}
+                  place={sample?.location}
+                  onInspectAgain={() => inspect()}
+                  isInspecting={analysis.isPending}
+                />
+              </SaveArea>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="min-w-0 space-y-6">
+              {problem}
+              <PhotoStart input={input} />
+            </div>
+            {/* Most visitors have no rail photo, so on a phone the test photos come before the explanation. */}
+            <div className="min-w-0 lg:col-span-2 lg:row-start-2">{strip}</div>
+            <div className="lg:col-start-2 lg:row-start-1">
+              <KnownClasses />
+            </div>
+          </>
         )}
       </div>
-    </div>
+    </>
   );
 }
+
+/** `primary` is a copy of one of the detections. */
+const primaryIndex = (result: InspectionResult | null): number =>
+  Math.max(0, result?.detections.findIndex(({ box }) => String(box) === String(result.primary?.box)) ?? 0);
+
+const isPointless = (error: unknown) =>
+  error instanceof ApiError && error.status !== null && POINTLESS_TO_RETRY.includes(error.status);
 
 function useObjectUrl(file: File | null): string | null {
   const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
@@ -120,130 +224,99 @@ function useObjectUrl(file: File | null): string | null {
   return url;
 }
 
-interface VerdictProps {
-  result: InspectionResult;
-  isStored: boolean;
-  onInspectAgain?: () => void;
+/**
+ * Moves the focus to the verdict when a result arrives that the visitor asked for on this page. Not when the page opens
+ * with a sample: then the focus belongs to the title.
+ */
+function useResultFocus(result: InspectionResult | null, isPending: boolean) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const isWanted = useRef(false);
+  useEffect(() => {
+    if (!isWanted.current || !result || isPending) return;
+    isWanted.current = false;
+    headingRef.current?.focus();
+  }, [result, isPending]);
+  return { headingRef, askForFocus: () => void (isWanted.current = true) };
 }
 
-function Verdict({ result, isStored, onInspectAgain }: VerdictProps) {
-  const { verdict, primary } = result;
-  const copy = ui.verdict[verdict];
-  const title = typeof copy.title === "function" ? copy.title(primary?.displayName ?? "") : copy.title;
+/** Before there is a photo. The whole page takes a dropped or pasted one, this only says so. */
+function PhotoStart({ input }: { input: ReturnType<typeof usePhotoInput> }) {
+  const { maxUploadMb } = useMeta();
   return (
-    <section role="status" className="space-y-2">
-      <h2 className="flex items-center gap-2 text-2xl font-semibold">
-        {primary?.severity && <SeverityMark mark={primary.severity} size={22} />}
-        {title}
-      </h2>
-      <p>{copy.body}</p>
-      {primary && <p className="text-muted-foreground">{ui.inspect.score(primary.confidence)}</p>}
-      {isStored && (
-        <p className="text-muted-foreground">
-          {ui.inspect.storedLabel}. {ui.inspect.storedExplanation}
+    <section
+      className={cn(
+        "flex flex-col items-start justify-end gap-4 md:min-h-72 md:border md:border-dashed md:border-input md:bg-card md:p-8",
+        input.isDragging && "md:border-solid md:border-ring md:bg-accent",
+      )}
+    >
+      <div>
+        <h2 className="hidden text-2xl font-semibold md:block">
+          {/* Nobody drops or pastes a photo on a phone. */}
+          {ui.inspect.drop}
+        </h2>
+        <p className="text-muted-foreground md:mt-1">
+          {ui.inspect.tip} {ui.inspect.formats(maxUploadMb)}
         </p>
-      )}
-      {onInspectAgain && (
-        <Button variant="outline" size="sm" onClick={onInspectAgain}>
-          {ui.inspect.inspectAgain}
-        </Button>
-      )}
+      </div>
+      <PhotoButtons onFile={input.accept} disabled={input.isPreparing} />
+      <p role="status" className={input.isPreparing ? undefined : "sr-only"}>
+        {input.isPreparing && strings.preparing}
+      </p>
     </section>
   );
 }
 
-const inRange = (text: string, limit: number) => text.trim() !== "" && Math.abs(Number(text)) <= limit;
-
-function SaveForm({ finding, sample }: { finding: Analysis | Sample; sample: Sample | null }) {
-  const navigate = useNavigate();
-  const save = useSaveFinding();
-  const id = useId();
-  const place: Partial<DefectLocation> = sample?.location ?? {};
-  const [form, setForm] = useState({
-    lat: place.lat?.toString() ?? "",
-    lng: place.lng?.toString() ?? "",
-    trackId: place.trackId ?? "",
-    km: place.kmMarker?.toString() ?? "",
-    description: "",
-  });
-  const valid = inRange(form.lat, 90) && inRange(form.lng, 180);
-  const joint = (sample?.result ?? (finding as Analysis)).verdict === "joint";
-
-  const field = (key: keyof typeof form, label: string, inputMode?: "decimal") => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`${id}-${key}`}>{label}</Label>
-      <Input
-        id={`${id}-${key}`}
-        inputMode={inputMode}
-        value={form[key]}
-        maxLength={40}
-        onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-      />
+/** One honest sentence. The server has no stages to report, so none are made up. */
+function Progress({ hasResult }: { hasResult: boolean }) {
+  const { status } = useServer();
+  const [startedAt] = useState(Date.now);
+  const seconds = useElapsed(startedAt);
+  const isWaiting = status !== "ready";
+  const showSeconds = seconds >= SHOW_SECONDS_AFTER;
+  return (
+    <div className={cn(hasResult && "mb-4 border-b pb-4")}>
+      {/* The seconds are not in the live region: a screen reader would read every one of them. */}
+      <p role="status" className="sr-only">
+        {ui.inspect.inspecting}
+      </p>
+      <p aria-hidden="true" className={cn("font-semibold tabular-nums", !hasResult && "text-xl lg:text-2xl")}>
+        {showSeconds ? ui.inspect.inspectingFor(seconds) : ui.inspect.inspecting}
+      </p>
+      {isWaiting && <p className="mt-1 max-w-[56ch]">{ui.server.photoWaiting}</p>}
     </div>
   );
+}
 
-  const submit = () =>
-    save.mutate(
-      {
-        finding,
-        location: {
-          lat: Number(form.lat),
-          lng: Number(form.lng),
-          trackId: form.trackId.trim(),
-          kmMarker: form.km.trim() === "" ? null : Number(form.km),
-        },
-        description: form.description.trim(),
-      },
-      {
-        onSuccess: (defect) => {
-          toast(joint ? ui.toast.jointSaved : ui.toast.defectSaved);
-          navigate(`/map?defect=${defect.id}`);
-        },
-      },
-    );
+/** The form, and on small screens a button that leads to it from the photo until it is in view. */
+function SaveArea({ children }: { children: React.ReactNode }) {
+  const area = useRef<HTMLDivElement>(null);
+  const [isInView, setInView] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
+      rootMargin: "0px 0px -25% 0px",
+    });
+    observer.observe(area.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const goToForm = () => {
+    const heading = area.current?.querySelector("h2");
+    heading?.scrollIntoView();
+    heading?.focus({ preventScroll: true });
+  };
 
   return (
-    <form
-      className="space-y-3 border-t pt-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (valid) submit();
-      }}
-    >
-      <h2 className="text-xl font-semibold">{ui.inspect.where}</h2>
-      <p className="text-muted-foreground">{sample ? ui.inspect.locationFromSample : ui.inspect.locationHint}</p>
-      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-        <LocationPicker
-          value={valid ? { lat: Number(form.lat), lng: Number(form.lng) } : null}
-          onChange={({ lat, lng }) => setForm({ ...form, lat: lat.toFixed(5), lng: lng.toFixed(5) })}
-        />
-      </Suspense>
-      <div className="grid grid-cols-2 gap-3">
-        {field("lat", ui.inspect.latitude, "decimal")}
-        {field("lng", ui.inspect.longitude, "decimal")}
-        {field("trackId", ui.inspect.track)}
-        {field("km", ui.inspect.kilometre, "decimal")}
+    <>
+      <div ref={area} className="min-w-0 border-t pt-5 lg:col-start-2">
+        {children}
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-note`}>{ui.inspect.note}</Label>
-        <Textarea
-          id={`${id}-note`}
-          placeholder={ui.inspect.notePlaceholder}
-          value={form.description}
-          maxLength={2000}
-          onChange={(event) => setForm({ ...form, description: event.target.value })}
-        />
-      </div>
-      {save.isError && <ErrorNotice error={save.error} action="saveDefect" onRetry={submit} />}
-      <Button type="submit" disabled={!valid || save.isPending}>
-        {joint
-          ? save.isPending
-            ? ui.inspect.savingJoint
-            : ui.inspect.saveJoint
-          : save.isPending
-            ? ui.inspect.saving
-            : ui.inspect.save}
-      </Button>
-    </form>
+      {!isInView && (
+        <div className="sticky bottom-0 z-20 -mx-4 border-t bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 lg:hidden">
+          <Button size="lg" className="w-full" onClick={goToForm}>
+            {ui.inspect.placeOnMap}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

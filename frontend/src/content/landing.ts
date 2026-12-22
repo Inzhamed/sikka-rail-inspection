@@ -5,23 +5,41 @@
  * from ml/results/summary.json. Voice, terms and the evidence for each claim: docs/brand.md.
  */
 
-import type { ModelScore, Scores } from "./scores";
+import type { Measured, ModelScore, Scores } from "./scores";
 
-const score = (value: number) => value.toFixed(3);
 const ms = (value: number) => `${Math.round(value)} ms`;
 const params = (model: ModelScore) => `${model.name}, ${Math.round(model.millionParams)} million parameters`;
-const points = (from: number, to: number) => Math.round((to - from) * 100);
+
+/** One line of the results. `score` is null for a time, which has no place on a scale from 0 to 1. */
+export interface ResultRow {
+  label: string;
+  value: string;
+  /** What the number is and how certain it is. */
+  measure: string;
+  text: string;
+  score: Measured | null;
+}
+
+const scored = (label: string, metric: string, score: Measured, text: string): ResultRow => ({
+  label,
+  value: score.text,
+  measure: `${metric}, 95% interval ${score.interval}`,
+  text,
+  score,
+});
 
 export const landing = {
   header: {
+    navLabel: "On this page",
     links: { how: "How it works", results: "Results", limits: "Limits", code: "Code" },
     signIn: "Sign in",
     openApp: "Open the map",
   },
 
   hero: {
-    headline: "Find rail damage in a photo. Follow the repair on a map.",
-    text: "Sikka marks squats and rail joints in photos of the rail surface, then puts the ones you save on a map of Algeria's rail network, with their repairs.",
+    /** Two sentences, each on its own line when there is room. */
+    headline: ["Find rail damage in a photo.", "Follow the repair on a map."],
+    text: "Sikka marks surface damage and rail joints in a photo, then puts what you save on a map of Algeria's rail network.",
     primary: "Inspect a rail photo",
     secondary: "Read the code",
     note: "No sign-up. Other visitors can't see your photos, and they are deleted after a day.",
@@ -30,29 +48,30 @@ export const landing = {
       name: "Hamed Abdelaziz Inezarene",
     },
     stripLabel: "Test photos with what the model found in each",
-    stripHint: "Tap a photo to open its result",
-    stripCaption: "Real model output on test photos and one field photo.",
-    stripAlt: (finding: string) => `Rail photo marked by the model: ${finding}`,
+    stripCaption: "Real model output on test photos and one field photo. Open one to see its result.",
+    stripFrame: (finding: string) => `Open the result: ${finding}`,
   },
 
   how: {
     title: "How it works",
-    intro: "One field photo, three steps.",
-    photoAlt: "Colour photo of a railway rail with a bolted joint",
+    photoAlt: "Colour photo of a railway rail with a bolted joint, seen from the side",
+    cropAlt: "The rail from the same photo, cut out, turned upright and in grayscale, with the joint marked",
     steps: [
-      { title: "Find the rail", text: "The first model finds the rail and crops it out of the photo." },
+      { title: "Find the rail", text: "A first model finds the rail and crops it out of the photo." },
       {
         title: "Turn it upright",
         text: "The crop is turned and made grayscale, like the photos the second model learned from.",
       },
       {
-        title: "Mark what it finds",
+        title: "Mark what is on it",
         text: "The second model marks a rail joint. Joints are a normal part of the track, so the app says Monitor, not Needs repair.",
       },
     ],
     followUp: {
       title: "Then follow the repair",
-      text: "Place the finding on the map, schedule the repair, add notes, and file a report when the work is done.",
+      text: "Save the finding with its place. The team schedules the repair, adds notes, and files a report when the work is done.",
+      mapAlt: "Map of the rail lines of northern Algeria with sample findings marked along them",
+      mapCaption: "Sample findings at made-up places.",
     },
   },
 
@@ -60,38 +79,46 @@ export const landing = {
     title: "Results",
     intro:
       "Scores run from 0 to 1. They cover the defect model on grayscale close-ups, not the step that finds the rail.",
-    rows: (s: Scores) => [
+    rows: (s: Scores): ResultRow[] => [
+      scored(
+        "On the test photos",
+        "mAP50",
+        s.test.map50,
+        `How well the model finds and names what is on the rail, on ${s.test.photos} photos it did not train on.`,
+      ),
+      s.strict
+        ? scored(
+            "On footage kept apart",
+            "mAP50",
+            s.strict.map50,
+            `The same small model, trained again without whole blocks of footage, then tested on ${s.strict.photos} photos from those blocks.`,
+          )
+        : {
+            label: "On footage kept apart",
+            value: "Running",
+            measure: "mAP50, not measured yet",
+            text: "The same small model is being trained again without whole blocks of footage, to test it on those blocks.",
+            score: null,
+          },
+      scored(
+        "Drawing a tight box around a squat",
+        "mAP50-95",
+        s.test.squatMap50_95,
+        "The weakest score. The model finds squats, but its boxes fit them loosely.",
+      ),
       {
-        value: score(s.test.map50),
-        label: "On the test photos",
-        metric: "mAP50",
-        text: `How well the model finds and names what is on the rail, on ${s.test.photos} photos it did not train on.`,
-      },
-      ...(s.strict
-        ? [
-            {
-              value: score(s.strict.map50),
-              label: "On footage it has never seen",
-              metric: "mAP50",
-              text: `The same small model, retrained while whole blocks of footage were kept aside, then tested on ${s.strict.photos} photos from those blocks. The cameras are the same.`,
-            },
-          ]
-        : []),
-      {
-        value: score(s.test.squatMap50_95),
-        label: "Drawing a tight box around a squat",
-        metric: "mAP50-95",
-        text: "The weakest score. The model finds squats, but its boxes fit them loosely.",
-      },
-      {
+        label: "Time per photo, no graphics card",
         value: ms(s.apiMs),
-        label: "Per photo, no graphics card",
-        metric: "One thread, laptop CPU",
-        text: "Time for the defect model with the settings the server uses. Expect longer on a small free server.",
+        measure: "One thread, laptop CPU",
+        text: "The defect model with the settings the server uses. Expect longer on a small free server.",
+        score: null,
       },
     ],
-    pendingStrict: "A stricter test, on footage held out in whole blocks, is still running.",
-    modelCard: "Read the model card",
+    reading: (s: Scores) =>
+      s.strict
+        ? "The same recipe holds up on footage it never saw, at a lower score. Neither test covers another camera or another railway."
+        : "The test photos come from the same cameras as the training photos. They say nothing about another camera or another railway.",
+    modelCard: "How it was measured",
   },
 
   lessons: {
@@ -105,11 +132,17 @@ export const landing = {
         },
         {
           title: "A gray border mattered",
-          text: `Our test code added a border around each photo and the app did not. Adding it took the 2025 model from ${score(s.border.before)} to ${score(s.border.after)}, ${points(s.border.before, s.border.after)} points, with no retraining.`,
+          text: `Our test code added a border around each photo and the app did not. Adding it took the 2025 model from ${s.border.before} to ${s.border.after} mAP50, ${s.border.points} points, with no retraining.`,
         },
         {
           title: "The test set had copies",
-          text: `We found ${s.test.copiesRemoved} test photos that were also in the training set, under other names. The test score above leaves them out, and the stricter test keeps whole blocks of footage apart.`,
+          text: [
+            `${s.test.copiesRemoved} test photos were also in the training set, under other names. The first score leaves them out.`,
+            s.strict?.deployedMap50 &&
+              `The app's own model, which did train on footage from the blocks kept apart, gets ${s.strict.deployedMap50} on them. So those photos are harder, and we could not measure any gain from having seen their neighbours.`,
+          ]
+            .filter(Boolean)
+            .join(" "),
         },
       ];
     },
@@ -119,7 +152,7 @@ export const landing = {
     title: "What it gets wrong",
     items: [
       "It draws loose boxes around squats.",
-      "It sometimes calls a squat cluster healthy. Large, faint damage is its hardest case.",
+      "It sometimes calls a squat cluster healthy. Large, faint damage is its hardest case, and dropped most in the stricter test.",
       "Most of its false alarms are extra squat boxes, on marks nobody labelled.",
       "It learned from a few photo sources, and each one mostly shows one kind of finding. Expect lower scores on other photos.",
       "Nobody has labelled a set of colour field photos, so its accuracy on them is unknown.",
@@ -131,12 +164,12 @@ export const landing = {
     title: "2025 and 2026",
     intro: (s: Scores) =>
       `The data and the models are from 2025. The system around them is new. Scores use the same ${s.comparison.photos} photos. Times are from the same laptop, on all cores.`,
-    columns: { topic: "", old: "2025, team of five", new: "2026, rebuilt" },
+    columns: { topic: "Topic", old: "2025, team of five", new: "2026, rebuilt" },
     rows: (s: Scores) => {
       const { old, new: small } = s.comparison;
       return [
         { topic: "Defect model", old: params(old), new: params(small) },
-        { topic: "Score (mAP50)", old: score(old.map50), new: score(small.map50) },
+        { topic: "Score (mAP50)", old: old.map50, new: small.map50 },
         { topic: "Time per photo", old: ms(old.cpuMs), new: ms(small.cpuMs) },
         { topic: "Where it runs", old: "On the inspector's PC", new: "On a server, for the web and desktop apps" },
         { topic: "Photos", old: "Stayed on the PC that made them", new: "Kept with each defect" },
@@ -186,7 +219,6 @@ export const landing = {
   closing: {
     title: "Try it on a photo",
     text: "Use one of ours if you don't have a rail nearby.",
-    action: "Inspect a rail photo",
   },
 
   footer: {

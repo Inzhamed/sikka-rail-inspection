@@ -7,7 +7,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ui } from "@/content/ui";
 import { useDefects } from "@/features/defects/queries";
 import { isWithinDays, relativeTime } from "@/lib/dates";
-import { byUrgency, locationLabel } from "@/lib/defects";
+import { placeName } from "@/lib/cities";
+import { byUrgency } from "@/lib/defects";
 import { MARKS, isOpen } from "@/lib/severity";
 
 const SEEN_KEY = "sikka.alerts-seen-at";
@@ -35,7 +36,7 @@ export function AlertsPanel() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" className="px-3" aria-label={`${ui.map.alerts}: ${unread}`}>
+        <Button variant="ghost" className="px-3" aria-label={ui.map.alertsUnread(unread)}>
           <Bell aria-hidden="true" />
           {unread > 0 && <span className="tabular-nums">{unread}</span>}
         </Button>
@@ -58,11 +59,11 @@ export function AlertsPanel() {
                   onClick={() => setOpen(false)}
                   className="flex items-start gap-3 px-3 py-2 hover:bg-accent"
                 >
-                  <SeverityMark mark={defect.severity} label={MARKS[defect.severity].label} className="mt-1" />
+                  <SeverityMark mark={defect.severity} className="mt-0.5" />
                   <span className="min-w-0">
                     <span className="block font-semibold">{defect.displayName}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {locationLabel(defect.location)}, {relativeTime(defect.detectedAt)}
+                      {MARKS[defect.severity].label}, {placeName(defect.location)}, {relativeTime(defect.detectedAt)}
                     </span>
                   </span>
                 </Link>

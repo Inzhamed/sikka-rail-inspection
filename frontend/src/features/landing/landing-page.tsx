@@ -1,142 +1,91 @@
-import { Link, useNavigate } from "react-router";
+import type { ReactNode } from "react";
+import { useNavigate } from "react-router";
+import { samples, scores } from "virtual:landing-data";
 import { preloadPage } from "@/app/pages";
 import { useSession } from "@/app/services";
-import { Nameplate } from "@/components/nameplate";
-import { RailStrip } from "@/components/rail-strip";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { landing } from "@/content/landing";
-import { useSamples } from "@/features/inspect/queries";
-import { AUTHOR_URL, MODEL_CARD_URL, REPO_URL } from "@/lib/links";
-import { framesFromSamples } from "@/lib/strip-frames";
-import { usePageHeading } from "@/lib/use-page-heading";
+import { Comparison } from "@/features/landing/comparison";
+import { Hero } from "@/features/landing/hero";
+import { HowItWorks } from "@/features/landing/how-it-works";
+import { Results } from "@/features/landing/results";
+import { LandingFooter, LandingHeader } from "@/features/landing/site-frame";
 
-/** Working outline of the page. The landing screen builder replaces the layout and adds the scores. */
+/**
+ * Everything on this page is known at build time: the text, the scores and the samples. The build writes it into
+ * index.html (build/prerender.ts), and the page is complete while the server sleeps.
+ */
 export default function LandingPage() {
-  const { header, hero, how, results, limits, faq, footer } = landing;
-  const { user, startDemo } = useSession();
+  const { lessons, comparison, faq, closing } = landing;
+  const { startDemo } = useSession();
   const navigate = useNavigate();
-  const samples = useSamples();
-  const heading = usePageHeading();
 
   const inspect = (sampleId?: string) => {
+    // First the session, so Inspect opens at once. The server can confirm it later.
     startDemo();
     navigate(sampleId ? `/inspect?sample=${sampleId}` : "/inspect");
   };
+  const inspectButton = (
+    <Button
+      size="lg"
+      className="w-full sm:w-auto"
+      onClick={() => inspect()}
+      onPointerEnter={() => preloadPage("/inspect")}
+      onFocus={() => preloadPage("/inspect")}
+    >
+      {landing.hero.primary}
+    </Button>
+  );
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-          <Link to="/">
-            <Nameplate />
-          </Link>
-          <nav aria-label={how.title} className="ml-auto hidden gap-5 md:flex">
-            <a href="#how">{header.links.how}</a>
-            <a href="#results">{header.links.results}</a>
-            <a href="#limits">{header.links.limits}</a>
-          </nav>
-          <a href={REPO_URL} className="ml-auto md:ml-0">
-            {header.links.code}
-          </a>
-          <Link to={user ? "/map" : "/login"}>{user ? header.openApp : header.signIn}</Link>
-          <ThemeToggle />
-        </div>
-      </header>
+      <LandingHeader />
+      <main id="main" tabIndex={-1} className="text-lg">
+        <Hero samples={samples} onSelect={inspect} action={inspectButton} />
+        <HowItWorks samples={samples} />
+        <Results scores={scores} />
 
-      <main id="main" tabIndex={-1} className="space-y-16 pb-16 text-lg">
-        <section className="space-y-6 pt-10">
-          <div className="mx-auto max-w-6xl space-y-5 px-4">
-            <h1 {...heading} className="max-w-[18ch] text-hero font-semibold">
-              {hero.headline}
-            </h1>
-            <p className="max-w-[60ch]">{hero.text}</p>
-            <div className="flex flex-wrap items-center gap-4">
-              <Button
-                size="lg"
-                onClick={() => inspect()}
-                onPointerEnter={() => preloadPage("/inspect")}
-                onFocus={() => preloadPage("/inspect")}
-              >
-                {hero.primary}
-              </Button>
-              <p className="text-base text-muted-foreground">{hero.note}</p>
-            </div>
-          </div>
-          <div className="h-40 md:h-56">
-            {samples.data && (
-              <RailStrip
-                frames={framesFromSamples(samples.data, hero.stripAlt)}
-                label={hero.stripLabel}
-                onSelect={inspect}
-                className="h-full"
-              />
-            )}
-          </div>
-          <p className="mx-auto max-w-6xl px-4 text-base text-muted-foreground">
-            {hero.byline.before}
-            <a href={AUTHOR_URL} className="text-foreground underline">
-              {hero.byline.name}
-            </a>
-          </p>
-        </section>
-
-        <Section id="how" title={how.title}>
-          <ol className="grid gap-6 md:grid-cols-3">
-            {how.steps.map((step) => (
-              <li key={step.title}>
-                <h3 className="font-semibold">{step.title}</h3>
-                <p>{step.text}</p>
-              </li>
-            ))}
-          </ol>
+        <Section title={lessons.title}>
+          <Entries items={lessons.items(scores).map(({ title, text }) => ({ term: title, text }))} />
         </Section>
 
-        <Section id="results" title={results.title}>
-          <p className="max-w-[60ch]">{results.intro}</p>
-          <a href={MODEL_CARD_URL} className="text-link underline">
-            {results.modelCard}
-          </a>
-        </Section>
-
-        <Section id="limits" title={limits.title}>
-          <ul className="max-w-[60ch] list-disc space-y-2 pl-5">
-            {limits.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <Section title={comparison.title} intro={comparison.intro(scores)}>
+          <Comparison scores={scores} />
         </Section>
 
         <Section id="faq" title={faq.title}>
-          <dl className="max-w-[60ch] space-y-4">
-            {faq.items.map((item) => (
-              <div key={item.question}>
-                <dt className="font-semibold">{item.question}</dt>
-                <dd>{item.answer}</dd>
-              </div>
-            ))}
-          </dl>
+          <Entries items={faq.items.map(({ question, answer }) => ({ term: question, text: answer }))} />
+        </Section>
+
+        <Section title={closing.title} intro={closing.text}>
+          {inspectButton}
         </Section>
       </main>
-
-      <footer className="border-t">
-        <div className="mx-auto max-w-6xl space-y-2 px-4 py-6 text-muted-foreground">
-          <p>{footer.name}</p>
-          <p>{footer.credit}</p>
-          <p>
-            {footer.disclaimer} {footer.license}. {footer.mapCredit}.
-          </p>
-        </div>
-      </footer>
+      <LandingFooter />
     </>
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Section({ id, title, intro, children }: { id?: string; title: string; intro?: string; children: ReactNode }) {
   return (
-    <section id={id} className="mx-auto max-w-6xl space-y-4 px-4">
+    <section id={id} className="mx-auto max-w-6xl px-4 pb-16 md:pb-24">
       <h2 className="text-3xl font-semibold">{title}</h2>
-      {children}
+      {intro && <p className="mt-3 max-w-[62ch]">{intro}</p>}
+      <div className="mt-8">{children}</div>
     </section>
+  );
+}
+
+/** A short statement with its explanation. Side by side when there is room, so the statements can be skimmed. */
+function Entries({ items }: { items: { term: string; text: string }[] }) {
+  return (
+    <dl className="border-b">
+      {items.map(({ term, text }) => (
+        <div key={term} className="gap-x-8 border-t py-5 md:grid md:grid-cols-[2fr,3fr]">
+          <dt className="font-semibold">{term}</dt>
+          <dd className="mt-1 max-w-[62ch] md:mt-0">{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

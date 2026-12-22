@@ -1,12 +1,13 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { useSession } from "@/app/services";
 import { DetectionFigure } from "@/components/detection-figure";
 import { ErrorNotice } from "@/components/error-notice";
+import { QueryState } from "@/components/query-state";
 import { SeverityLabel } from "@/components/severity-mark";
-import { StatusTrack } from "@/components/status-track";
+import { StatusSteps, StatusTrack } from "@/components/status-track";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,72 +19,141 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ui } from "@/content/ui";
-import { useAddNote, useDeleteDefect, useUpdateDefect } from "@/features/defects/queries";
-import type { DefectDetail, Severity } from "@/lib/api/types";
+import { DefectWorkflow } from "@/features/defects/defect-workflow";
+import { useAddNote, useDefect, useDeleteDefect } from "@/features/defects/queries";
+import type { DefectDetail } from "@/lib/api/types";
+import { lineName, placeName } from "@/lib/cities";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/dates";
-import { locationLabel } from "@/lib/defects";
 import { imageUrl } from "@/lib/images";
-import { MARKS, SEVERITIES, STATUS, isOpen, statusAction } from "@/lib/severity";
+import { STATUS } from "@/lib/severity";
 
-interface DefectDetailPanelProps {
+interface DefectDetailProps {
+  id: string;
+  onClose: () => void;
+  /** Moves the focus to the heading once it is there. Not for a page that opens with a defect already chosen. */
+  takeFocus?: boolean;
+}
+
+/** Everything about one defect, with loading and failure. Used in the panel beside the map and in the drawer. */
+export function DefectDetailView({ id, onClose, takeFocus = false }: DefectDetailProps) {
+  const resource = useDefect(id);
+  return (
+    <>
+      {/* A link to a defect that is gone must not be a dead end. The article has its own close button. */}
+      {resource.state !== "ready" && (
+        <div className="space-y-4 p-4 pb-0 md:px-5">
+          <Button variant="outline" size="sm" onClick={onClose}>
+            {ui.common.back}
+          </Button>
+        </div>
+      )}
+      <div className={resource.state === "ready" ? undefined : "p-4 md:px-5"}>
+        <QueryState resource={resource} action="loadDefect" skeleton={<DetailSkeleton />}>
+          {/* The key gives every defect its own fields, so text typed for one is never sent to another. */}
+          {(defect) => <Detail key={defect.id} defect={defect} onClose={onClose} takeFocus={takeFocus} />}
+        </QueryState>
+      </div>
+    </>
+  );
+}
+
+const DetailSkeleton = () => (
+  <div className="space-y-4" aria-hidden="true">
+    <Skeleton className="h-7 w-1/2" />
+    <Skeleton className="h-64 w-full rounded-none" />
+    <Skeleton className="h-16 w-full" />
+  </div>
+);
+
+interface DetailProps {
   defect: DefectDetail;
   onClose: () => void;
+  takeFocus: boolean;
 }
 
-/** The key gives every defect its own panel, so text typed for one is never sent to another. */
-export function DefectDetailPanel(props: DefectDetailPanelProps) {
-  return <Panel key={props.defect.id} {...props} />;
-}
-
-function Panel({ defect, onClose }: DefectDetailPanelProps) {
+function Detail({ defect, onClose, takeFocus }: DetailProps) {
   const { user } = useSession();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const initialFocus = useRef(takeFocus);
+  useEffect(() => {
+    if (initialFocus.current) heading.current?.focus({ preventScroll: true });
+  }, []);
+  const copy = ui.classes[defect.type as keyof typeof ui.classes];
+
   return (
-    <article className="space-y-5" aria-label={defect.displayName}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-xl font-semibold">{defect.displayName}</h2>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            <SeverityLabel severity={defect.severity} />
-            <StatusTrack status={defect.status} />
-          </div>
+    <article aria-label={defect.displayName}>
+      <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-popover py-2.5 pl-4 pr-2 md:pl-5">
+        <div className="min-w-0">
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
+            {defect.displayName}
+          </h2>
+          <p className="truncate text-muted-foreground first-letter:uppercase">
+            {[placeName(defect.location), lineName(defect.location)].filter(Boolean).join(", ")}
+          </p>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label={ui.common.close}>
           <X aria-hidden="true" />
         </Button>
-      </div>
+      </header>
 
       <Photo defect={defect} />
-      <Facts defect={defect} />
 
-      {defect.canEdit ? (
-        <Workflow defect={defect} />
-      ) : (
-        <p className="text-sm text-muted-foreground">{ui.demo.sampleReadOnly}</p>
-      )}
+      <Section>
+        <SeverityLabel severity={defect.severity} className="font-semibold" />
+        {copy && <p>{copy.explanation}</p>}
+        <p className="text-sm text-muted-foreground">
+          {copy && "caveat" in copy && `${copy.caveat} `}
+          {ui.inspect.score(defect.confidence)}.
+        </p>
+      </Section>
+
+      <Section title={ui.defect.repair} aside={STATUS[defect.status].label}>
+        <StatusSteps status={defect.status} />
+        {defect.canEdit ? <DefectWorkflow defect={defect} /> : <SampleNotice />}
+      </Section>
 
       <Notes defect={defect} />
 
-      <section className="space-y-2">
-        <h3 className="font-semibold">{ui.defect.history}</h3>
-        <ol className="space-y-2">
+      <Section title={ui.defect.history}>
+        <ol className="space-y-2.5">
           {[...defect.history].reverse().map((entry) => (
-            <li key={entry.changedAt}>
-              {ui.defect.historyEntry(STATUS[entry.status].label, entry.changedBy)}
-              <span className="block text-sm text-muted-foreground">{formatDateTime(entry.changedAt)}</span>
+            <li key={entry.changedAt} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <StatusTrack status={entry.status} />
+              <span className="text-sm text-muted-foreground">
+                {entry.changedBy}, {formatDateTime(entry.changedAt)}
+              </span>
             </li>
           ))}
         </ol>
-      </section>
+      </Section>
 
-      {user?.role === "admin" && <DeleteDefect defect={defect} onDeleted={onClose} />}
+      <Facts defect={defect} />
+
+      {user?.role === "admin" && (
+        <Section>
+          <DeleteDefect defect={defect} onDeleted={onClose} />
+        </Section>
+      )}
     </article>
+  );
+}
+
+function Section({ title, aside, children }: { title?: string; aside?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3 border-b px-4 py-4 last:border-b-0 md:px-5">
+      {title && (
+        <div className="flex justify-between gap-3">
+          <h3 className="font-semibold">{title}</h3>
+          {aside && <p>{aside}</p>}
+        </div>
+      )}
+      {children}
+    </section>
   );
 }
 
@@ -100,120 +170,75 @@ function Photo({ defect }: { defect: DefectDetail }) {
     detections: defect.detections,
     railBox: defect.railBox,
     focus,
-    maxHeight: "24rem",
+    maxHeight: "25rem",
     zoomable: true,
+    className: "mx-auto",
   };
   return (
-    <div className="space-y-2">
-      <Tabs defaultValue="photo">
-        <TabsList className="mb-2">
-          <TabsTrigger value="photo">{ui.inspect.viewPhoto}</TabsTrigger>
-          <TabsTrigger value="closeup">{ui.inspect.viewCloseUp}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="photo">
-          <DetectionFigure {...figure} />
-        </TabsContent>
-        <TabsContent value="closeup">
-          <DetectionFigure {...figure} view="closeup" />
-        </TabsContent>
-      </Tabs>
-      <p className="text-sm text-muted-foreground">{ui.inspect.score(defect.confidence)}</p>
+    <Tabs defaultValue="photo" className="relative border-b bg-muted">
+      <TabsContent value="photo" className="mt-0">
+        <DetectionFigure {...figure} />
+      </TabsContent>
+      <TabsContent value="closeup" className="mt-0">
+        <DetectionFigure {...figure} view="closeup" />
+      </TabsContent>
+      <TabsList className="absolute bottom-2 left-2 h-11 border border-input bg-card p-0.5 md:h-10">
+        {[
+          ["photo", ui.inspect.viewPhoto],
+          ["closeup", ui.inspect.viewCloseUp],
+        ].map(([value, label]) => (
+          <TabsTrigger key={value} value={value} className="h-full data-[state=active]:bg-accent">
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
+}
+
+/** Why nothing here can be changed, and the way to a record that can. */
+function SampleNotice() {
+  return (
+    <div className="space-y-3">
+      <p className="text-muted-foreground">{ui.demo.sampleReadOnly}</p>
+      <Button asChild>
+        <Link to="/inspect">{ui.inspect.action}</Link>
+      </Button>
     </div>
   );
 }
+
+const HOUR = 3600 * 1000;
 
 function Facts({ defect }: { defect: DefectDetail }) {
   const { lat, lng } = defect.location;
-  const facts: [string, string | null][] = [
-    [ui.defect.location, locationLabel(defect.location)],
-    [ui.defect.coordinates, `${lat.toFixed(5)}, ${lng.toFixed(5)}`],
+  const facts: [string, string | null | false][] = [
+    // These two are fields in the workflow for people who can change them.
+    [ui.defect.team, !defect.canEdit && defect.assignedTo],
+    [ui.defect.planned, !defect.canEdit && defect.scheduledFor && formatDate(defect.scheduledFor)],
     [ui.defect.found, formatDateTime(defect.detectedAt)],
     [ui.defect.addedBy, defect.createdBy],
-    [ui.defect.planned, defect.scheduledFor && formatDate(defect.scheduledFor)],
-    [ui.inspect.note, defect.description],
+    [ui.defect.location, lineName(defect.location)],
+    [ui.defect.coordinates, `${lat.toFixed(5)}, ${lng.toFixed(5)}`],
+    [ui.inspect.note, defect.source !== "seed" && defect.description],
+    [
+      ui.defect.demoRecord,
+      defect.expiresAt && ui.demo.expiresIn(Math.floor((Date.parse(defect.expiresAt) - Date.now()) / HOUR)),
+    ],
   ];
   return (
-    <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5">
-      {facts
-        .filter(([, value]) => value)
-        .map(([name, value]) => (
-          <div key={name} className="contents">
-            <dt className="text-muted-foreground">{name}</dt>
-            <dd className="tabular-nums">{value}</dd>
-          </div>
-        ))}
-    </dl>
-  );
-}
-
-function Workflow({ defect }: { defect: DefectDetail }) {
-  // One mutation per control: saving the team must not disable the status buttons under the pointer.
-  const status = useUpdateDefect(defect.id);
-  const severity = useUpdateDefect(defect.id);
-  const team = useUpdateDefect(defect.id);
-  const [teamName, setTeamName] = useState(defect.assignedTo ?? "");
-  const failed = [status, severity, team].find((mutation) => mutation.isError);
-
-  const saveTeam = () => {
-    const next = teamName.trim();
-    if (next !== (defect.assignedTo ?? "")) team.mutate({ assignedTo: next || null });
-  };
-
-  return (
-    <div className="space-y-3 border-y py-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="defect-severity">{ui.severity.label}</Label>
-          <Select
-            value={defect.severity}
-            onValueChange={(value) => severity.mutate({ severity: value as Severity })}
-            disabled={severity.isPending}
-          >
-            <SelectTrigger id="defect-severity">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SEVERITIES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {MARKS[value].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="defect-team">{ui.defect.team}</Label>
-          <Input
-            id="defect-team"
-            value={teamName}
-            placeholder={ui.defect.teamPlaceholder}
-            maxLength={80}
-            onChange={(event) => setTeamName(event.target.value)}
-            onBlur={saveTeam}
-            onKeyDown={(event) => event.key === "Enter" && saveTeam()}
-          />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {STATUS[defect.status].next.map((next) => (
-          <Button
-            key={next}
-            variant="outline"
-            size="sm"
-            disabled={status.isPending}
-            onClick={() => status.mutate({ status: next })}
-          >
-            {statusAction(defect.status, next)}
-          </Button>
-        ))}
-        {isOpen(defect) && (
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/reports?defect=${defect.id}`}>{ui.defect.fileReport}</Link>
-          </Button>
-        )}
-      </div>
-      {failed && <ErrorNotice error={failed.error} action="updateDefect" />}
-    </div>
+    <Section title={ui.defect.record}>
+      <dl className="grid grid-cols-[auto,1fr] gap-x-6 gap-y-1.5">
+        {facts
+          .filter(([, value]) => value)
+          .map(([name, value]) => (
+            <div key={name} className="contents">
+              <dt className="text-muted-foreground">{name}</dt>
+              <dd className="min-w-0 break-words tabular-nums">{value}</dd>
+            </div>
+          ))}
+      </dl>
+    </Section>
   );
 }
 
@@ -222,16 +247,21 @@ function Notes({ defect }: { defect: DefectDetail }) {
   const [text, setText] = useState("");
 
   const submit = () => {
-    if (text.trim()) addNote.mutate(text.trim(), { onSuccess: () => setText("") });
+    if (!text.trim()) return;
+    addNote.mutate(text.trim(), {
+      onSuccess: () => {
+        setText("");
+        toast(ui.toast.noteAdded);
+      },
+    });
   };
 
   return (
-    <section className="space-y-3">
-      <h3 className="font-semibold">{ui.defect.notes}</h3>
+    <Section title={ui.defect.notes}>
       {defect.notes.length === 0 && <p className="text-muted-foreground">{ui.defect.notesEmpty}</p>}
       {defect.notes.map((note) => (
-        <div key={note.createdAt + note.author} className="border-l-2 pl-3">
-          <p>{note.text}</p>
+        <div key={note.createdAt + note.author}>
+          <p className="whitespace-pre-line break-words">{note.text}</p>
           <p className="text-sm text-muted-foreground">
             {note.author}, {relativeTime(note.createdAt)}
           </p>
@@ -258,7 +288,7 @@ function Notes({ defect }: { defect: DefectDetail }) {
           {addNote.isError && <ErrorNotice error={addNote.error} action="addNote" />}
         </form>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -266,7 +296,7 @@ function DeleteDefect({ defect, onDeleted }: { defect: DefectDetail; onDeleted: 
   const remove = useDeleteDefect();
   const copy = ui.confirm.deleteDefect;
   return (
-    <div className="space-y-2">
+    <>
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <Button variant="outline" size="sm">
@@ -274,15 +304,14 @@ function DeleteDefect({ defect, onDeleted }: { defect: DefectDetail; onDeleted: 
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {copy.title(defect.displayName, `on ${locationLabel(defect.location)}`)}
-            </AlertDialogTitle>
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle>{copy.title(defect.displayName, placeName(defect.location))}</AlertDialogTitle>
             <AlertDialogDescription>{copy.body}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>
             <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
               onClick={() =>
                 remove.mutate(defect.id, {
                   onSuccess: () => {
@@ -298,6 +327,6 @@ function DeleteDefect({ defect, onDeleted }: { defect: DefectDetail; onDeleted: 
         </AlertDialogContent>
       </AlertDialog>
       {remove.isError && <ErrorNotice error={remove.error} action="deleteDefect" />}
-    </div>
+    </>
   );
 }

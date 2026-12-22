@@ -1,0 +1,329 @@
+/** What people do on the map, defects, reports, users and settings pages. */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { admin, defectA, defectB, defectDetail, demoUser, page, report, technician } from "@/test/fixtures";
+import { rememberSession, renderApp } from "@/test/render";
+import { asleep, failure, server, url } from "@/test/server";
+
+const resolved = defectDetail({ id: "defect-c", displayName: "Squat cluster", type: "SSquats", status: "resolved" });
+const sample = defectDetail({
+  id: "defect-s",
+  displayName: "Squat cluster",
+  type: "SSquats",
+  severity: "critical",
+  source: "seed",
+  canEdit: false,
+  location: { lat: 35.7, lng: -0.63, trackId: "", kmMarker: null },
+});
+
+const answerWith = (...defects: (typeof defectA)[]) =>
+  server.use(
+    http.get(url("/defects"), () => HttpResponse.json(page(...defects))),
+    http.get(url("/defects/:id"), ({ params }) => {
+      const defect = defects.find(({ id }) => id === params.id);
+      return defect ? HttpResponse.json(defect) : failure(404);
+    }),
+  );
+const as = (user: typeof demoUser, path: string) => {
+  server.use(http.get(url("/auth/me"), () => HttpResponse.json(user)));
+  rememberSession(user);
+  return renderApp(path);
+};
+const address = () => screen.getByTestId("address").textContent;
+const list = () => screen.findByRole("list", { name: "Defects on the map" });
+const names = (container: HTMLElement, role: "button" | "link") =>
+  within(container)
+    .getAllByRole(role)
+    .map((row) => row.textContent);
+
+/** A screen of a certain width, for layouts chosen with useMediaQuery(). */
+function setWidth(width: number) {
+  const original = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+    const limit = /max-width: ([\d.]+)px/.exec(query);
+    return { ...original(query), ...(limit && { matches: width <= Number(limit[1]) }) };
+  });
+}
+
+describe("the map page", () => {
+  it("lists open defects, worst first, and keeps resolved ones out until asked", async () => {
+    answerWith(defectB, defectA, resolved, sample);
+    as(demoUser, "/map");
+    await screen.findByRole("button", { name: /Rail joint/ });
+    const rows = names(await list(), "button");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/Squat cluster.*Critical.*near Oran/);
+    expect(rows[2]).toMatch(/Rail joint.*Monitor/);
+
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Open and resolved" }));
+    expect(names(await list(), "button")).toHaveLength(4);
+  });
+
+  it("filters by severity with the bar, which keeps counting the others", async () => {
+    answerWith(defectA, defectB, sample);
+    as(demoUser, "/map");
+    const monitor = await screen.findByRole("button", { name: "1 Monitor" });
+    await userEvent.click(monitor);
+    expect(monitor).toHaveAttribute("aria-pressed", "true");
+    expect(names(await list(), "button")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "1 of 3 shown" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "1 Critical" })).toBeVisible();
+    await userEvent.click(monitor);
+    expect(names(await list(), "button")).toHaveLength(3);
+  });
+
+  it("does not say that there are 0 critical defects when it could not ask", async () => {
+    server.use(http.get(url("/defects"), () => failure(500)));
+    as(technician, "/map");
+    await screen.findByText(/The defects did not load/);
+    expect(screen.getByRole("button", { name: "Critical" })).toBeVisible();
+  });
+
+  it("moves the focus to the detail and back to the row, by keyboard", async () => {
+    as(demoUser, "/map");
+    const row = await screen.findByRole("button", { name: /Rail joint/ });
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { level: 2, name: "Rail joint" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Rail joint/ })).toHaveFocus());
+    expect(address()).toBe("/map");
+  });
+
+  it("opens the detail in a drawer where there is no room for a panel", async () => {
+    setWidth(390);
+    as(demoUser, "/map");
+    await userEvent.click(await screen.findByRole("button", { name: /Rail joint/ }));
+    const drawer = await screen.findByRole("dialog", { name: "Defect" });
+    expect(await within(drawer).findByRole("heading", { level: 2, name: "Rail joint" })).toHaveFocus();
+    expect(await axe(drawer)).toHaveNoViolations();
+    await userEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(address()).toBe("/map"));
+  });
+
+  it("explains a sample record and offers one way on", async () => {
+    answerWith(sample);
+    as(demoUser, "/map?defect=defect-s");
+    const detail = within(await screen.findByRole("article", { name: "Squat cluster" }));
+    expect(detail.getByText(/This is a sample record/)).toBeVisible();
+    expect(detail.getByRole("link", { name: "Inspect a rail photo" })).toHaveAttribute("href", "/inspect");
+    expect(detail.queryByLabelText("Team")).not.toBeInTheDocument();
+  });
+
+  it("marks sample records for staff, and own records for demo visitors", async () => {
+    answerWith(defectA, sample);
+    const view = as(technician, "/map");
+    expect(await screen.findAllByText("Sample record")).toHaveLength(1);
+    view.unmount();
+    as(demoUser, "/map");
+    expect(await screen.findAllByText("Saved by you")).toHaveLength(1);
+  });
+
+  it("saves the planned day of a scheduled repair", async () => {
+    let sent: unknown;
+    const scheduled = defectDetail({ status: "scheduled" });
+    answerWith(scheduled);
+    server.use(
+      http.patch(url("/defects/defect-a"), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ ...scheduled, ...(sent as object) });
+      }),
+    );
+    as(demoUser, "/map?defect=defect-a");
+    await userEvent.type(await screen.findByLabelText("Planned for"), "2027-01-15");
+    await userEvent.tab();
+    expect(await screen.findByText("Repair planned for 15 Jan 2027")).toBeVisible();
+    expect(sent).toEqual({ scheduledFor: "2027-01-15T12:00:00Z" });
+  });
+
+  it("names the defect and the consequence before deleting", async () => {
+    let deleted = false;
+    server.use(
+      http.delete(url("/defects/defect-a"), () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    as(admin, "/map?defect=defect-a");
+    await userEvent.click(await screen.findByRole("button", { name: "Delete defect" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete this squat near Sétif?" }));
+    expect(dialog.getByText(/This can't be undone/)).toBeVisible();
+    expect(deleted).toBe(false);
+    await userEvent.click(dialog.getByRole("button", { name: "Delete defect" }));
+    await waitFor(() => expect(address()).toBe("/map"));
+    expect(deleted).toBe(true);
+  });
+});
+
+describe("the server's state", () => {
+  it("is said once, and stored records stay on screen", async () => {
+    server.use(asleep);
+    as(demoUser, "/map");
+    await screen.findByText(/The server is starting.*stored sample records/, undefined, { timeout: 4_000 });
+    expect(screen.getAllByText(/stored sample records/)).toHaveLength(1);
+    expect(within(await list()).getAllByRole("button")).toHaveLength(1);
+  }, 10_000);
+});
+
+describe("the defects page", () => {
+  beforeEach(() => answerWith(defectA, defectB, resolved, sample));
+  const rows = () => screen.getAllByRole("row").slice(1);
+
+  it("sorts by severity and by date, and says so to screen readers", async () => {
+    as(demoUser, "/defects");
+    await screen.findByRole("table");
+    expect(screen.getByRole("columnheader", { name: "Found" })).toHaveAttribute("aria-sort", "descending");
+    await userEvent.click(screen.getByRole("button", { name: "Severity" }));
+    expect(screen.getByRole("columnheader", { name: "Severity" })).toHaveAttribute("aria-sort", "descending");
+    expect(rows()[0]).toHaveTextContent("Critical");
+    await userEvent.click(screen.getByRole("button", { name: "Severity" }));
+    expect(rows()[0]).toHaveTextContent("Monitor");
+    expect(address()).toBe("/defects?sort=severity");
+  });
+
+  it("finds a place without its accents and keeps the list in the address", async () => {
+    as(demoUser, "/defects");
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search" }), "bouira");
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()[0]).toHaveTextContent("Rail joint");
+    expect(address()).toBe("/defects?q=bouira");
+  });
+
+  it("opens with the list of its address, and ignores what it does not know", async () => {
+    as(demoUser, "/defects?near=Oran&severity=terrible");
+    await screen.findByRole("table");
+    expect(rows()).toHaveLength(1);
+    expect(screen.getByText("1 of 4 defects")).toBeVisible();
+  });
+
+  it("opens a defect from its row", async () => {
+    as(demoUser, "/defects?near=Oran");
+    await userEvent.click(await screen.findByRole("link", { name: "Squat cluster" }));
+    await waitFor(() => expect(address()).toBe("/map?defect=defect-s"));
+  });
+
+  it("offers to clear filters that match nothing", async () => {
+    as(demoUser, "/defects?q=nothing-like-this");
+    await screen.findByText("No defects match.");
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByRole("table")).toBeVisible();
+  });
+
+  it("is a list on a phone", async () => {
+    setWidth(390);
+    as(demoUser, "/defects");
+    await screen.findByRole("link", { name: /Rail joint/ });
+    expect(names(screen.getByRole("list", { name: "Defects" }), "link")).toHaveLength(4);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});
+
+describe("reports", () => {
+  it("gives a visitor with nothing to report on one thing to do", async () => {
+    answerWith(sample);
+    as(demoUser, "/reports");
+    expect(await screen.findByRole("link", { name: "Inspect a rail photo" })).toHaveAttribute("href", "/inspect");
+    expect(screen.queryByRole("button", { name: "File report" })).not.toBeInTheDocument();
+  });
+
+  it("says what is missing instead of refusing silently", async () => {
+    as(demoUser, "/reports");
+    await userEvent.click(await screen.findByRole("button", { name: "File report" }));
+    expect(screen.getByText("Choose the defect you repaired.")).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Defect" })).toHaveFocus());
+  });
+
+  it("unfolds the details when the missing field is in there", async () => {
+    as(demoUser, "/reports?defect=defect-a");
+    await userEvent.click(await screen.findByRole("button", { name: "More details" }));
+    await userEvent.clear(screen.getByRole("textbox", { name: "Technician or team" }));
+    await userEvent.click(screen.getByRole("button", { name: "Fewer details" }));
+    await userEvent.click(screen.getByRole("button", { name: "File report" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Technician or team" })).toHaveFocus());
+    expect(screen.getByText("Say who did the work.")).toBeVisible();
+  });
+
+  it("files a report with the short form", async () => {
+    let sent: unknown;
+    server.use(
+      http.post(url("/reports"), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(report, { status: 201 });
+      }),
+    );
+    as(demoUser, "/reports?defect=defect-a");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Work done" }), "Ground the rail");
+    await userEvent.click(screen.getByRole("button", { name: "File report" }));
+    expect(await screen.findByText("Report filed, defect marked as resolved")).toBeVisible();
+    expect(sent).toMatchObject({
+      defectId: "defect-a",
+      title: "Squat repair, Line 1, km 280.1",
+      action: "Ground the rail",
+      technician: "Demo visitor",
+      markResolved: true,
+    });
+  });
+
+  it("shows one report as a sheet to print", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    const { container } = as(demoUser, "/reports");
+    await userEvent.click(await screen.findByRole("link", { name: report.title }));
+    const sheet = within(await screen.findByRole("article", { name: report.title }));
+    expect(await sheet.findByText("near Sétif")).toBeVisible();
+    expect(sheet.getByText(report.action)).toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
+    await userEvent.click(screen.getByRole("button", { name: "Print report" }));
+    expect(print).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("staff accounts", () => {
+  it("asks before deleting an account, and never offers to delete your own", async () => {
+    server.use(http.get(url("/users"), () => HttpResponse.json([admin, technician])));
+    as(admin, "/users");
+    await screen.findByText(technician.email);
+    expect(screen.queryByRole("button", { name: `Delete account: ${admin.name}` })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: `Delete account: ${technician.name}` }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete Test Technician's account?" }));
+    expect(dialog.getByText(/They lose access immediately/)).toBeVisible();
+  });
+
+  it("warns that a new password signs the person out", async () => {
+    server.use(http.get(url("/users"), () => HttpResponse.json([admin, technician])));
+    as(admin, "/users");
+    await userEvent.click(await screen.findByRole("button", { name: `Edit user: ${technician.name}` }));
+    expect(screen.queryByText(/signs this person out/)).not.toBeInTheDocument();
+    await userEvent.type(await screen.findByLabelText("New password"), "long-enough-1");
+    expect(screen.getByText(/signs this person out/)).toBeVisible();
+  });
+
+  it("leads back to the sign-in page after a password change, and says why", async () => {
+    as(technician, "/settings");
+    await userEvent.type(await screen.findByLabelText("Current password"), "old-password-1");
+    await userEvent.type(screen.getByLabelText("New password"), "new-password-1");
+    await userEvent.type(screen.getByLabelText("New password again"), "new-password-1");
+    server.use(
+      http.post(url("/users/me/password"), () => new HttpResponse(null, { status: 204 })),
+      http.get(url("/auth/me"), () => failure(401)),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByText(/^Password changed. This ended all your sessions/)).toBeVisible();
+
+    server.use(
+      http.get(url("/auth/me"), () => HttpResponse.json(technician)),
+      http.post(url("/auth/login"), () =>
+        HttpResponse.json({ accessToken: "after", tokenType: "bearer", user: technician }),
+      ),
+    );
+    await userEvent.type(screen.getByLabelText("Email"), technician.email);
+    await userEvent.type(screen.getByLabelText("Password"), "new-password-1");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(address()).toBe("/settings"));
+  });
+});

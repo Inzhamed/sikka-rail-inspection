@@ -1,39 +1,96 @@
 import L from "leaflet";
-import { useEffect, useMemo, useRef } from "react";
-import { MapContainer, Marker, Tooltip, useMap } from "react-leaflet";
+import { Expand, Minus, Plus, type LucideIcon } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MapContainer, Marker, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { TOUCH, useMediaQuery } from "@/app/layout/use-media-query";
 import { BaseLayers } from "@/components/map-layers";
-import { DEFAULT_CENTER, DEFAULT_ZOOM } from "@/lib/map-view";
-import { SeverityMark } from "@/components/severity-mark";
 import { ui } from "@/content/ui";
 import type { DefectSummary } from "@/lib/api/types";
-import { locationLabel } from "@/lib/defects";
+import { placeName } from "@/lib/cities";
+import { DEFAULT_CENTER, DEFAULT_ZOOM } from "@/lib/map-view";
 import { prefersReducedMotion } from "@/lib/motion";
 import { MARKS, STATUS, isOpen, markFor, severityMarkSvg, severityRank, type MarkKey } from "@/lib/severity";
+
+/** South-west and north-east corner of rail-network.geojson. */
+const NETWORK = L.latLngBounds([31.6, -2.3], [36.95, 8.45]);
+const STREETS_FROM_ZOOM = 10;
+const SELECTED_ZOOM = 11;
+/** More marks than this overlap when the whole country is on screen, so they are drawn smaller. */
+const MANY = 100;
 
 interface DefectMapProps {
   defects: DefectSummary[];
   selectedId: string | null;
+  /** The defect under the pointer, here or in the list. */
+  activeId: string | null;
   onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
 }
 
-/** Fit the map to the defects once they load, then follow the selection. */
-function MapController({ defects, selected }: { defects: DefectSummary[]; selected: DefectSummary | undefined }) {
-  const map = useMap();
-  const fitted = useRef(false);
+export function DefectMap({ defects, selectedId, activeId, onSelect, onHover }: DefectMapProps) {
+  const selected = useMemo(() => defects.find((defect) => defect.id === selectedId), [defects, selectedId]);
+  const touch = useMediaQuery(TOUCH);
 
-  useEffect(() => {
-    if (fitted.current || !defects.length || selected) return;
-    fitted.current = true;
-    const bounds = L.latLngBounds(defects.map(({ location }) => [location.lat, location.lng]));
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12, animate: false });
-  }, [defects, selected, map]);
+  return (
+    <div className="map-frame size-full" role="region" aria-label={ui.map.mapLabel}>
+      <MapContainer
+        center={DEFAULT_CENTER}
+        zoom={DEFAULT_ZOOM}
+        minZoom={4}
+        // Quarter steps, so the network fills the frame instead of the next smaller whole level.
+        zoomSnap={0.25}
+        zoomControl={false}
+        className="size-full"
+      >
+        <BaseLayers />
+        <Controls />
+        {/* After the others, which have to hear about the first zoom it sets. */}
+        <View selected={selected} />
+        {defects.map((defect) => (
+          <DefectMarker
+            key={defect.id}
+            defect={defect}
+            selected={defect.id === selectedId}
+            active={defect.id === activeId}
+            touch={touch}
+            small={defects.length > MANY}
+            onSelect={onSelect}
+            onHover={onHover}
+          />
+        ))}
+      </MapContainer>
+    </div>
+  );
+}
+
+const fitNetwork = (map: L.Map, animate = false) => {
+  const { x } = map.getSize();
+  if (x) map.fitBounds(NETWORK, { padding: x < 600 ? [16, 20] : [48, 56], animate });
+};
+
+/** Shows the whole network until someone moves the map, then follows the selection. */
+function View({ selected }: { selected: DefectSummary | undefined }) {
+  const map = useMap();
+  const untouched = useRef(true);
+  const fit = () => {
+    if (!untouched.current) return;
+    fitNetwork(map);
+    untouched.current = true;
+  };
+  useMapEvents({ resize: fit, movestart: () => (untouched.current = false) });
+  // Only once: later changes of size arrive through the event.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(fit, []);
+
+  // Leaflet finishes a zoom with a timer, and throws when the map is gone by then. This flag makes the timer do
+  // nothing. A layout effect, because the map itself is removed before other effects are cleaned up.
+  useLayoutEffect(() => () => void Object.assign(map, { _animatingZoom: false }), [map]);
 
   const lat = selected?.location.lat;
   const lng = selected?.location.lng;
   useEffect(() => {
     if (lat === undefined || lng === undefined) return;
-    fitted.current = true;
-    const zoom = Math.max(map.getZoom(), 11);
+    const zoom = Math.max(map.getZoom(), SELECTED_ZOOM);
     // A map without a size, in a hidden tab for example, cannot work out a flight.
     if (prefersReducedMotion() || !map.getSize().x) map.setView([lat, lng], zoom, { animate: false });
     else map.flyTo([lat, lng], zoom, { duration: 0.6 });
@@ -42,65 +99,118 @@ function MapController({ defects, selected }: { defects: DefectSummary[]; select
   return null;
 }
 
-/** Large enough to hit with a finger; the mark is drawn in its centre. */
-const HIT_AREA = 32;
+function Controls() {
+  const map = useMap();
+  const box = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  useEffect(() => {
+    // Two quick clicks on "+" are not a double click on the map.
+    if (box.current) L.DomEvent.disableClickPropagation(box.current);
+  }, []);
 
-function markerIcon(mark: MarkKey, selected: boolean) {
-  const size = selected ? 26 : 16;
-  return L.divIcon({
-    className: "severity-marker",
-    iconSize: [HIT_AREA, HIT_AREA],
-    html: `<span style="display:grid;place-items:center;height:100%">${severityMarkSvg(mark, { size })}</span>`,
+  const animate = () => !prefersReducedMotion();
+  const button = (label: string, Icon: LucideIcon, onClick: () => void) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="grid size-9 place-items-center hover:bg-accent focus-visible:-outline-offset-2 [@media(pointer:coarse)]:size-11"
+    >
+      <Icon className="size-4" aria-hidden="true" />
+    </button>
+  );
+
+  return (
+    <>
+      <div
+        ref={box}
+        // On a phone in the corner where the network leaves room.
+        className="absolute bottom-7 right-2 z-[1000] flex divide-x divide-input overflow-hidden rounded border border-input bg-card md:bottom-auto md:right-3 md:top-3 md:block md:divide-x-0 md:divide-y"
+      >
+        {button(ui.map.zoomIn, Plus, () => map.zoomIn(1, { animate: animate() }))}
+        {button(ui.map.zoomOut, Minus, () => map.zoomOut(1, { animate: animate() }))}
+        {button(ui.map.wholeNetwork, Expand, () => fitNetwork(map, animate()))}
+      </div>
+      {zoom < STREETS_FROM_ZOOM && (
+        <p className="pointer-events-none absolute bottom-1 left-3 z-[1000] text-sm text-muted-foreground max-md:hidden">
+          {ui.map.zoomForStreets}
+        </p>
+      )}
+    </>
+  );
+}
+
+const icons = new Map<string, L.DivIcon>();
+
+/** 28 px to hit with a mouse, 44 px with a finger; the mark is drawn in the centre. One icon per look, shared. */
+function markerIcon(mark: MarkKey, touch: boolean, small: boolean): L.DivIcon {
+  const key = `${mark}-${touch}-${small}`;
+  const cached = icons.get(key);
+  if (cached) return cached;
+  const size = touch ? 44 : 28;
+  const icon = L.divIcon({
+    className: "severity-marker group",
+    iconSize: [size, size],
+    html:
+      // The selected finding is framed the way the model frames damage on a photo.
+      `<span class="absolute left-1/2 top-1/2 hidden size-9 -translate-x-1/2 -translate-y-1/2 border-2 border-foreground shadow-[0_0_0_2px_rgb(var(--card)),inset_0_0_0_2px_rgb(var(--card))] group-data-[selected=true]:block"></span>` +
+      `<span class="grid h-full place-items-center transition-transform duration-150 group-data-[active=true]:scale-150">${severityMarkSvg(mark, { size: small ? 12 : 16 })}</span>`,
   });
+  icons.set(key, icon);
+  return icon;
 }
 
-/** Above the others: open before resolved, worse before milder, the selected one on top. */
-const zIndex = (defect: DefectSummary, selected: boolean) =>
-  selected ? 10_000 : isOpen(defect) ? severityRank(defect.severity) * 1000 : 0;
+/** Open before resolved, worse before milder, and what the person is looking at on top. */
+const zIndex = (defect: DefectSummary, inFocus: boolean) =>
+  inFocus ? 10_000 : isOpen(defect) ? severityRank(defect.severity) * 1000 : 0;
 
-export function DefectMap({ defects, selectedId, onSelect }: DefectMapProps) {
-  const selected = useMemo(() => defects.find((defect) => defect.id === selectedId), [defects, selectedId]);
+interface DefectMarkerProps {
+  defect: DefectSummary;
+  selected: boolean;
+  active: boolean;
+  touch: boolean;
+  small: boolean;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+}
+
+const DefectMarker = memo(function DefectMarker(props: DefectMarkerProps) {
+  const { defect, selected, active, touch, small, onSelect, onHover } = props;
+  const marker = useRef<L.Marker>(null);
+  const { id, displayName, severity, status, location } = defect;
+
+  useEffect(() => {
+    const element = marker.current?.getElement();
+    if (!element) return;
+    element.dataset.selected = String(selected);
+    element.dataset.active = String(active);
+  }, [selected, active]);
+
+  const handlers = useMemo(
+    () => ({ click: () => onSelect(id), mouseover: () => onHover(id), mouseout: () => onHover(null) }),
+    [id, onSelect, onHover],
+  );
+  const position = useMemo<[number, number]>(() => [location.lat, location.lng], [location.lat, location.lng]);
 
   return (
-    <div className="map-frame size-full" role="region" aria-label={ui.map.mapLabel}>
-      <MapContainer center={DEFAULT_CENTER} zoom={DEFAULT_ZOOM} className="size-full" worldCopyJump>
-        <BaseLayers />
-        <MapController defects={defects} selected={selected} />
-        {defects.map((defect) => (
-          <Marker
-            key={defect.id}
-            position={[defect.location.lat, defect.location.lng]}
-            icon={markerIcon(markFor(defect), defect.id === selectedId)}
-            zIndexOffset={zIndex(defect, defect.id === selectedId)}
-            // The list beside the map is the keyboard route; one tab stop per marker would bury everything after it.
-            keyboard={false}
-            alt={ui.map.markerLabel(defect.displayName, MARKS[defect.severity].label, STATUS[defect.status].label)}
-            eventHandlers={{ click: () => onSelect(defect.id) }}
-          >
-            <Tooltip direction="top" offset={[0, -10]}>
-              <strong>{defect.displayName}</strong>
-              <br />
-              {locationLabel(defect.location)}
-              <br />
-              {STATUS[defect.status].label}
-            </Tooltip>
-          </Marker>
-        ))}
-      </MapContainer>
-      <MapLegend />
-    </div>
+    <Marker
+      ref={marker}
+      position={position}
+      icon={markerIcon(markFor(defect), touch, small)}
+      zIndexOffset={zIndex(defect, selected || active)}
+      // The list beside the map is the keyboard route; one tab stop per marker would bury everything after it.
+      keyboard={false}
+      alt={ui.map.markerLabel(displayName, MARKS[severity].label, STATUS[status].label)}
+      eventHandlers={handlers}
+    >
+      {active && !touch && (
+        <Tooltip permanent direction="top" offset={[0, -12]}>
+          <strong>{displayName}</strong>, {MARKS[severity].label}
+          <span className="block first-letter:uppercase">{placeName(location)}</span>
+        </Tooltip>
+      )}
+    </Marker>
   );
-}
-
-function MapLegend() {
-  return (
-    <ul className="pointer-events-none absolute bottom-6 left-2 z-[1000] flex flex-wrap gap-x-3 gap-y-1 rounded bg-card/90 px-2.5 py-1.5 text-sm">
-      {Object.entries(MARKS).map(([mark, { label }]) => (
-        <li key={mark} className="flex items-center gap-1.5">
-          <SeverityMark mark={mark as MarkKey} size={12} />
-          {label}
-        </li>
-      ))}
-    </ul>
-  );
-}
+});

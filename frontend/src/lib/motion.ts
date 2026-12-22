@@ -11,4 +11,5 @@ function subscribe(onChange: () => void): () => void {
   return () => query.removeEventListener("change", onChange);
 }
 
-export const useReducedMotion = (): boolean => useSyncExternalStore(subscribe, prefersReducedMotion);
+/** False in the prerendered page, which cannot know. React corrects it right after it takes the page over. */
+export const useReducedMotion = (): boolean => useSyncExternalStore(subscribe, prefersReducedMotion, () => false);

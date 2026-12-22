@@ -17,7 +17,7 @@ it("gives every route its own title and a description that fits a preview", () =
 it("writes absolute addresses for link previews", () => {
   const head = headTags(map, site);
   expect(head).toContain('<link rel="canonical" href="https://example.test/sikka/map" />');
-  expect(head).toContain('<meta property="og:image" content="https://example.test/sikka/og-image.png" />');
+  expect(head).toContain('<meta property="og:image" content="https://example.test/sikka/og-image.jpg" />');
   expect(headTags(ROUTES[0], site)).toContain('href="https://example.test/sikka/"');
 });
 
@@ -32,11 +32,11 @@ it("escapes text", () => {
 });
 
 it("lists what a page needs beyond the entry, and fails for a page that is not in the build", () => {
-  const chunk = (fileName: string, imports: string[], facadeModuleId = "", css: string[] = [], isEntry = false) => ({
+  const chunk = (fileName: string, imports: string[], moduleId = "", css: string[] = [], isEntry = false) => ({
     type: "chunk",
     fileName,
     imports,
-    facadeModuleId,
+    moduleIds: [moduleId],
     isEntry,
     viteMetadata: { importedCss: new Set(css) },
   });
