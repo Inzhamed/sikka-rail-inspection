@@ -34,7 +34,8 @@ logger = logging.getLogger("sikka")
 DATABASE_RETRY_SECONDS = 5
 # How long startup waits for the database before accepting requests without it.
 DATABASE_GRACE_SECONDS = 5
-SAMPLE_CHECK_SECONDS = 60 * 60
+# Also how soon a failed refresh of the sample records is tried again.
+SAMPLE_CHECK_SECONDS = 60
 
 
 def ensure_admin(db: Database, settings: Settings) -> None:
@@ -101,6 +102,7 @@ def create_app(
         if app.state.pipeline is None:
             logger.warning("Detection models not found; photo inspection will return 503")
         app.state.queue = InferenceQueue(max_waiting=settings.inference_queue_size)
+        app.state.uploads = analyses.UploadSlots(settings.max_parallel_uploads)
 
         ready = asyncio.Event()
         database_task = asyncio.create_task(look_after_database(app, settings, ready))

@@ -4,8 +4,9 @@ Two checks. "network": the same input tensor goes through both files and the raw
 are compared, which tests the export. "detections": final boxes from
 ``backend/app/inference/yolo_onnx.py`` are matched against ``ultralytics.YOLO(...).predict``,
 which also tests our resizing and box decoding; small differences are expected there because
-Ultralytics pads non-square images less than we do. Random non-square crops are included so
-the letterbox maths is exercised too.
+Ultralytics pads non-square images less than we do. Whole photos and random non-square crops of
+them are reported apart: the photos are what the model is used on, the crops exercise the
+letterbox maths.
 
 Example:
     python check_onnx_parity.py --weights weights/defects-yolov8n.pt --onnx ../backend/models/defects.onnx \
@@ -57,6 +58,40 @@ def network_difference(weights: str, runner: YoloOnnx, images: list[Image.Image]
     return {"images": len(images), "max_box_gap_px": round(box_gap, 5), "max_score_gap": round(score_gap, 7)}
 
 
+def detection_difference(
+    reference: YOLO, candidate: YoloOnnx, images: list[Image.Image], conf: float, iou_threshold: float
+) -> dict:
+    """Match each box of the original with the closest one of ours, whatever its class."""
+    ious, gaps = [], []
+    count_mismatch, class_mismatch, total, unmatched = 0, 0, 0, 0
+    for image in images:
+        ref = reference.predict(image, conf=conf, iou=iou_threshold, imgsz=640, verbose=False)[0].boxes
+        ref_boxes, ref_cls, ref_conf = ref.xyxy.cpu().numpy(), ref.cls.cpu().numpy().astype(int), ref.conf.cpu().numpy()
+        ours = candidate.predict(image, conf=conf, iou=iou_threshold, resize="letterbox")
+        total += len(ref_boxes)
+        count_mismatch += int(len(ours) != len(ref_boxes))
+
+        unused = list(range(len(ours)))
+        for box, cls, score in zip(ref_boxes, ref_cls, ref_conf, strict=True):
+            if not unused:
+                unmatched += 1
+                continue
+            best = max(unused, key=lambda j: iou(box, np.array(ours[j].box)))
+            unused.remove(best)
+            ious.append(iou(box, np.array(ours[best].box)))
+            gaps.append(abs(float(score) - ours[best].confidence))
+            class_mismatch += int(ours[best].class_id != cls)
+    return {
+        "images": len(images),
+        "original_detections": total,
+        "images_with_a_different_count": count_mismatch,
+        "original_detections_without_a_match": unmatched,
+        "class_mismatches": class_mismatch,
+        "matched_box_iou": {"mean": round(float(np.mean(ious)), 4), "min": round(float(np.min(ious)), 4)},
+        "confidence_gap": {"mean": round(float(np.mean(gaps)), 5), "max": round(float(np.max(gaps)), 5)},
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--weights", required=True)
@@ -74,51 +109,17 @@ def main() -> None:
     rng = random.Random(0)
 
     paths = sorted(p for p in args.images.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
-    samples = [(p.name, Image.open(p).convert("RGB")) for p in paths]
-    samples += [
-        (f"crop{i}", random_crop(img, rng))
-        for i, (_, img) in enumerate(rng.sample(samples, min(args.crops, len(samples))))
-    ]
-
-    matched_ious, conf_diffs = [], []
-    count_mismatch, class_mismatch, total_ref = 0, 0, 0
-    for _name, image in samples:
-        ref = reference.predict(image, conf=args.conf, iou=args.iou, imgsz=640, verbose=False)[0].boxes
-        ref_boxes, ref_cls, ref_conf = ref.xyxy.cpu().numpy(), ref.cls.cpu().numpy().astype(int), ref.conf.cpu().numpy()
-        ours = candidate.predict(image, conf=args.conf, iou=args.iou, resize="letterbox")
-        total_ref += len(ref_boxes)
-        if len(ours) != len(ref_boxes):
-            count_mismatch += 1
-
-        unused = list(range(len(ours)))
-        for box, cls, conf in zip(ref_boxes, ref_cls, ref_conf, strict=True):
-            if not unused:
-                break
-            best = max(unused, key=lambda j: iou(box, np.array(ours[j].box)))
-            overlap = iou(box, np.array(ours[best].box))
-            unused.remove(best)
-            matched_ious.append(overlap)
-            conf_diffs.append(abs(conf - ours[best].confidence))
-            class_mismatch += int(ours[best].class_id != cls)
+    photos = [Image.open(p).convert("RGB") for p in paths]
+    crops = [random_crop(image, rng) for image in rng.sample(photos, min(args.crops, len(photos)))]
 
     report = {
         "weights": Path(args.weights).name,
         "onnx": Path(args.onnx).name,
-        "network": network_difference(args.weights, candidate, [img for _, img in samples[: len(paths)]], args.border),
+        "network": network_difference(args.weights, candidate, photos, args.border),
         "detections": {
-            "images": len(samples),
-            "of_which_random_crops": len(samples) - len(paths),
-            "reference_detections": total_ref,
-            "images_with_a_different_count": count_mismatch,
-            "class_mismatches": class_mismatch,
-            "matched_box_iou": {
-                "mean": round(float(np.mean(matched_ious)), 4),
-                "min": round(float(np.min(matched_ious)), 4),
-            },
-            "confidence_gap": {
-                "mean": round(float(np.mean(conf_diffs)), 4),
-                "max": round(float(np.max(conf_diffs)), 4),
-            },
+            "confidence_threshold": args.conf,
+            "photos": detection_difference(reference, candidate, photos, args.conf, args.iou),
+            "random_crops": detection_difference(reference, candidate, crops, args.conf, args.iou),
         },
     }
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")

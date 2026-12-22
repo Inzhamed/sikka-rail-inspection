@@ -1,12 +1,13 @@
 """What each kind of user can see and change."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
 
 from app.db import utcnow
 from app.seed import refresh_samples
-from tests.conftest import demo_headers, save_defect
+from tests.conftest import demo_headers, needs_mongo, save_defect
 
 
 def report_on(client, headers, defect_id, **extra):
@@ -102,6 +103,15 @@ def test_expired_records_vanish_before_the_database_removes_them(client, db, peo
     assert alice["defect"] not in listed_ids(client, alice["headers"], "/api/defects")
     assert alice["report"] not in listed_ids(client, alice["headers"], "/api/reports")
     assert client.get(f"/api/images/{detail['photoId']}").status_code == 404
+
+
+@needs_mongo
+def test_parallel_reports_do_not_pass_the_cap(client, db, people):
+    headers, defect_id = people["alice"]["headers"], people["alice"]["defect"]
+    with ThreadPoolExecutor(10) as pool:
+        jobs = [pool.submit(report_on, client, headers, defect_id, markResolved=False) for _ in range(10)]
+        assert sorted(job.result().status_code for job in jobs) == [201] * 2 + [409] * 8
+    assert db.reports.count_documents({"defect_id": defect_id}) == 3
 
 
 def test_demo_notes_and_reports_are_capped(client, people):

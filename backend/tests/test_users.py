@@ -1,8 +1,9 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from tests.conftest import PASSWORD, auth_headers, demo_headers, needs_mongo
+from tests.conftest import PASSWORD, auth_headers, demo_headers, make_user, needs_mongo
 
 
 def test_only_admins_manage_users(client, tech_headers, admin_headers):
@@ -61,6 +62,35 @@ def test_admin_cannot_delete_self_or_demote_last_admin(client, admin, admin_head
     assert client.delete(f"/api/users/{admin['_id']}", headers=admin_headers).status_code == 400
     response = client.patch(f"/api/users/{admin['_id']}", headers=admin_headers, json={"role": "technician"})
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("actions", [("demote", "demote"), ("delete", "delete"), ("demote", "delete")])
+def test_two_admins_cannot_remove_each_other_at_once(client, db, admin, admin_headers, monkeypatch, actions):
+    other = make_user(db, role="admin", email="other@example.com")
+    other_headers = auth_headers(client, other["email"])
+    users = type(db.users)
+    count, write, delete = users.count_documents, users.find_one_and_update, users.delete_one
+
+    # Widen the gap between the check and the change, so that both requests are inside it together.
+    def slow(real):
+        return lambda *args, **kwargs: (time.sleep(0.2), real(*args, **kwargs))[1]
+
+    def remove(action: str, headers: dict, target: dict) -> int:
+        url = f"/api/users/{target['_id']}"
+        if action == "delete":
+            return client.delete(url, headers=headers).status_code
+        return client.patch(url, headers=headers, json={"role": "technician"}).status_code
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(2) as pool:
+        for name, real in (("count_documents", count), ("find_one_and_update", write), ("delete_one", delete)):
+            patch.setattr(users, name, slow(real))
+        jobs = [
+            pool.submit(remove, actions[0], admin_headers, other),
+            pool.submit(remove, actions[1], other_headers, admin),
+        ]
+        codes = sorted(job.result() for job in jobs)
+    assert db.users.count_documents({"role": "admin"}) == 1
+    assert codes[0] in (200, 204) and codes[1] == 400
 
 
 def test_admin_updates_and_deletes_user(client, admin_headers, technician):

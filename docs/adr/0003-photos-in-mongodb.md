@@ -18,4 +18,4 @@ Store one photo (1280 px) and one thumbnail (320 px) as documents with an expiry
 ## Consequences
 
 - One backup, one permission model, automatic expiry.
-- The free database holds 512 MB: a few thousand inspections. Move photos to object storage before going past that.
+- An inspection stores at most 330 KB; an ordinary photo needs less. The free database holds 512 MB, so at least 1,500 inspections. Move photos to object storage before going past that.

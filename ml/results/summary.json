@@ -1426,18 +1426,36 @@
       "max_score_gap": 3.4e-06
     },
     "detections": {
-      "images": 244,
-      "of_which_random_crops": 60,
-      "reference_detections": 239,
-      "images_with_a_different_count": 5,
-      "class_mismatches": 1,
-      "matched_box_iou": {
-        "mean": 0.9891,
-        "min": 0.002
+      "confidence_threshold": 0.25,
+      "photos": {
+        "images": 184,
+        "original_detections": 188,
+        "images_with_a_different_count": 0,
+        "original_detections_without_a_match": 0,
+        "class_mismatches": 0,
+        "matched_box_iou": {
+          "mean": 0.9995,
+          "min": 0.9223
+        },
+        "confidence_gap": {
+          "mean": 7e-05,
+          "max": 0.00071
+        }
       },
-      "confidence_gap": {
-        "mean": 0.0122,
-        "max": 0.4228
+      "random_crops": {
+        "images": 60,
+        "original_detections": 51,
+        "images_with_a_different_count": 5,
+        "original_detections_without_a_match": 2,
+        "class_mismatches": 1,
+        "matched_box_iou": {
+          "mean": 0.9491,
+          "min": 0.002
+        },
+        "confidence_gap": {
+          "mean": 0.05867,
+          "max": 0.42284
+        }
       }
     }
   }

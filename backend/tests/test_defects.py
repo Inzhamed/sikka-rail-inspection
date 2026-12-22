@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import jwt
 import pytest
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 from app.db import utcnow
 from tests.conftest import LOCATION, demo_headers, image_bytes, needs_mongo, save_defect, upload
@@ -39,6 +40,44 @@ def test_one_photo_and_one_thumbnail_are_stored(client, db, tech_headers):
         stored = Image.open(io.BytesIO(response.content))
         assert stored.size == size
         assert not stored.getexif(), "the photo's metadata, GPS position included, is not kept"
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
+def test_no_metadata_survives_in_the_stored_images(client, db, tech_headers, fmt):
+    exif = Image.Exif()
+    exif[0x010E] = "SECRET description"
+    exif.get_ifd(0x8825)[1] = "SECRET gps"
+    options = {"exif": exif, "icc_profile": b"SECRET" * 30}
+    if fmt == "PNG":
+        info = PngInfo()
+        info.add_text("comment", "SECRET text")
+        options["pnginfo"] = info
+    else:
+        options["xmp"] = b"<x>SECRET</x>"
+    if fmt == "JPEG":
+        options["comment"] = b"SECRET comment"
+    data = image_bytes((640, 480), fmt, **options)
+    assert b"SECRET" in data or fmt == "PNG"
+
+    assert upload(client, tech_headers, data=data).status_code == 201
+    stored = [bytes(image["data"]) for image in db.images.find()]
+    assert len(stored) == 2
+    for image in stored:
+        assert b"SECRET" not in image
+        assert set(Image.open(io.BytesIO(image)).info) <= {"jfif", "jfif_version", "jfif_unit", "jfif_density"}
+
+
+def test_stored_images_have_a_maximum_size(client, db, tech_headers):
+    # Noise is what JPEG compresses worst.
+    noise = io.BytesIO()
+    Image.effect_noise((2400, 2400), 200).convert("RGB").save(noise, format="JPEG", quality=90)
+    analysis = upload(client, tech_headers, data=noise.getvalue()).json()
+
+    sizes = {image["_id"]: len(image["data"]) for image in db.images.find()}
+    assert sizes[analysis["photoId"]] <= 300_000
+    assert sizes[analysis["thumbnailId"]] <= 30_000
+    photo = Image.open(io.BytesIO(client.get(f"/api/images/{analysis['photoId']}").content))
+    assert list(photo.size) == analysis["imageSize"]
 
 
 def test_images_are_cached_no_longer_than_they_live(client, db, tech_headers):

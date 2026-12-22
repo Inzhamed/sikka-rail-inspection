@@ -173,9 +173,19 @@ For the deployed YOLOv8n the border was picked with Ultralytics' fitness score
 
 **4. The ONNX export is exact.** For the deployed YOLOv8n and identical inputs (the 184 test photos),
 PyTorch and ONNX outputs differ by at most 0.0011 px on boxes and 0.0000034 on class scores.
-Final detections also agree: same count and class on all 184 photos, confidence within 0.0007. On 60
-random non-square crops, 5 give a different number of boxes. Ultralytics pads such images less
-than we do, which is the likely reason. Run `check_onnx_parity.py` to repeat this; the report is `results/onnx-parity.json`.
+Final boxes at confidence 0.25, matched with those of Ultralytics, which resizes in its own way:
+
+| | 184 test photos | 60 random non-square crops |
+|---|---|---|
+| Boxes found by the original | 188 | 51 |
+| Images with a different number of boxes | 0 | 5 |
+| Different class | 0 | 1 |
+| Largest confidence gap | 0.00071 | 0.42 |
+| Lowest overlap (IoU) of a matched pair | 0.92 | 0.002 |
+
+On whole photos the two agree. On the crops they do not always: Ultralytics pads such images less
+than we do, which is the likely reason, and a crop can cut a defect in half. Run
+`check_onnx_parity.py` to repeat this; the report is `results/onnx-parity.json`.
 
 **5. INT8 is a separate experiment, not deployed.** Static INT8 quantisation of the YOLOv8m
 (`quantize_onnx.py`, calibrated on 300 training images, detection head kept in FP32) halves its time

@@ -9,10 +9,13 @@ from PIL import Image
 from pymongo.database import Database
 
 from app.db import utcnow
-from app.visibility import SAMPLE_SOURCE
 
 PHOTO_SIDE = 1280
 THUMBNAIL_SIDE = 320
+# With the daily budget of demo inspections, these bound what visitors can add to a 512 MB database.
+PHOTO_BYTES = 300_000
+THUMBNAIL_BYTES = 30_000
+QUALITIES = (85, 75, 65, 50, 35)
 
 
 def shrink(image: Image.Image, max_side: int) -> Image.Image:
@@ -23,11 +26,22 @@ def shrink(image: Image.Image, max_side: int) -> Image.Image:
     return small
 
 
-def encode_jpeg(image: Image.Image, quality: int = 85) -> bytes:
-    # Pillow writes only the pixels, so EXIF (and with it the phone's GPS position) is dropped.
-    buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", quality=quality, optimize=True)
-    return buffer.getvalue()
+def encode_jpeg(image: Image.Image, max_side: int, max_bytes: int) -> tuple[bytes, tuple[int, int]]:
+    """The best JPEG that fits both limits, and its size in pixels.
+
+    Nearly every photo fits by quality alone. Only pictures close to pure noise are made smaller.
+    """
+    while True:
+        # A new picture, holding pixels only: Pillow would copy a comment found in ``info``.
+        small = shrink(image, max_side)
+        pixels = Image.new("RGB", small.size)
+        pixels.paste(small)
+        for quality in QUALITIES:
+            buffer = io.BytesIO()
+            pixels.save(buffer, format="JPEG", quality=quality, optimize=True)
+            if buffer.tell() <= max_bytes:
+                return buffer.getvalue(), pixels.size
+        max_side = max(pixels.size) * 3 // 4
 
 
 def image_document(image_id: str, data: bytes, expires_at: datetime | None = None) -> dict:
@@ -50,5 +64,4 @@ def set_image_expiry(db: Database, image_ids: list[str], expires_at: datetime | 
 
 
 def delete_images(db: Database, image_ids: list[str]) -> None:
-    """Sample photos are shared between records, so they are kept."""
-    db.images.delete_many({"_id": {"$in": image_ids}, "source": {"$ne": SAMPLE_SOURCE}})
+    db.images.delete_many({"_id": {"$in": image_ids}})

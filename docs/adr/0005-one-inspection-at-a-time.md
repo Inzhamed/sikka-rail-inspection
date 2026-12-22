@@ -18,4 +18,5 @@ One worker inspects photos in turn. Eight may wait, on disk. After that the API 
 ## Consequences
 
 - Memory use is predictable and health checks keep answering during a burst.
+- One slow photo delays everybody, so files that are costly to decode are refused, decoding has a time limit, and a photo whose sender has left is dropped from the line.
 - Bursts wait longer. The queue and the rate limits live in memory, so only one instance may run.

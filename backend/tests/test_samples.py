@@ -1,4 +1,5 @@
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -75,13 +76,24 @@ def test_records_move_with_the_day_and_keep_their_ids(db):
     assert db.images.count_documents({}) == 16
 
 
-def test_a_server_that_crashed_while_writing_is_replaced(db, monkeypatch):
-    def crash(*_):
+def test_a_failed_refresh_can_be_retried_at_once(db, monkeypatch):
+    def fail(*_):
         raise RuntimeError
 
     with monkeypatch.context() as patch:
-        patch.setattr("app.seed._write", crash)
+        patch.setattr("app.seed._write", fail)
         with pytest.raises(RuntimeError):
+            refresh_samples(db, now=TODAY)
+    assert refresh_samples(db, now=TODAY + timedelta(seconds=1))
+
+
+def test_a_server_that_crashed_while_writing_is_replaced(db, monkeypatch):
+    def crash(*_):
+        raise SystemExit  # nothing gets to clean up
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.seed._write", crash)
+        with pytest.raises(SystemExit):
             refresh_samples(db, now=TODAY)
     assert not refresh_samples(db, now=TODAY + LEASE / 2)
     assert refresh_samples(db, now=TODAY + LEASE)
@@ -108,10 +120,11 @@ def test_seeding_and_removing_leave_real_records_alone(client, db, tech_headers)
     assert db.images.count_documents({}) == 2
 
 
-def test_deleting_a_sample_record_keeps_the_shared_photos(client, db, admin_headers):
+def test_not_even_an_admin_deletes_a_sample_record(client, db, admin_headers):
     refresh_samples(db)
     sample = db.defects.find_one({"source": "seed"})
-    assert client.delete(f"/api/defects/{sample['_id']}", headers=admin_headers).status_code == 204
+    assert client.delete(f"/api/defects/{sample['_id']}", headers=admin_headers).status_code == 403
+    assert db.defects.count_documents({}) == len(RECORDS)
     assert client.get(f"/api/images/{sample['photo_id']}").status_code == 200
 
 
@@ -126,3 +139,28 @@ def test_the_server_seeds_itself_when_asked(settings, db, pipeline):
     assert page["total"] == len(RECORDS)
     newest = datetime.fromisoformat(page["items"][0]["detectedAt"])
     assert utcnow() - timedelta(days=2) < newest < utcnow()
+
+
+def test_a_failed_refresh_is_tried_again_soon(settings, db, pipeline, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    attempts = []
+
+    def fail_once(database):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError
+        return refresh_samples(database)
+
+    assert main.SAMPLE_CHECK_SECONDS <= 60
+    monkeypatch.setattr(main, "SAMPLE_CHECK_SECONDS", 0.05)
+    monkeypatch.setattr(main, "refresh_samples", fail_once)
+    settings.seed_sample_data = True
+    with TestClient(main.create_app(settings=settings, db=db, load_pipeline=lambda _: pipeline)):
+        for _ in range(100):
+            if db.defects.count_documents({}) == len(RECORDS):
+                break
+            time.sleep(0.05)
+    assert db.defects.count_documents({}) == len(RECORDS)

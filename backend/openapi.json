@@ -142,31 +142,6 @@
         "title": "AnalysisOut",
         "type": "object"
       },
-      "Body_create_analysis_api_analyses_post": {
-        "properties": {
-          "image": {
-            "contentMediaType": "application/octet-stream",
-            "format": "binary",
-            "title": "Image",
-            "type": "string"
-          },
-          "railCrop": {
-            "default": "auto",
-            "enum": [
-              "auto",
-              "always",
-              "never"
-            ],
-            "title": "Railcrop",
-            "type": "string"
-          }
-        },
-        "required": [
-          "image"
-        ],
-        "title": "Body_create_analysis_api_analyses_post",
-        "type": "object"
-      },
       "ClassOut": {
         "properties": {
           "description": {
@@ -1454,7 +1429,28 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_create_analysis_api_analyses_post"
+                "properties": {
+                  "image": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "title": "Image",
+                    "type": "string"
+                  },
+                  "railCrop": {
+                    "default": "auto",
+                    "enum": [
+                      "auto",
+                      "always",
+                      "never"
+                    ],
+                    "title": "Railcrop",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
               }
             }
           },
@@ -1470,6 +1466,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The upload was too slow"
           },
           "413": {
             "content": {
@@ -1499,7 +1505,7 @@
                 }
               }
             },
-            "description": "The photo is too small, too narrow or has too many pixels"
+            "description": "The photo is too small, too narrow or too costly to decode"
           },
           "429": {
             "content": {

@@ -354,20 +354,6 @@ export interface components {
              */
             verdict: "damage" | "joint" | "healthy" | "nothing_found";
         };
-        /** Body_create_analysis_api_analyses_post */
-        Body_create_analysis_api_analyses_post: {
-            /**
-             * Image
-             * Format: binary
-             */
-            image: string;
-            /**
-             * Railcrop
-             * @default auto
-             * @enum {string}
-             */
-            railCrop: "auto" | "always" | "never";
-        };
         /** ClassOut */
         ClassOut: {
             /** Description */
@@ -846,7 +832,19 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_create_analysis_api_analyses_post"];
+                "multipart/form-data": {
+                    /**
+                     * Image
+                     * Format: binary
+                     */
+                    image: string;
+                    /**
+                     * Railcrop
+                     * @default auto
+                     * @enum {string}
+                     */
+                    railCrop?: "auto" | "always" | "never";
+                };
             };
         };
         responses: {
@@ -857,6 +855,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisOut"];
+                };
+            };
+            /** @description The upload was too slow */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description The file is too large */
@@ -877,7 +884,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description The photo is too small, too narrow or has too many pixels */
+            /** @description The photo is too small, too narrow or too costly to decode */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -1,7 +1,8 @@
 import io
+import itertools
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from PIL import Image
 
@@ -111,9 +112,61 @@ def test_a_png_with_a_huge_text_chunk_is_refused():
         read(image_bytes(pnginfo=info))
 
 
+def with_extra_scans(count: int) -> bytes:
+    """A progressive JPEG whose last scan is repeated: a few bytes each, a full pass over the picture to decode."""
+    data = image_bytes((640, 480), "JPEG", progressive=True)
+    last = data.rindex(b"\xff\xda")
+    tables = data.rindex(b"\xff\xc4", 0, last)
+    return data[:-2] + data[tables:-2] * count + data[-2:]
+
+
+def test_a_jpeg_with_thousands_of_scans_is_refused_without_decoding(monkeypatch):
+    assert read(with_extra_scans(20)).size == (640, 480)
+
+    def decode(*_):
+        raise AssertionError("decoded")
+
+    monkeypatch.setattr("PIL.ImageFile.ImageFile.load", decode)
+    with pytest.raises(BadPhotoSize, match="scans"):
+        read(with_extra_scans(5000))
+
+
+@pytest.mark.parametrize("part", [b"\xff\xfe\x00\x02", b"\xff\xd8", b"\xff\x01"])
+def test_a_jpeg_with_millions_of_empty_parts_is_refused(part):
+    data = image_bytes((640, 480), "JPEG")
+    with pytest.raises(BadPhotoSize, match="parts"):
+        read(data[:2] + part * 1_000_000 + data[2:])
+
+
+def test_only_real_scans_are_counted():
+    # The same two bytes inside metadata, and after the end of the picture (where phones append a video).
+    marker = b"\xff\xda" * 5000
+    data = image_bytes((640, 480), "JPEG", comment=marker, progressive=True)
+    assert read(data + marker).size == (640, 480)
+
+
+def test_decoding_has_a_time_limit(monkeypatch):
+    noise = io.BytesIO()
+    Image.effect_noise((2400, 2400), 200).save(noise, format="JPEG", quality=90)
+    assert len(noise.getvalue()) > 40 * 65536
+    # Each look at the clock costs a second. The file is read in blocks, and the clock is checked before each.
+    monkeypatch.setattr("app.inference.photo.time.monotonic", itertools.count().__next__)
+    with pytest.raises(BadPhotoSize, match="too long"):
+        read(noise.getvalue())
+
+
+def test_a_phone_picture_with_an_embedded_second_picture_is_a_jpeg():
+    data = io.BytesIO()
+    second = Image.new("RGB", (320, 240))
+    Image.new("RGB", (6000, 4000), (128, 120, 110)).save(data, format="MPO", save_all=True, append_images=[second])
+    assert Image.open(data).format == "MPO"
+    assert read(data.getvalue()).size == (2400, 1600)
+
+
 VALID = {fmt: image_bytes((96, 64), fmt) for fmt in ("JPEG", "PNG", "WEBP")}
 
 
+@settings(deadline=None)  # the time per file says nothing here, and slow CI machines fail it
 @given(fmt=st.sampled_from(sorted(VALID)), position=st.integers(0, 2000), junk=st.binary(min_size=1, max_size=40))
 def test_damaged_files_never_raise_anything_unexpected(fmt, position, junk):
     data = VALID[fmt]

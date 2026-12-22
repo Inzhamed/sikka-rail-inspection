@@ -1,5 +1,6 @@
 """Pure ASGI middleware, so nothing here buffers a request or response body."""
 
+import asyncio
 import logging
 import time
 import uuid
@@ -15,6 +16,10 @@ logger = logging.getLogger("sikka.request")
 JSON_BODY_BYTES = 128 * 1024
 # Room for the multipart boundaries and the railCrop field around the photo.
 MULTIPART_OVERHEAD_BYTES = 16 * 1024
+# A stalled connection holds memory and one of the few upload places. The longest wait for the next
+# piece of a body, and for all of it: 10 MB in two minutes needs 0.7 Mbit/s.
+BODY_STALL_SECONDS = 15
+BODY_TOTAL_SECONDS = 120
 
 
 class RequestLogMiddleware:
@@ -77,7 +82,7 @@ def _path_pattern(scope: Scope) -> str:
 
 
 class BodyLimitMiddleware:
-    """Refuse oversized bodies before the form parser writes them to disk."""
+    """Refuse bodies that are too large, before they are written to disk, or too slow."""
 
     def __init__(self, app: ASGIApp, max_upload_bytes: int, upload_path: str) -> None:
         self.app = app
@@ -99,14 +104,24 @@ class BodyLimitMiddleware:
             await response(scope, receive, send)
             return
 
-        received = 0
+        received, complete = 0, False
+        deadline = time.monotonic() + BODY_TOTAL_SECONDS
 
         async def counted_receive() -> Message:
-            nonlocal received
-            message = await receive()
+            nonlocal received, complete
+            if complete:  # what follows is only the news that the client has left, whenever that is
+                return await receive()
+            try:
+                async with asyncio.timeout(min(BODY_STALL_SECONDS, deadline - time.monotonic())):
+                    message = await receive()
+            except TimeoutError:
+                raise HTTPException(
+                    status_code=status.HTTP_408_REQUEST_TIMEOUT, detail="The upload was too slow, please try again"
+                ) from None
+            complete = not message.get("more_body", False)
             received += len(message.get("body", b""))
             if received > limit:
-                # Raised inside the form parser, so FastAPI turns it into the response.
+                # Raised inside whatever reads the body, so FastAPI turns it into the response.
                 raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=detail)
             return message
 

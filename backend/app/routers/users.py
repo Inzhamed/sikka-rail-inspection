@@ -1,3 +1,5 @@
+import threading
+
 from fastapi import APIRouter, HTTPException, Response, status
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
@@ -14,6 +16,16 @@ CONFLICT = {409: {"model": ErrorOut, "description": "The email address is alread
 
 def _email_taken() -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
+
+
+# Held while an account is checked and changed, so two admins cannot remove each other at the same
+# moment. A lock in memory is enough, because the API runs as a single instance.
+_admin_changes = threading.Lock()
+
+
+def _ensure_not_last_admin(db: Db, target: dict, action: str) -> None:
+    if target["role"] == "admin" and db.users.count_documents({"role": "admin"}) <= 1:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"The last admin cannot be {action}")
 
 
 def _find_user(db: Db, user_id: str) -> dict:
@@ -82,23 +94,22 @@ def create_user(body: UserCreate, _: AdminUser, db: Db) -> UserOut:
 
 @router.patch("/{user_id}", response_model=UserOut, responses=CONFLICT)
 def update_user(user_id: str, body: UserUpdate, _: AdminUser, db: Db) -> UserOut:
-    target = _find_user(db, user_id)
     changes = body.model_dump(exclude_none=True)
-    if (
-        changes.get("role") == "technician"
-        and target["role"] == "admin"
-        and db.users.count_documents({"role": "admin"}) <= 1
-    ):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The last admin cannot be demoted")
     if "password" in changes:
         changes["password_hash"] = hash_password(changes.pop("password"))
-    return _update_user(db, target, changes)
+    with _admin_changes:
+        target = _find_user(db, user_id)
+        if changes.get("role") == "technician":
+            _ensure_not_last_admin(db, target, "demoted")
+        return _update_user(db, target, changes)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(user_id: str, admin: AdminUser, db: Db) -> Response:
-    target = _find_user(db, user_id)
-    if target["_id"] == admin["_id"]:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
-    db.users.delete_one({"_id": target["_id"]})
+    with _admin_changes:
+        target = _find_user(db, user_id)
+        if target["_id"] == admin["_id"]:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
+        _ensure_not_last_admin(db, target, "deleted")
+        db.users.delete_one({"_id": target["_id"]})
     return Response(status_code=status.HTTP_204_NO_CONTENT)

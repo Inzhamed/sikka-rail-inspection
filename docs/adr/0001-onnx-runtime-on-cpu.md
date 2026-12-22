@@ -17,6 +17,6 @@ Export both YOLOv8n models to ONNX and run them in the API process with ONNX Run
 
 ## Consequences
 
-- The whole server peaks at about 340 MB, measured on Windows.
+- The whole server peaks at about 390 MB, measured on Linux (Ubuntu in WSL, limited to 512 MB). `backend/README.md` has the figures and the method. It has not been measured on the host itself.
 - We own the pre and post processing, so `ml/check_onnx_parity.py` and a golden test on the sample photos guard it.
 - Revisit browser inference if visitors leave while waiting in the queue.

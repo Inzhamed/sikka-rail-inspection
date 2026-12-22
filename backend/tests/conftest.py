@@ -19,6 +19,7 @@ from app.security import hash_password
 PASSWORD = "password123"
 SECRET = "test-key-that-is-long-enough-for-hs256"
 MONGO_URI = os.environ.get("SIKKA_TEST_MONGO_URI")
+MONGO_PREFIX = os.environ.get("SIKKA_TEST_MONGO_PREFIX", "sikka_test_")
 
 # The in-memory MongoDB cannot reproduce races and does not enforce everything a real one does.
 needs_mongo = pytest.mark.skipif(not MONGO_URI, reason="set SIKKA_TEST_MONGO_URI to run against a real MongoDB")
@@ -79,7 +80,7 @@ def db():
         yield mongomock.MongoClient(tz_aware=True)["test"]
         return
     with MongoClient(MONGO_URI, tz_aware=True) as mongo:
-        name = f"sikka_test_{uuid.uuid4().hex[:12]}"
+        name = f"{MONGO_PREFIX}{uuid.uuid4().hex[:12]}"
         yield mongo[name]
         mongo.drop_database(name)
 

@@ -54,9 +54,10 @@ the busiest hour, 40% trying 1.5 photos each. That is about 120 inspections an h
 
 | Limit | Value | What happens there | Next step |
 |---|---|---|---|
-| Memory | 512 MB on the free plan, peak about 340 MB measured on Windows | Photos wait in line; oversized ones are refused before decoding | A bigger instance, then two inspections at once |
+| Memory | 512 MB on the free plan, peak about 390 MB measured on Linux (WSL, 512 MB limit) | Photos wait in line; oversized ones are refused before decoding | A bigger instance, then two inspections at once |
 | CPU | About a tenth of a core on the free plan | A burst of phone photos waits; after eight, 503 with a retry time | Paid CPU, or inference in the browser |
-| Database | 512 MB | Demo photos expire within a day | Photos to object storage |
+| Database | 512 MB | An inspection stores at most 330 KB, all demo visitors together get 1,000 a day, and their photos expire within a day | Photos to object storage |
+| Uploads | 12 at once | The next one gets a 503; a stalled one is cut after 15 seconds | A proxy that receives the whole body first |
 | Instances | One | Rate limits and the queue are in memory | Shared store for both |
 | Cold start | Up to a minute | Stored results and records are shown | Paid plan that does not sleep |
 
@@ -64,7 +65,8 @@ the busiest hour, 40% trying 1.5 photos each. That is about 120 inspections an h
 
 - Passwords are hashed with bcrypt; changing one ends every session of the account.
 - Every read and write of a defect or report goes through one visibility filter.
-- Uploads are checked for size, format and pixel count before decoding, then encoded again, which removes GPS data.
+- The token, the quota and the queue are checked before an upload is read.
+- Uploads are checked for size, format, pixel count and number of JPEG scans before decoding. Only their pixels are stored, so GPS data, comments and other metadata are gone.
 - Rate limits per visitor, plus one daily limit for all demo visitors together.
 - The server refuses to start with a missing or short signing key.
 - Photos are served by an unguessable 128-bit link, without a login. That is a choice: see decision 4.

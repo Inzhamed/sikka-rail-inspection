@@ -15,11 +15,11 @@ from datetime import datetime, timedelta
 
 from PIL import Image
 from pymongo.database import Database
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.config import get_settings
 from app.db import connect, ensure_indexes, utcnow
-from app.images import THUMBNAIL_SIDE, encode_jpeg, image_document, shrink
+from app.images import THUMBNAIL_BYTES, THUMBNAIL_SIDE, encode_jpeg, image_document
 from app.samples import RECORDS, SAMPLES_DIR, build_samples, load_manifest
 from app.visibility import SAMPLE_SOURCE
 
@@ -40,7 +40,13 @@ def refresh_samples(db: Database, now: datetime | None = None, force: bool = Fal
 
     if not force and not _claim(db, version, now):
         return False
-    _write(db, today)
+    try:
+        _write(db, today)
+    except Exception:
+        # Give the place back, so the next attempt does not have to wait for the lease to end.
+        with suppress(PyMongoError):
+            db.markers.update_one({"_id": MARKER}, {"$set": {"locked_until": now}})
+        raise
     db.markers.update_one({"_id": MARKER}, {"$set": {"version": version, "locked_until": now}}, upsert=True)
     return True
 
@@ -61,7 +67,7 @@ def _write(db: Database, today: datetime) -> None:
     for sample_id, entry in manifest.items():
         data = (SAMPLES_DIR / entry["photo"]).read_bytes()
         with Image.open(io.BytesIO(data)) as photo:
-            thumbnail = encode_jpeg(shrink(photo, THUMBNAIL_SIDE), quality=80)
+            thumbnail, _ = encode_jpeg(photo, THUMBNAIL_SIDE, THUMBNAIL_BYTES)
         # Ids follow the content, so a replaced photo is never confused with a cached older one.
         photo_id = hashlib.sha256(data).hexdigest()[:32]
         thumbnail_id = hashlib.sha256(b"thumbnail" + data).hexdigest()[:32]

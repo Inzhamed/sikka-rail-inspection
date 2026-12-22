@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     # Photos waiting behind the one being inspected. More than this get a 503.
     inference_queue_size: int = Field(8, ge=0)
 
+    # Bodies being received at the same time. Each uses a connection and up to 1 MB of memory.
+    max_parallel_uploads: int = Field(12, ge=1)
+
     max_upload_mb: int = Field(10, ge=1)
     analysis_ttl_minutes: int = Field(60, ge=1)
 
@@ -64,7 +67,8 @@ class Settings(BaseSettings):
     demo_enabled: bool = True
     demo_ttl_hours: int = Field(24, ge=1)
     demo_analyses_per_hour: int = Field(30, ge=0)
-    # All visitors together. Protects the free database when the per-visitor limit is dodged.
+    # All visitors together. Protects the free 512 MB database when the per-visitor limit is dodged:
+    # one inspection stores at most 330 KB (app/images.py), so a day of them stays under 330 MB.
     demo_analyses_per_day_total: int = Field(1000, ge=0)
 
     # Fill the map with labelled sample records, and move their dates forward every day.

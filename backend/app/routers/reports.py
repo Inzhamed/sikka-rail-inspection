@@ -32,7 +32,7 @@ def create_report(body: ReportCreate, user: InspectorUser, db: Db) -> ReportOut:
     """File an intervention report for a defect, optionally marking the defect as resolved."""
     defect = find_editable_defect(db, body.defect_id, user)
     limit = MAX_DEMO_REPORTS_PER_DEFECT if user["role"] == "demo" else MAX_REPORTS_PER_DEFECT
-    if db.reports.count_documents({"defect_id": str(defect["_id"])}) >= limit:
+    if defect.get("report_count", 0) >= limit:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=f"A defect can have at most {limit} reports here"
         )
@@ -49,9 +49,11 @@ def create_report(body: ReportCreate, user: InspectorUser, db: Db) -> ReportOut:
     if defect.get("expires_at"):
         document["expires_at"] = defect["expires_at"]
 
-    # Resolved first: if someone else has just moved the defect, no report is left behind.
+    # The defect first: if someone else has just moved it, no report is left behind. The count is
+    # checked and raised in the same step as the status, so parallel requests cannot pass the limit.
+    update: dict = {"$inc": {"report_count": 1}}
     if body.mark_resolved and defect["status"] != "resolved":
-        fields, history = status_change(defect, "resolved", user)
-        apply_update(db, defect, {"$set": fields, "$push": history})
+        update["$set"], update["$push"] = status_change(defect, "resolved", user)
+    apply_update(db, defect, update, report_count={"$not": {"$gte": limit}})
     document["_id"] = db.reports.insert_one(document).inserted_id
     return report_out(document)

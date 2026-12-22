@@ -36,6 +36,12 @@ class RateLimiter:
             headers={"Retry-After": str(retry_after)},
         )
 
+    def give_back(self, key: str) -> None:
+        """Undo the last hit, for a request that was counted but then turned away."""
+        with self._lock:
+            if hits := self._hits.get(key):
+                hits.pop()
+
     def _forget_old_keys(self, now: float) -> None:
         while len(self._hits) > 1:
             oldest = next(iter(self._hits.values()))

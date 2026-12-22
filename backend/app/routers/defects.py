@@ -188,10 +188,10 @@ def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: D
     return detail_out(user, apply_update(db, defect, update))
 
 
-def apply_update(db: Db, defect: dict, update: dict) -> dict:
+def apply_update(db: Db, defect: dict, update: dict, **conditions: dict) -> dict:
     # Matching on the status that was read means two people cannot both move the same defect.
     updated = db.defects.find_one_and_update(
-        {"_id": defect["_id"], "status": defect["status"]}, update, return_document=ReturnDocument.AFTER
+        {"_id": defect["_id"], "status": defect["status"], **conditions}, update, return_document=ReturnDocument.AFTER
     )
     if updated is None:
         raise HTTPException(
@@ -219,7 +219,7 @@ def add_note(defect_id: str, body: NoteCreate, user: InspectorUser, db: Db) -> D
 
 @router.delete("/{defect_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_defect(defect_id: str, admin: AdminUser, db: Db) -> Response:
-    defect = find_defect(db, defect_id, admin)
+    defect = find_editable_defect(db, defect_id, admin)
     # The defect goes before its photos and after its reports: if this stops halfway, it can be repeated.
     db.reports.delete_many({"defect_id": str(defect["_id"])})
     db.defects.delete_one({"_id": defect["_id"]})

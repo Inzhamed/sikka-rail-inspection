@@ -18,46 +18,65 @@ uvicorn app.main:create_app --factory --reload
 Interactive docs: http://localhost:8000/docs
 
 ```bash
-pytest                                 # in-memory database, about 20 seconds
+pytest                                 # in-memory database, under a minute
 ruff check . && ruff format --check .
 python scripts/export_openapi.py       # after any change of the API; CI can run it with --check
 ```
 
 A few tests need a real MongoDB, because the in-memory one cannot reproduce races. Set
 `SIKKA_TEST_MONGO_URI=mongodb://localhost:27017` to run the whole suite against a server. Each test
-creates its own `sikka_test_*` database and drops it afterwards.
+creates its own `sikka_test_*` database and drops it afterwards. `SIKKA_TEST_MONGO_PREFIX` changes the
+start of the name, so two runs can share a server.
 
 ## How a photo is inspected
 
-1. **Refuse early.** `middleware.py` stops oversized bodies from their declared or counted size.
-   `inference/photo.py` checks format, pixel count, side length and shape from the file header,
-   before decoding.
-2. **Wait in line.** `inference/queue.py` runs one inspection at a time in one worker thread. Eight
-   more may wait; after that the answer is a 503 with `Retry-After`. Waiting uploads stay on disk.
-3. **Inspect.** `inference/pipeline.py` crops colour photos to the rail, turns the crop upright and
+1. **Refuse early.** `routers/analyses.py` checks the token, the waiting line and the quota before it
+   reads the first byte of the photo. At most 12 uploads are received at once; the next one gets a
+   503 with `Retry-After`. `middleware.py` stops bodies that are too large (413), that send nothing for
+   15 seconds or that take more than two minutes (408).
+2. **Check the file.** `inference/photo.py` checks format, pixel count, side length and shape from the
+   header, before decoding. It also counts the scans of a JPEG: each is a full pass over the picture,
+   and a 10 MB file has room for more than 100,000. More than 100 are refused.
+3. **Wait in line.** `inference/queue.py` runs one inspection at a time in one worker thread. Eight
+   more may wait; after that the answer is a 503. Waiting photos over 1 MB stay on disk. A photo whose
+   sender has left is dropped from the line.
+4. **Inspect.** `inference/pipeline.py` crops colour photos to the rail, turns the crop upright and
    runs the defect model. `inference/geometry.py` maps every box back to the photo.
-4. **Store.** One photo (longest side 1280 px) and one thumbnail (320 px), without EXIF data. Boxes
-   are fractions of the photo, so clients draw them at any size.
+5. **Store.** One photo (longest side 1280 px, at most 300 KB) and one thumbnail (320 px, at most
+   30 KB). Only pixels are kept: location, camera data, comments and colour profile are all dropped.
+   The profile is not applied first, so photos in a wide colour space look slightly duller. Boxes are
+   fractions of the photo, so clients draw them at any size.
 
 Nothing becomes a defect until it is saved with a location. Unsaved results expire after an hour.
 
+Two limits remain. Decoding stops after 30 seconds, but only between blocks of a JPEG or PNG: a WebP
+is decoded in one step, bounded by its pixel count. And a visitor with a demo session can occupy the
+12 upload places with slow connections, for up to two minutes, until the hourly quota is used up.
+
 ### Memory
 
-Peak working set of a process with both models loaded, measured on Windows with Python 3.12, one
-photo per process, rail crop forced. The process uses 132 MB before the photo arrives.
+Peak resident memory (`VmHWM` in `/proc`) of the whole server, one photo per process, rail crop
+forced. Measured on Ubuntu 24.04 in WSL with Python 3.12, a local MongoDB, the allocator settings of
+the `Dockerfile`, and a control group limited to 512 MB without swap. The server uses 158 MB before
+the photo arrives.
 
-| Upload | Peak | Added by the photo |
-|---|---|---|
-| JPEG, 12 megapixels | 227 MB | 95 MB |
-| JPEG, 24 megapixels | 212 MB | 80 MB |
-| JPEG, 48 megapixels | 227 MB | 95 MB |
-| Progressive JPEG, 25 megapixels, full colour | 307 MB | 175 MB |
-| PNG, 12 megapixels | 275 MB | 143 MB |
-| WebP, 12 megapixels | 332 MB | 200 MB |
+| Upload | Peak |
+|---|---|
+| JPEG, 12 megapixels | 252 MB |
+| JPEG, 24 megapixels | 240 MB |
+| JPEG, 48 megapixels | 253 MB |
+| Progressive JPEG, 25 megapixels, full colour | 332 MB |
+| PNG, 12 megapixels | 301 MB |
+| WebP, 12 megapixels | 356 MB |
+| Several of these in a row, in one process | 364 to 379 MB |
+| WebP, 12 megapixels, with 400 stalled uploads | 391 MB |
+
+A separate test of the same limits reached 388 MB with a single photo, so plan for about 390 MB. It
+has not been measured on Render.
 
 JPEGs are decoded at reduced size, so 48 megapixels cost no more than 12. The other formats cannot
 be, which is why their limits are lower: 50 megapixels for JPEG, 25 for progressive JPEG, 12.5 for
-PNG and WebP. Linux numbers will differ; they have not been measured yet.
+PNG and WebP.
 
 ## Who sees what
 
@@ -68,7 +87,7 @@ One filter, `visible_to(user)` in `app/visibility.py`, is used by every defect a
 | Demo visitor | read | read, change | hidden (404) | hidden (404) |
 | Technician, admin | read | | hidden (404) | read, change |
 
-Only admins delete defects. Demo records expire after `DEMO_TTL_HOURS`, and so does the session that
+Only admins delete defects, and nobody can change or delete a sample record. Demo records expire after `DEMO_TTL_HOURS`, and so does the session that
 created them. Photos are served without a login, by a random 128-bit id.
 
 ## Configuration
@@ -91,6 +110,7 @@ never prints the value it refused.
 | `CLIENT_IP_HEADER`, `CLIENT_IP_HOPS` | empty, `1` | Where to read the visitor's address, see below |
 | `MAX_UPLOAD_MB` | `10` | Largest photo file |
 | `INFERENCE_QUEUE_SIZE` | `8` | Photos that may wait |
+| `MAX_PARALLEL_UPLOADS` | `12` | Photos that may be received at the same time |
 | `ONNX_THREADS`, `ONNX_MEMORY_ARENA` | `1`, `false` | For a small CPU. `0` and `true` are faster on a large one; results are identical |
 | `RAIL_CONFIDENCE`, `DEFECT_CONFIDENCE` | `0.30`, `0.25` | Detection thresholds |
 
@@ -136,7 +156,7 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 | `POST /api/defects/{id}/notes` | signed in | Add a note |
 | `DELETE /api/defects/{id}` | admin | Delete a defect with its photos and reports |
 | `GET /api/reports`, `POST /api/reports` | signed in | Intervention reports, newest 500; can mark the defect resolved |
-| `/api/users` | admin | Manage accounts. The last admin cannot be demoted |
+| `/api/users` | admin | Manage accounts. The last admin cannot be demoted or deleted |
 | `PATCH /api/users/me`, `POST /api/users/me/password` | staff | Own profile and password |
 | `GET /api/images/{id}` | public | A photo or thumbnail |
 
@@ -149,7 +169,8 @@ A new password or role ends all open sessions of that account, including the one
 
 Sixteen records built from the eight photos in `app/data/samples`. The photos and the model's results
 are real; places, dates and follow-up are simulated, and every text says so. With
-`SEED_SAMPLE_DATA=true` the server writes them at startup and moves their dates once a day. By hand:
+`SEED_SAMPLE_DATA=true` the server writes them at startup and moves their dates once a day. If that
+fails, it tries again after a minute. By hand:
 
 ```bash
 python -m app.seed             # write them now
@@ -193,4 +214,5 @@ emails, tokens or image ids. Error lines show the type and place of an error, no
 4. **Dashboard on GitHub Pages:** set *Pages > Source* to *GitHub Actions* and add the variable
    `API_URL`, for example `https://sikka-api.onrender.com/api`.
 
-Run a single instance: limits and the waiting line are kept in memory. They reset on restart.
+Run a single instance: limits, the waiting line and the lock that protects the last admin are kept in
+memory. The limits reset on restart.
