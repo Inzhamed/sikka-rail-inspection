@@ -1,0 +1,4 @@
+# Direct dependencies. After a change, rebuild the lock files (see README.md).
+# PySide6-Essentials leaves out the web engine and other parts this app never uses.
+PySide6-Essentials>=6.12,<6.13
+httpx>=0.29,<1

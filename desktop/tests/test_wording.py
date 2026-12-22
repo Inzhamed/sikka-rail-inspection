@@ -1,0 +1,43 @@
+from conftest import HEALTHY, JOINT, SQUAT, analysis_json, defect_json
+from sikka_inspector.api import Analysis, Defect
+from sikka_inspector.wording import describe_findings, result_text, saved_text, wait
+
+
+def text_for(*detections, **changes):
+    return result_text(Analysis.from_json(analysis_json(*detections, **changes)))
+
+
+def test_verdicts():
+    assert text_for(SQUAT).title == "Squat found"
+    joint = text_for(JOINT, verdict="joint")
+    assert f"{joint.title}. {joint.body}" == (
+        "Rail joint found. Joints are a normal part of the track. Check it regularly."
+    )
+    assert "nothing to save" in text_for(HEALTHY, verdict="healthy").body
+    assert text_for(verdict="nothing_found").title == "No rail surface recognised"
+
+
+def test_time_in_the_queue_is_told_apart():
+    timings = {"queue": 2400.0, "rail": 0, "defects": 0, "total": 2500.0}
+    assert "100 ms on the server, after 2.4 s behind other photos" in text_for(SQUAT, timingsMs=timings).how
+    assert "behind" not in text_for(SQUAT).how
+
+
+def test_findings_for_people_who_cannot_see_the_photo():
+    analysis = Analysis.from_json(analysis_json(SQUAT))
+    assert describe_findings(analysis) == "Squat, High, model score 74%, in the centre."
+
+
+def test_saved_text_repeats_what_the_server_stored():
+    assert saved_text(Defect.from_json(defect_json())) == "Defect saved at 36.75000, 3.06000, line DZ-04."
+    assert saved_text(Defect.from_json(defect_json(kind="joint"))).startswith("Joint saved")
+
+
+def test_waits():
+    assert [wait(s) for s in (1, 45, 101, 3600, 36_000)] == [
+        "1 second",
+        "45 seconds",
+        "2 minutes",
+        "60 minutes",
+        "10 hours",
+    ]

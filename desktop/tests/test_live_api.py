@@ -1,36 +1,63 @@
-"""Integration test against a running API: set RVG_TEST_SERVER=http://localhost:8000/api to enable."""
+"""Integration test against a running API: set SIKKA_TEST_SERVER=http://localhost:8000/api to enable."""
 
 import os
 from pathlib import Path
 
 import pytest
-from rail_inspector.api import ApiError, RailViewClient
+from sikka_inspector.api import ApiError, Place, ServerUnreachable, Session, SikkaClient
+from sikka_inspector.photo_file import open_photo
 
-SERVER = os.environ.get("RVG_TEST_SERVER")
-SAMPLE = Path(__file__).resolve().parents[2] / "frontend" / "public" / "samples" / "squats-1.jpg"
+SERVER = os.environ.get("SIKKA_TEST_SERVER")
+SAMPLES = Path(__file__).resolve().parents[2] / "frontend" / "public" / "samples"
 
-pytestmark = pytest.mark.skipif(not SERVER, reason="RVG_TEST_SERVER not set")
+pytestmark = pytest.mark.skipif(not SERVER, reason="SIKKA_TEST_SERVER not set")
 
 
-def test_demo_analyse_and_save():
-    client = RailViewClient(SERVER)
-    session = client.login_demo()
-    assert session.user["role"] == "demo"
+@pytest.fixture
+def client() -> SikkaClient:
+    client = SikkaClient(SERVER)
+    client.health()
+    client.login_demo()
+    return client
 
-    analysis = client.analyze(SAMPLE)
-    assert analysis["verdict"] == "defect"
-    assert client.image(analysis["annotatedImageId"]).startswith(b"\xff\xd8")
 
-    defect = client.save_defect(analysis["id"], 36.75, 3.06, "DZ-TEST", 1.5, "desktop integration test")
-    assert defect["source"] == "desktop"
-    assert defect["isDemo"] is True
+def test_demo_inspect_and_save_twice(client):
+    assert client.session.is_demo
+    photo, _ = open_photo(SAMPLES / "squats-1.jpg")
+    analysis = client.inspect(photo)
+    assert analysis.verdict == "damage"
+    assert analysis.primary.name == "Squat"
+    assert all(0 <= side <= 1 for side in analysis.primary.box)
+
+    place = Place(36.75, 3.06, "DZ-TEST", 1.5)
+    defect = client.save_defect(analysis.id, place, "desktop integration test")
+    assert (defect.source, defect.is_demo, defect.place) == ("desktop", True, place)
+    assert client.save_defect(analysis.id, Place(1, 1)) == defect
+
+
+def test_joint_and_healthy(client):
+    verdicts = {}
+    for name in ("joint-1", "healthy-1"):
+        analysis = client.inspect(open_photo(SAMPLES / f"{name}.jpg")[0])
+        verdicts[name] = analysis.verdict
+        if analysis.verdict == "healthy":
+            with pytest.raises(ApiError) as caught:
+                client.save_defect(analysis.id, Place(36.75, 3.06))
+            assert caught.value.status == 409
+    assert verdicts == {"joint-1": "joint", "healthy-1": "healthy"}
+
+
+def test_refused_demo_token_is_renewed(client):
+    client.session = Session("not-a-token", "Demo visitor", "demo")
+    assert client.inspect(open_photo(SAMPLES / "squats-1.jpg")[0]).verdict == "damage"
+    assert client.session.token != "not-a-token"
 
 
 def test_bad_credentials_raise_readable_error():
     with pytest.raises(ApiError, match="Invalid email or password"):
-        RailViewClient(SERVER).login("nobody@example.com", "wrong-password")
+        SikkaClient(SERVER).login("nobody@example.com", "wrong-password")
 
 
 def test_unreachable_server():
-    with pytest.raises(ApiError, match="Cannot reach the server"):
-        RailViewClient("http://127.0.0.1:9/api", timeout=2).login_demo()
+    with pytest.raises(ServerUnreachable):
+        SikkaClient("http://127.0.0.1:9/api").login_demo()
