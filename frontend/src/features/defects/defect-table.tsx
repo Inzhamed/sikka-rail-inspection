@@ -81,7 +81,9 @@ export function DefectTable({ defects, sorting, onSort, originOf }: DefectTableP
 }
 
 const Second = ({ children }: { children: ReactNode }) =>
-  children ? <span className="block text-sm text-muted-foreground">{children}</span> : null;
+  children ? (
+    <span className="block min-w-32 text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+  ) : null;
 
 interface HeadProps {
   children: ReactNode;

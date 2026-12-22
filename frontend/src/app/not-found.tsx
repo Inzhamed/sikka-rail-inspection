@@ -1,6 +1,5 @@
-import { Link } from "react-router";
 import { Nameplate } from "@/components/nameplate";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { ui } from "@/content/ui";
 import { usePageHeading } from "@/lib/use-page-heading";
 
@@ -17,9 +16,7 @@ export default function NotFound() {
         {ui.notFound.title}
       </h1>
       <p className="text-muted-foreground">{ui.notFound.body}</p>
-      <Button asChild>
-        <Link to="/">{ui.notFound.action}</Link>
-      </Button>
+      <ButtonLink to="/">{ui.notFound.action}</ButtonLink>
     </main>
   );
 }

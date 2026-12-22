@@ -17,6 +17,8 @@ interface PhotoViewProps {
   view: View;
   onViewChange: (view: View) => void;
   focus: number;
+  /** On the button that takes the next photo. */
+  fileLabel: string;
   onFile: (file: File | undefined) => void;
 }
 
@@ -25,7 +27,7 @@ const MAX_HEIGHT = "calc(100dvh - 9.5rem)";
 
 /** The photo is the screen: as large as it fits, with what the model found drawn on it. */
 export function PhotoView(props: PhotoViewProps) {
-  const { src, title, size, result, isInspecting, view, onViewChange, focus, onFile } = props;
+  const { src, title, size, result, isInspecting, view, onViewChange, focus, fileLabel, onFile } = props;
   const hasFinding = Boolean(result?.primary);
   // The box of a healthy rail covers the whole photo and marks nothing.
   const detections = hasFinding ? result?.detections : undefined;
@@ -72,7 +74,7 @@ export function PhotoView(props: PhotoViewProps) {
             ))}
           </div>
         )}
-        <FileButton label={ui.inspect.changePhoto} onFile={onFile} variant="ghost" className="ml-auto">
+        <FileButton label={fileLabel} onFile={onFile} variant="outline" className="ml-auto">
           <ImagePlus aria-hidden="true" />
         </FileButton>
       </div>

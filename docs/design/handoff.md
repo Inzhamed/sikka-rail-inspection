@@ -138,8 +138,8 @@ REPORTS                                LOGIN
 | Width | Rule |
 |---|---|
 | Under 768 | One column, drawer detail, sticky primary action, `100dvh` instead of `h-screen` |
-| 768 to 1279 | Sidebar collapses to icons; map above list |
-| 1280 and up | Map and panel side by side; Detect 60/40 |
+| 768 to 1023 | Sidebar collapses to icons; map above list |
+| 1024 and up | Map and panel side by side; Detect 60/40 |
 
 | Element | Trigger | Animation | Duration, easing | Reduced motion |
 |---|---|---|---|---|

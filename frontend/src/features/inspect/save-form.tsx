@@ -1,4 +1,6 @@
 import { lazy, Suspense, useId, useRef, useState, type FormEvent } from "react";
+import { ErrorBoundary } from "@/app/error-boundary";
+import { loadPart } from "@/app/load-chunk";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { ErrorNotice } from "@/components/error-notice";
@@ -10,14 +12,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ui } from "@/content/ui";
 import { useSaveFinding } from "@/features/inspect/queries";
+import { slowUpload } from "@/features/inspect/slow-upload";
 import { strings } from "@/features/inspect/strings";
-import type { Analysis, DefectLocation } from "@/lib/api/types";
+import type { Analysis, DefectLocation, Severity } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/error";
 import type { Sample } from "@/lib/stored";
 
 // Leaflet is only needed once there is something to place.
 const LocationPicker = lazy(() =>
-  import("@/features/inspect/location-picker").then((module) => ({ default: module.LocationPicker })),
+  loadPart(() => import("@/features/inspect/location-picker").then((module) => ({ default: module.LocationPicker }))),
 );
 
 type Field = "lat" | "lng" | "trackId" | "km" | "description";
@@ -40,6 +43,8 @@ interface SaveFormProps {
   /** What to save. It changes when the same photo is inspected again, and what was typed stays. */
   finding: Analysis | Sample;
   isJoint: boolean;
+  /** Its mark is the pin on the map, as on every other map. */
+  severity: Severity | null;
   /** A made-up place, for test photos. */
   place?: DefectLocation;
   onInspectAgain: () => void;
@@ -47,7 +52,7 @@ interface SaveFormProps {
 }
 
 /** Where the photo was taken, by map, by the device or by typing, then save. */
-export function SaveForm({ finding, isJoint, place, onInspectAgain, isInspecting }: SaveFormProps) {
+export function SaveForm({ finding, isJoint, severity, place, onInspectAgain, isInspecting }: SaveFormProps) {
   const navigate = useNavigate();
   const save = useSaveFinding();
   const id = useId();
@@ -121,6 +126,7 @@ export function SaveForm({ finding, isJoint, place, onInspectAgain, isInspecting
 
   // The server forgets an unsaved result after an hour, and a new demo session can't see the old one.
   const isExpired = save.error instanceof ApiError && save.error.status === 404;
+  const action = isJoint ? "saveJoint" : "saveDefect";
   const [idle, saving] = isJoint
     ? [ui.inspect.saveJoint, ui.inspect.savingJoint]
     : [ui.inspect.save, ui.inspect.saving];
@@ -133,12 +139,16 @@ export function SaveForm({ finding, isJoint, place, onInspectAgain, isInspecting
         </h2>
         <p className="mt-1 text-muted-foreground">{place ? ui.inspect.locationFromSample : ui.inspect.locationHint}</p>
       </div>
-      <Suspense fallback={<Skeleton className="aspect-[5/3] w-full rounded-none" />}>
-        <LocationPicker
-          value={position}
-          onChange={(next) => set({ lat: next.lat.toFixed(5), lng: next.lng.toFixed(5) })}
-        />
-      </Suspense>
+      {/* Without the map the place can still be typed, so only the map may be replaced by an error. */}
+      <ErrorBoundary>
+        <Suspense fallback={<Skeleton className="aspect-[5/3] w-full rounded-none" />}>
+          <LocationPicker
+            value={position}
+            mark={severity ?? "low"}
+            onChange={(next) => set({ lat: next.lat.toFixed(5), lng: next.lng.toFixed(5) })}
+          />
+        </Suspense>
+      </ErrorBoundary>
       {showErrors && isMissing && (
         <p id={`${id}-missing-error`} role="alert" className="font-semibold">
           {ui.inspect.locationMissing}
@@ -154,7 +164,7 @@ export function SaveForm({ finding, isJoint, place, onInspectAgain, isInspecting
         <Label htmlFor={`${id}-note`}>{`${ui.inspect.note} (${ui.common.optional})`}</Label>
         <Textarea
           id={`${id}-note`}
-          placeholder={ui.inspect.notePlaceholder}
+          placeholder={isJoint ? strings.jointNotePlaceholder : ui.inspect.notePlaceholder}
           value={values.description}
           maxLength={2000}
           onChange={(event) => set({ description: event.target.value })}
@@ -174,7 +184,11 @@ export function SaveForm({ finding, isJoint, place, onInspectAgain, isInspecting
           {ui.errors.photo.expired}
         </InlineNotice>
       ) : (
-        save.isError && <ErrorNotice error={save.error} action="saveDefect" onRetry={submit} />
+        save.isError && (
+          <ErrorNotice error={save.error} action={action} onRetry={submit}>
+            {slowUpload(save.error, action)}
+          </ErrorNotice>
+        )
       )}
       <Button type="submit" size="lg" className="w-full" disabled={save.isPending || isInspecting}>
         {save.isPending ? saving : idle}

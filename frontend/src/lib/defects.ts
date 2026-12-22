@@ -1,5 +1,4 @@
-import { ui } from "@/content/ui";
-import type { DefectLocation, DefectSummary, RepairStatus, Role, Severity } from "@/lib/api/types";
+import type { DefectDetail, DefectSummary, RepairStatus, Role, Severity } from "@/lib/api/types";
 import { isWithinDays } from "@/lib/dates";
 import { isOpen, severityRank } from "@/lib/severity";
 
@@ -15,9 +14,6 @@ export interface DefectFilters {
 }
 
 export const EMPTY_FILTERS: DefectFilters = { severity: [], type: [], status: [], days: null, search: "" };
-
-export const hasFilters = ({ severity, type, status, days, search }: DefectFilters): boolean =>
-  severity.length + type.length + status.length > 0 || days !== null || search.trim() !== "";
 
 /** Lower case without accents, so "setif" finds "Sétif". */
 const searchable = (text: string) =>
@@ -45,22 +41,14 @@ export const byUrgency = (a: DefectSummary, b: DefectSummary): number =>
   severityRank(b.severity) - severityRank(a.severity) ||
   b.detectedAt.localeCompare(a.detectedAt);
 
-export function defectStats(defects: DefectSummary[]) {
-  const open = defects.filter(isOpen);
-  const count = (severity: Severity) => open.filter((defect) => defect.severity === severity).length;
-  return {
-    total: defects.length,
-    open: open.length,
-    openBySeverity: { critical: count("critical"), high: count("high"), medium: count("medium"), low: count("low") },
-    planned: open.filter((defect) => defect.status !== "pending").length,
-    resolvedLast30Days: defects.filter((defect) => defect.resolvedAt && isWithinDays(defect.resolvedAt, 30)).length,
-  };
-}
-
-/** "DZ-04, km 280.1" */
-export function locationLabel({ trackId, kmMarker }: DefectLocation): string {
-  const track = trackId || ui.common.unknown;
-  return kmMarker === null ? track : `${track}, ${ui.common.kilometre(Number(kmMarker.toFixed(1)))}`;
+/**
+ * The findings of a defect's photo, and which of them the defect is about. That one is drawn with the severity of the
+ * defect: people can change it, and the photo must not go on showing what the model thought.
+ */
+export function photoFindings({ detections, type, confidence, severity }: DefectDetail) {
+  const exact = detections.findIndex((found) => found.label === type && found.confidence === confidence);
+  const focus = Math.max(exact === -1 ? detections.findIndex((found) => found.label === type) : exact, 0);
+  return { focus, detections: detections.map((found, index) => (index === focus ? { ...found, severity } : found)) };
 }
 
 export const percent = (share: number): string => `${Math.round(share * 100)}%`;

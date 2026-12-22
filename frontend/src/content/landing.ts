@@ -41,7 +41,7 @@ export const landing = {
     headline: ["Find rail damage in a photo.", "Follow the repair on a map."],
     text: "Sikka marks surface damage and rail joints in a photo, then puts what you save on a map of Algeria's rail network.",
     primary: "Inspect a rail photo",
-    secondary: "Read the code",
+    secondary: "Use your own photo",
     note: "No sign-up. Other visitors can't see your photos, and they are deleted after a day.",
     byline: {
       before: "Started in 2025 by a team of five students. Rebuilt in 2026 by ",
@@ -69,16 +69,31 @@ export const landing = {
     ],
     followUp: {
       title: "Then follow the repair",
-      text: "Save the finding with its place. The team schedules the repair, adds notes, and files a report when the work is done.",
+      text: "Save the finding with its place. For damage, the team schedules the repair, adds notes, and files a report when the work is done.",
       mapAlt: "Map of the rail lines of northern Algeria with sample findings marked along them",
       mapCaption: "Sample findings at made-up places.",
     },
+  },
+
+  stack: {
+    text: "Built with YOLOv8n on ONNX Runtime, FastAPI and MongoDB on the server, React on the web, and PySide6 on the desktop.",
+    link: "Read the code",
   },
 
   results: {
     title: "Results",
     intro:
       "Scores run from 0 to 1. They cover the defect model on grayscale close-ups, not the step that finds the rail.",
+    metrics: [
+      {
+        name: "mAP50",
+        text: "Does it find the right thing in the right place? A box counts when it overlaps the labelled one by at least half.",
+      },
+      {
+        name: "mAP50-95",
+        text: "The same, averaged over stricter and stricter overlaps, so it also grades how tight the boxes are.",
+      },
+    ],
     rows: (s: Scores): ResultRow[] => [
       scored(
         "On the test photos",
@@ -107,10 +122,10 @@ export const landing = {
         "The weakest score. The model finds squats, but its boxes fit them loosely.",
       ),
       {
-        label: "Time per photo, no graphics card",
+        label: "Time per photo, one thread",
         value: ms(s.apiMs),
-        measure: "One thread, laptop CPU",
-        text: "The defect model with the settings the server uses. Expect longer on a small free server.",
+        measure: "Laptop CPU, no graphics card",
+        text: "The defect model with the server's own settings. The comparison with 2025 below gives both models all cores, so its times are shorter.",
         score: null,
       },
     ],
@@ -163,14 +178,14 @@ export const landing = {
   comparison: {
     title: "2025 and 2026",
     intro: (s: Scores) =>
-      `The data and the models are from 2025. The system around them is new. Scores use the same ${s.comparison.photos} photos. Times are from the same laptop, on all cores.`,
+      `The data and the models are from 2025. The system around them is new. Scores use the same ${s.comparison.photos} photos. Times are for the defect model alone, on the same laptop.`,
     columns: { topic: "Topic", old: "2025, team of five", new: "2026, rebuilt" },
     rows: (s: Scores) => {
       const { old, new: small } = s.comparison;
       return [
         { topic: "Defect model", old: params(old), new: params(small) },
         { topic: "Score (mAP50)", old: old.map50, new: small.map50 },
-        { topic: "Time per photo", old: ms(old.cpuMs), new: ms(small.cpuMs) },
+        { topic: "Time per photo, all cores", old: ms(old.cpuMs), new: ms(small.cpuMs) },
         { topic: "Where it runs", old: "On the inspector's PC", new: "On a server, for the web and desktop apps" },
         { topic: "Photos", old: "Stayed on the PC that made them", new: "Kept with each defect" },
         {

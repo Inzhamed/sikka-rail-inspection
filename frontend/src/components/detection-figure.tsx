@@ -265,7 +265,7 @@ function Labels({ detections, region }: { detections: FigureDetection[]; region:
 function ReadingLine() {
   return (
     <div className="absolute inset-0 animate-scan motion-reduce:hidden" aria-hidden="true">
-      <div className="h-0.5 bg-white shadow-[0_0_0_1px_rgb(var(--photo-low))]" />
+      <div className="h-0.5 bg-white shadow-[0_0_0_1px_rgb(var(--photo-ink))]" />
     </div>
   );
 }

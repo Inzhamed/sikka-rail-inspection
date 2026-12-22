@@ -4,7 +4,6 @@ import { http, HttpResponse } from "msw";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { fromHashRoute } from "@/app/legacy-links";
-import { reloadOnStaleBuild } from "@/app/stale-build";
 import { admin, demoUser, technician } from "@/test/fixtures";
 import { AppRoutes } from "@/app/app";
 import { rememberSession, renderApp, renderWithServices } from "@/test/render";
@@ -39,6 +38,15 @@ describe("addresses", () => {
   it("understands links from the time of hash routes", () => {
     expect(fromHashRoute("#/dashboard?defect=1", "/sikka/")).toBe("/sikka/dashboard?defect=1");
     expect(fromHashRoute("#results", "/sikka/")).toBeNull();
+  });
+
+  it.each(["#//host.example/x", "#/\\\\host.example/x"])("never leave the site through %s", (hash) => {
+    expect(fromHashRoute(hash, "/")).toBe("/host.example/x");
+  });
+
+  it("survives an anchor that is not valid", async () => {
+    renderApp("/#%");
+    expect(await screen.findByRole("heading", { level: 1 })).toBeVisible();
   });
 
   it("keeps pages for other roles closed", async () => {
@@ -175,6 +183,17 @@ describe("a server that is asleep", () => {
   });
 });
 
+it("works in a browser that blocks storage", async () => {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("Access is denied", "SecurityError");
+  });
+  const { services } = renderApp("/login");
+  await userEvent.click(await screen.findByRole("button", { name: "Open the demo" }));
+  expect(await screen.findByRole("button", { name: /Rail joint/ })).toBeVisible();
+  act(() => services.session.signOut());
+  vi.restoreAllMocks();
+});
+
 it("tells a visitor about a demo that was renewed while the page was loading", async () => {
   server.use(
     http.get(url("/auth/me"), ({ request }) =>
@@ -236,13 +255,4 @@ describe("theme", () => {
     runHeadScript();
     expect(isDark()).toBe(true);
   });
-});
-
-it("reloads once when a new version replaced the files, and not in a loop", () => {
-  const reload = vi.fn();
-  reloadOnStaleBuild(reload);
-  const missing = () => window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
-  expect(missing()).toBe(false);
-  expect(missing()).toBe(true);
-  expect(reload).toHaveBeenCalledOnce();
 });

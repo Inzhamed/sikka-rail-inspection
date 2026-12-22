@@ -12,8 +12,9 @@ import { HowDecided } from "@/features/inspect/how-decided";
 import { PhotoButtons } from "@/features/inspect/photo-buttons";
 import { PhotoView, type View } from "@/features/inspect/photo-view";
 import type { PreparedPhoto } from "@/features/inspect/prepare-photo";
-import { useAnalyze, useSamples } from "@/features/inspect/queries";
+import { useAnalyze, useSamples, type Photo } from "@/features/inspect/queries";
 import { SaveForm } from "@/features/inspect/save-form";
+import { slowUpload } from "@/features/inspect/slow-upload";
 import { strings } from "@/features/inspect/strings";
 import { usePhotoInput } from "@/features/inspect/use-photo-input";
 import { KnownClasses, Verdict } from "@/features/inspect/verdict";
@@ -35,13 +36,14 @@ export default function InspectPage() {
   const samples = useSamples();
   const [params, setParams] = useSearchParams();
   const [upload, setUpload] = useState<PreparedPhoto | null>(null);
-  const [railCrop, setRailCrop] = useState<RailCropMode>("auto");
+  /** A choice made for one photo. Every other photo is cropped automatically. */
+  const [cropChoice, setCropChoice] = useState<{ photo: Photo; mode: RailCropMode } | null>(null);
   const [view, setView] = useState<View>("photo");
   /** Which finding the close-up shows. Null: the main one. */
   const [chosenFocus, setFocus] = useState<number | null>(null);
   const analysis = useAnalyze();
-  /** The last result for this photo, to keep on screen while it is inspected again. */
-  const [previous, setPrevious] = useState<Analysis | null>(null);
+  /** The last result, to keep on screen while the same photo is inspected again. */
+  const [previous, setPrevious] = useState<LiveResult | null>(null);
   const uploadUrl = useObjectUrl(upload?.file ?? null);
 
   // A sample lives in the address (?sample=squats-1), so the landing page can link to one.
@@ -51,27 +53,34 @@ export default function InspectPage() {
   const src = upload ? uploadUrl : sample && sampleUrl(sample.photo);
 
   // What is on screen stays until there is something newer: a stored result, a result from before, a filled-in form.
-  const live = analysis.data ?? previous;
-  const result: InspectionResult | null = live ?? sample?.result ?? null;
+  const latest = analysis.data ? { ...analysis.variables, analysis: analysis.data } : previous;
+  const live = latest?.photo === photo ? latest : null;
+  const result: InspectionResult | null = live?.analysis ?? sample?.result ?? null;
   const isStored = result !== null && live === null;
 
   const focus = chosenFocus ?? primaryIndex(result);
 
   const { headingRef, askForFocus } = useResultFocus(result, analysis.isPending);
 
-  const inspect = (next = photo) => {
-    if (!next) return;
+  const railCrop = cropChoice?.photo === photo ? cropChoice.mode : "auto";
+
+  const inspect = (next: Photo, mode: RailCropMode) => {
     askForFocus();
     setFocus(null);
-    setPrevious(next === photo ? live : null);
-    analysis.mutate({ photo: next, railCrop });
+    setPrevious(live);
+    analysis.mutate({ photo: next, railCrop: mode });
+  };
+  const inspectAgain = (mode = railCrop) => {
+    if (!photo) return;
+    setCropChoice({ photo, mode });
+    inspect(photo, mode);
   };
   const input = usePhotoInput((next) => {
     setUpload(next);
     setView("photo");
     setParams({}, { replace: true });
     window.scrollTo(0, 0);
-    inspect(next.file);
+    inspect(next.file, "auto");
   });
   const chooseSample = (id: string) => {
     setUpload(null);
@@ -79,6 +88,7 @@ export default function InspectPage() {
     setFocus(null);
     input.clearProblem();
     setPrevious(null);
+    setCropChoice(null);
     analysis.reset();
     askForFocus();
     setParams({ sample: id }, { replace: true });
@@ -90,12 +100,14 @@ export default function InspectPage() {
     </InlineNotice>
   ) : (
     <section>
-      <h2 className="mb-2 font-semibold">{ui.inspect.samples}</h2>
+      <h2 className={cn("mb-2 font-semibold", !src && "text-xl")}>
+        {src ? strings.otherTestPhotos : strings.testPhotos}
+      </h2>
       <div className={cn("-mx-4 md:mx-0", src ? "h-28" : "h-44 lg:h-60")}>
         {samples.data && (
           <RailStrip
             frames={framesFromSamples(samples.data, ui.inspect.sampleFrame)}
-            label={ui.inspect.samples}
+            label={strings.otherTestPhotos}
             onSelect={chooseSample}
             selectedId={sample?.id}
             play={false}
@@ -121,9 +133,11 @@ export default function InspectPage() {
                 <ErrorNotice
                   error={analysis.error}
                   action="inspect"
-                  onRetry={isPointless(analysis.error) ? undefined : () => inspect()}
+                  onRetry={isPointless(analysis.error) ? undefined : () => inspectAgain()}
                   className={result ? "mb-5" : "lg:mb-8"}
-                />
+                >
+                  {slowUpload(analysis.error, "inspect")}
+                </ErrorNotice>
               )}
               {result && (
                 <Verdict
@@ -135,6 +149,16 @@ export default function InspectPage() {
                   }}
                   headingRef={headingRef}
                 />
+              )}
+              {/* Beside the verdict, because an unusual crop can be the reason for a strange one. */}
+              {live && live.railCrop !== "auto" && !analysis.isPending && (
+                <div className="mt-4">
+                  <PhotoNote
+                    text={strings.cropUsed(live.railCrop)}
+                    action={strings.cropAutomatic}
+                    onAction={() => inspectAgain("auto")}
+                  />
+                </div>
               )}
               {!result && !analysis.isPending && (
                 <div className="hidden lg:block">
@@ -153,17 +177,15 @@ export default function InspectPage() {
                 view={view}
                 onViewChange={setView}
                 focus={focus}
+                fileLabel={sample ? strings.ownPhoto : ui.inspect.changePhoto}
                 onFile={input.accept}
               />
               {isStored && !analysis.isPending && (
-                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                  <p className="max-w-[62ch] flex-1 basis-72 text-muted-foreground">
-                    {ui.inspect.storedLabel}. {ui.inspect.storedExplanation}
-                  </p>
-                  <Button variant="outline" onClick={() => inspect()}>
-                    {ui.inspect.inspectAgain}
-                  </Button>
-                </div>
+                <PhotoNote
+                  text={`${ui.inspect.storedLabel}. ${ui.inspect.storedExplanation}`}
+                  action={ui.inspect.inspectAgain}
+                  onAction={() => inspectAgain()}
+                />
               )}
               {result && (
                 <HowDecided
@@ -171,9 +193,10 @@ export default function InspectPage() {
                   src={src}
                   result={result}
                   isStored={isStored}
+                  usedCrop={live?.railCrop ?? "auto"}
                   railCrop={railCrop}
-                  onRailCropChange={setRailCrop}
-                  onInspectAgain={() => inspect()}
+                  onRailCropChange={(mode) => setCropChoice({ photo, mode })}
+                  onInspectAgain={() => inspectAgain()}
                   isInspecting={analysis.isPending}
                 />
               )}
@@ -184,10 +207,11 @@ export default function InspectPage() {
                 <SaveForm
                   // One form per photo: inspecting the same photo again keeps what was typed.
                   key={src}
-                  finding={(live ?? sample)!}
+                  finding={(live?.analysis ?? sample)!}
+                  severity={result.primary.severity}
                   isJoint={result.verdict === "joint"}
                   place={sample?.location}
-                  onInspectAgain={() => inspect()}
+                  onInspectAgain={() => inspectAgain()}
                   isInspecting={analysis.isPending}
                 />
               </SaveArea>
@@ -195,19 +219,36 @@ export default function InspectPage() {
           </>
         ) : (
           <>
-            <div className="min-w-0 space-y-6">
+            {/* Most visitors have no rail photo, so the test photos come first. */}
+            <div className="min-w-0 lg:col-span-2">{strip}</div>
+            <div className="min-w-0 space-y-4">
               {problem}
               <PhotoStart input={input} />
             </div>
-            {/* Most visitors have no rail photo, so on a phone the test photos come before the explanation. */}
-            <div className="min-w-0 lg:col-span-2 lg:row-start-2">{strip}</div>
-            <div className="lg:col-start-2 lg:row-start-1">
-              <KnownClasses />
-            </div>
+            <KnownClasses />
           </>
         )}
       </div>
     </>
+  );
+}
+
+/** What the server found in a photo, and how it was asked to crop it. */
+interface LiveResult {
+  photo: Photo;
+  railCrop: RailCropMode;
+  analysis: Analysis;
+}
+
+/** A sentence about the result on screen, with what to do about it. */
+function PhotoNote({ text, action, onAction }: { text: string; action: string; onAction: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <p className="max-w-[62ch] flex-1 basis-72 text-muted-foreground">{text}</p>
+      <Button variant="outline" onClick={onAction}>
+        {action}
+      </Button>
+    </div>
   );
 }
 
@@ -230,13 +271,15 @@ function useObjectUrl(file: File | null): string | null {
  */
 function useResultFocus(result: InspectionResult | null, isPending: boolean) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const isWanted = useRef(false);
+  /** Counts the requests, because the answer can be the result that is already on screen. */
+  const [asked, setAsked] = useState(0);
+  const answered = useRef(0);
   useEffect(() => {
-    if (!isWanted.current || !result || isPending) return;
-    isWanted.current = false;
+    if (answered.current === asked || !result || isPending) return;
+    answered.current = asked;
     headingRef.current?.focus();
-  }, [result, isPending]);
-  return { headingRef, askForFocus: () => void (isWanted.current = true) };
+  }, [asked, result, isPending]);
+  return { headingRef, askForFocus: () => setAsked((count) => count + 1) };
 }
 
 /** Before there is a photo. The whole page takes a dropped or pasted one, this only says so. */

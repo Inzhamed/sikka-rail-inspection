@@ -14,6 +14,7 @@ import type { ClientHooks } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import type { api } from "@/lib/api/endpoints";
 import type { TokenResponse, User } from "@/lib/api/types";
+import { local } from "@/lib/storage";
 import { createStore, waitFor, type Store } from "@/lib/store";
 
 export type SessionStatus = "anonymous" | "restoring" | "authenticated";
@@ -39,7 +40,6 @@ export interface SessionStore extends Store<SessionState> {
   acknowledgeRenewal: () => void;
   /** After the user changed their own name or email. */
   updateUser: (user: User) => void;
-  changePassword: (current: string, next: string) => Promise<void>;
   /** Resolves when there is a token to call the API with. */
   whenSignedIn: (signal?: AbortSignal) => Promise<void>;
   onUnauthorized: ClientHooks["onUnauthorized"];
@@ -54,7 +54,7 @@ const DEMO_STARTING: User = { id: "", name: ui.users.roles.demo, email: "", role
 /** A visitor who has not signed in. */
 export const NOBODY: SessionState = { status: "anonymous", user: null, token: null, ended: null, demoRenewed: false };
 
-type SessionApi = Pick<typeof api, "me" | "demo" | "login" | "changePassword">;
+type SessionApi = Pick<typeof api, "me" | "demo" | "login">;
 
 interface Dependencies {
   api: SessionApi;
@@ -76,24 +76,26 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
   const update = (changes: Partial<SessionState>) => store.set({ ...store.get(), ...changes });
 
   function loadStored() {
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = local.get(TOKEN_KEY);
     const user = readUser();
     // A demo visitor without a token reloaded the page while the server was still starting.
     const known = token || user?.role === "demo";
     update(known ? { status: "restoring", token, user, ended: null } : NOBODY);
   }
 
+  // Other tabs act on a change of the token, at once. So the user is written before it and removed before it:
+  // otherwise they would see a token without its user, or a demo visitor without a token, which starts a new demo.
   function adopt({ accessToken, user }: TokenResponse, changes: Partial<SessionState> = {}) {
-    localStorage.setItem(TOKEN_KEY, accessToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    local.set(USER_KEY, JSON.stringify(user));
+    local.set(TOKEN_KEY, accessToken);
     update({ status: "authenticated", user, token: accessToken, ended: null, ...changes });
     onIdentityChange();
   }
 
   function end(reason: SessionEnd) {
     clearTimeout(retryTimer);
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    local.remove(USER_KEY);
+    local.remove(TOKEN_KEY);
     update({ ...NOBODY, ended: reason });
     onIdentityChange();
   }
@@ -112,7 +114,7 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
         const user = await api.me();
         // The visitor may have signed out meanwhile, or a refused demo token may have been renewed.
         if (store.get().status === "restoring") {
-          localStorage.setItem(USER_KEY, JSON.stringify(user));
+          local.set(USER_KEY, JSON.stringify(user));
           update({ status: "authenticated", user });
         }
       } else {
@@ -167,7 +169,7 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
   // Another tab signed in or out.
   const onStorage = (event: StorageEvent) => {
     if (event.key !== TOKEN_KEY && event.key !== null) return;
-    if (localStorage.getItem(TOKEN_KEY) === store.get().token) return;
+    if (local.get(TOKEN_KEY) === store.get().token) return;
     loadStored();
     onIdentityChange();
     void confirm();
@@ -182,7 +184,7 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
     subscribe: store.subscribe,
     startDemo: () => {
       if (store.get().user) return;
-      localStorage.setItem(USER_KEY, JSON.stringify(DEMO_STARTING));
+      local.set(USER_KEY, JSON.stringify(DEMO_STARTING));
       update({ status: "restoring", user: DEMO_STARTING, token: null, ended: null });
       if (server.get().status !== "ready") server.check();
       void confirm();
@@ -191,14 +193,8 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
     signOut: () => end("signed-out"),
     acknowledgeRenewal: () => update({ demoRenewed: false }),
     updateUser: (user) => {
-      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      local.set(USER_KEY, JSON.stringify(user));
       update({ user });
-    },
-    changePassword: async (current, next) => {
-      await api.changePassword(current, next);
-      // The server ends every session after a password change, this one included.
-      const email = store.get().user?.email ?? "";
-      await signIn(email, next).catch(() => end("expired"));
     },
     whenSignedIn: (signal) =>
       waitFor(
@@ -220,7 +216,7 @@ export function createSessionStore({ api, server, onIdentityChange }: Dependenci
 
 function readUser(): User | null {
   try {
-    return JSON.parse(localStorage.getItem(USER_KEY) ?? "null");
+    return JSON.parse(local.get(USER_KEY) ?? "null");
   } catch {
     return null;
   }

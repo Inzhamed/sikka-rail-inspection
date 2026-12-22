@@ -1,4 +1,5 @@
 import type { DefectSummary } from "@/lib/api/types";
+import { nearestCity } from "@/lib/cities";
 
 type Cell = string | number | null;
 
@@ -28,6 +29,8 @@ export function defectsToCsv(defects: DefectSummary[]): string {
     ["longitude", (d) => d.location.lng],
     ["line", (d) => d.location.trackId],
     ["km", (d) => d.location.kmMarker],
+    ["near", (d) => nearestCity(d.location).city.name],
+    ["near_km", (d) => Math.round(nearestCity(d.location).km)],
     ["found_at", (d) => d.detectedAt],
     ["resolved_at", (d) => d.resolvedAt],
     ["team", (d) => d.assignedTo],

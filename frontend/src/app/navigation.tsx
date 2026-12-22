@@ -1,33 +1,23 @@
 import { useEffect } from "react";
-import { Navigate, useLocation, useNavigationType } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import titles from "virtual:page-titles";
+import { useScrollPosition } from "@/app/scroll-position";
 import { ui } from "@/content/ui";
 
 /**
- * What a browser does by itself on a real page load: set the title, go to the top or to the anchor.
+ * What a browser does by itself on a real page load: set the title, go to the right place on the page.
  * Render it inside the Suspense boundary of the pages, so the anchor exists by the time this runs. Focus is handled by
  * the page's own heading (usePageHeading).
  */
 export function PageEffects() {
-  const { pathname, hash, key } = useLocation();
-  const navigationType = useNavigationType();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     // Static hosts may add a slash at the end of an address.
     document.title = titles[pathname.replace(/\/+$/, "") || "/"] ?? titles["/404"];
   }, [pathname]);
 
-  useEffect(() => {
-    // Back and forward: the browser restores the position.
-    if (!hash && navigationType !== "POP") window.scrollTo(0, 0);
-    // Only when the page changes: a new ?defect= must not move the page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
-  useEffect(() => {
-    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-    // `key` changes when the same link is used again.
-  }, [hash, key]);
+  useScrollPosition();
 
   return null;
 }

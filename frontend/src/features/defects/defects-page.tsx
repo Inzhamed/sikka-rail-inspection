@@ -1,13 +1,12 @@
 import { Download } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { PHONE, useMediaQuery } from "@/app/layout/use-media-query";
 import { useSession } from "@/app/services";
-import { useMeta } from "@/app/use-meta";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, QueryState } from "@/components/query-state";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ui } from "@/content/ui";
 import { DefectRows, DefectTable } from "@/features/defects/defect-table";
@@ -19,9 +18,18 @@ import {
   applyFilters,
   countActive,
   originLabel,
+  typeOptions,
   type ListFilters,
 } from "@/features/defects/filters";
-import { readParams, sortDefects, writeParams, type SortKey, type Sorting } from "@/features/defects/list-params";
+import {
+  readFilters,
+  readSorting,
+  sortDefects,
+  writeFilters,
+  writeSorting,
+  type SortKey,
+  type Sorting,
+} from "@/features/defects/list-params";
 import { useDefects } from "@/features/defects/queries";
 import type { DefectSummary } from "@/lib/api/types";
 import { nearestCity } from "@/lib/cities";
@@ -31,10 +39,14 @@ import { MARKS, SEVERITIES } from "@/lib/severity";
 export default function DefectsPage() {
   const defects = useDefects();
   const { isDemo } = useSession();
-  const { classes } = useMeta();
   const isPhone = useMediaQuery(PHONE);
   const [params, setParams] = useSearchParams();
-  const { filters: stored, sorting } = useMemo(() => readParams(params), [params]);
+  const sorting = useMemo(() => readSorting(params), [params]);
+  const stored = useMemo(() => {
+    const read = readFilters(params, ALL_DEFECTS);
+    // The table has a menu for one severity and none for the date.
+    return { ...read, severity: read.severity.slice(0, 1), days: null };
+  }, [params]);
   // The address follows a moment later, which would make a field that reads it lose letters.
   const [search, setSearch] = useState(stored.search);
   const filters = useMemo(() => ({ ...stored, search }), [stored, search]);
@@ -48,7 +60,9 @@ export default function DefectsPage() {
 
   const show = (next: ListFilters, order: Sorting = sorting) => {
     setSearch(next.search);
-    setParams(writeParams(next, order), { replace: true });
+    const address = writeFilters(next, ALL_DEFECTS);
+    writeSorting(address, order);
+    setParams(address, { replace: true });
   };
   const change = (changes: Partial<ListFilters>) => show({ ...filters, ...changes });
   // A new column starts with what matters most: the worst, or the newest.
@@ -81,7 +95,7 @@ export default function DefectsPage() {
           label={ui.defects.type}
           anyLabel={ui.defects.anyType}
           value={filters.type[0] ?? null}
-          options={classes.filter((c) => c.severity).map((c) => [c.label, c.displayName])}
+          options={typeOptions(items)}
           onChange={(type) => change({ type: type ? [type] : [] })}
           className="xl:w-36"
         />
@@ -138,13 +152,7 @@ export default function DefectsPage() {
               {ui.defects.noMatch}
             </EmptyState>
           ) : (
-            <EmptyState
-              action={
-                <Button asChild>
-                  <Link to="/inspect">{ui.inspect.action}</Link>
-                </Button>
-              }
-            >
+            <EmptyState action={<ButtonLink to="/inspect">{ui.inspect.action}</ButtonLink>}>
               {ui.defects.empty}
             </EmptyState>
           )

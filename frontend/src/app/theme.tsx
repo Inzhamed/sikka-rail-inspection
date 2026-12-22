@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { local } from "@/lib/storage";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -21,7 +22,7 @@ const isPrerender = typeof window === "undefined";
 
 function storedTheme(): Theme {
   if (isPrerender) return "system";
-  const stored = localStorage.getItem(STORAGE_KEY);
+  const stored = local.get(STORAGE_KEY);
   return stored === "light" || stored === "dark" ? stored : "system";
 }
 
@@ -47,8 +48,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       theme,
       resolvedTheme,
       setTheme: (next) => {
-        if (next === "system") localStorage.removeItem(STORAGE_KEY);
-        else localStorage.setItem(STORAGE_KEY, next);
+        if (next === "system") local.remove(STORAGE_KEY);
+        else local.set(STORAGE_KEY, next);
         setThemeState(next);
       },
     }),

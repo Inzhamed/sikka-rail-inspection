@@ -1,17 +1,25 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
+import { ApiError, errorMessage } from "@/lib/api/error";
 import { closeUpRegion, describePosition, placeLabels, turnClockwise } from "@/lib/boxes";
 import { defectsToCsv, toCsv } from "@/lib/csv";
 import { daysSince, shiftDates } from "@/lib/dates";
-import { EMPTY_FILTERS, byUrgency, defectStats, filterDefects, locationLabel } from "@/lib/defects";
+import { EMPTY_FILTERS, byUrgency, filterDefects, photoFindings } from "@/lib/defects";
 import { imageUrl } from "@/lib/images";
-import { SEVERITIES, STATUS, STATUSES, severityMarkSvg, severityRank, statusAction } from "@/lib/severity";
+import { SEVERITIES, STATUS, STATUSES, severityMarkSvg, severityRank } from "@/lib/severity";
 import { fetchDemoSnapshot, fetchSamplePhoto } from "@/lib/stored";
 import { PASS_DURATION, passPosition } from "@/lib/strip-pass";
-import { defectDetail, samples } from "@/test/fixtures";
+import { statusStep, wordsFor } from "@/lib/words";
+import { defectDetail, detections, samples } from "@/test/fixtures";
 import { failure, server, stored } from "@/test/server";
 
 describe("CSV", () => {
+  it("names the nearest city and how far it is", () => {
+    const [head, row] = defectsToCsv([defectDetail()]).split("\r\n");
+    const cell = (name: string) => row.split(",")[head.split(",").indexOf(name)];
+    expect([cell("near"), cell("near_km")]).toEqual(["Sétif", "0"]);
+  });
+
   it("disarms text that a spreadsheet would run as a formula", () => {
     expect(toCsv([["=1+1", "+33 5", "-cmd", "@SUM(A1)", "\tx"]])).toBe("'=1+1,'+33 5,'-cmd,'@SUM(A1),'\tx");
   });
@@ -95,10 +103,22 @@ describe("severity and status", () => {
     for (const status of STATUSES) expect([...STATUS[status].next].sort()).toEqual(allowed[status]);
   });
 
-  it("names each step after what it does", () => {
-    expect(statusAction("pending", "scheduled")).toBe("Schedule repair");
-    expect(statusAction("in-progress", "scheduled")).toBe("Reschedule repair");
-    expect(statusAction("resolved", "pending")).toBe("Reopen defect");
+  it("names each step after what it does, and says the same once it is done", () => {
+    const damage = wordsFor("damage");
+    expect(statusStep(damage, "pending", "scheduled")).toEqual({ action: "Schedule repair", done: "Repair scheduled" });
+    expect(statusStep(damage, "in-progress", "scheduled").action).toBe("Reschedule repair");
+    expect(statusStep(damage, "resolved", "pending").action).toBe("Reopen defect");
+  });
+
+  it("never speaks of repairing a joint, or of a joint as a defect", () => {
+    const words = wordsFor("joint");
+    for (const from of STATUSES) {
+      for (const to of STATUS[from].next) {
+        const { action, done } = statusStep(words, from, to);
+        expect(`${action} ${done}`).not.toMatch(/repair|defect/i);
+      }
+    }
+    expect(errorMessage(new ApiError({ kind: "timeout" }), "saveJoint")).toMatch(/^The joint was not saved\./);
   });
 
   it("draws the same glyph as a string for Leaflet", () => {
@@ -131,19 +151,12 @@ describe("defects", () => {
     expect(ids({ days: 1 })).toEqual([]);
   });
 
-  it("counts open defects by severity", () => {
-    expect(defectStats(all)).toMatchObject({
-      total: 3,
-      open: 2,
-      planned: 1,
-      resolvedLast30Days: 1,
-      openBySeverity: { critical: 1, low: 1, high: 0 },
-    });
-  });
-
-  it("writes a place", () => {
-    expect(locationLabel({ lat: 0, lng: 0, trackId: "DZ-07", kmMarker: 306.24 })).toBe("DZ-07, km 306.2");
-    expect(locationLabel({ lat: 0, lng: 0, trackId: "", kmMarker: null })).toBe("Unknown");
+  it("draws the finding with the severity people gave the defect, and leaves the others", () => {
+    const { squat, joint } = detections;
+    const defect = defectDetail({ severity: "critical", detections: [joint, squat] });
+    const shown = photoFindings(defect);
+    expect(shown.focus).toBe(1);
+    expect(shown.detections.map(({ severity }) => severity)).toEqual(["low", "critical"]);
   });
 });
 

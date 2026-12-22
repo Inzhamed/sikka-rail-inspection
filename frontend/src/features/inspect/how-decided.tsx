@@ -4,6 +4,7 @@ import { useMeta } from "@/app/use-meta";
 import { RailCrop } from "@/components/rail-crop";
 import { Button } from "@/components/ui/button";
 import { ui } from "@/content/ui";
+import { strings } from "@/features/inspect/strings";
 import type { InspectionResult, RailCropMode } from "@/lib/api/types";
 import { cropAspect } from "@/lib/boxes";
 
@@ -11,6 +12,9 @@ interface HowDecidedProps {
   src: string;
   result: InspectionResult;
   isStored: boolean;
+  /** The setting this result was made with. */
+  usedCrop: RailCropMode;
+  /** The setting chosen for the next inspection. */
   railCrop: RailCropMode;
   onRailCropChange: (mode: RailCropMode) => void;
   onInspectAgain: () => void;
@@ -19,7 +23,8 @@ interface HowDecidedProps {
 
 const MODES: RailCropMode[] = ["auto", "always", "never"];
 
-function railSentence({ railDetection, rotated }: InspectionResult): string {
+function railSentence({ railDetection, rotated }: InspectionResult, usedCrop: RailCropMode): string {
+  if (usedCrop === "never") return strings.cropOff;
   if (railDetection === "cropped") return rotated ? ui.inspect.railCroppedAndTurned : ui.inspect.railCropped;
   return railDetection === "skipped" ? ui.inspect.railSkipped : ui.inspect.railNotFound;
 }
@@ -39,7 +44,7 @@ export function HowDecided(props: HowDecidedProps) {
 }
 
 function Explanation(props: HowDecidedProps) {
-  const { src, result, isStored, railCrop, onRailCropChange, onInspectAgain, isInspecting } = props;
+  const { src, result, isStored, usedCrop, railCrop, onRailCropChange, onInspectAgain, isInspecting } = props;
   const { confidenceThreshold } = useMeta();
   const name = useId();
   const crop = { imageSize: result.imageSize, railBox: result.railBox, rotated: result.rotated };
@@ -63,11 +68,12 @@ function Explanation(props: HowDecidedProps) {
       )}
       <div className="space-y-4 sm:col-start-2">
         <p className="max-w-[60ch]">
-          {railSentence(result)} {result.primary && ui.inspect.scoreExplanation(confidenceThreshold)}
+          {railSentence(result, usedCrop)} {result.primary && ui.inspect.scoreExplanation(confidenceThreshold)}
         </p>
         {!isStored && <p className="tabular-nums text-muted-foreground">{ui.inspect.timing(result.timingsMs.total)}</p>}
         <fieldset className="space-y-1">
           <legend className="mb-1 font-semibold">{ui.inspect.cropSetting}</legend>
+          <p className="text-sm text-muted-foreground">{strings.cropNext}</p>
           {MODES.map((mode) => {
             const option = ui.inspect.cropOptions[mode];
             return (

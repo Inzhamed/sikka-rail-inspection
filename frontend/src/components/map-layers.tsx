@@ -58,10 +58,10 @@ function cityIcon({ name, side }: City) {
   });
 }
 
-/** What the empty parts of the map are. On a phone there is no empty part large enough to say so. */
+/** What the empty parts of the large map are. On a phone there is no empty part large enough to say so. */
 const REGIONS_FROM_ZOOM = 6;
 const REGIONS: [name: string, lat: number, lng: number][] = [
-  ["Mer Méditerranée", 37.55, 3.4],
+  ["Mediterranean Sea", 37.35, 1.2],
   ["Sahara", 32.35, 2.6],
 ];
 const regionIcons = REGIONS.map(([name, lat, lng]) => ({
@@ -75,12 +75,13 @@ const regionIcons = REGIONS.map(([name, lat, lng]) => ({
 }));
 
 /** City names, for the zoom levels where there are no tiles to read them from. */
-function Cities({ zoom }: { zoom: number }) {
+function Cities({ zoom, showRegions }: { zoom: number; showRegions: boolean }) {
   const icons = useMemo(() => CITIES.map((city) => ({ city, icon: cityIcon(city) })), []);
   return (
     // Above the lines and below the markers.
     <Pane name="cities" style={{ zIndex: 450 }}>
-      {zoom >= REGIONS_FROM_ZOOM &&
+      {showRegions &&
+        zoom >= REGIONS_FROM_ZOOM &&
         regionIcons.map(({ name, position, icon }) => (
           <Marker key={name} position={position} icon={icon} interactive={false} keyboard={false} alt="" />
         ))}
@@ -111,8 +112,13 @@ function AutoResize() {
   return null;
 }
 
+interface BaseLayersProps {
+  /** Names the sea and the desert. A small map would cut them off. */
+  showRegions?: boolean;
+}
+
 /** What every map shows: the rail network, with city names from afar and streets from close by. */
-export function BaseLayers() {
+export function BaseLayers({ showRegions = false }: BaseLayersProps) {
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
@@ -125,7 +131,7 @@ export function BaseLayers() {
       {zoom >= TILES_FROM_ZOOM ? (
         <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution={CREDIT} maxZoom={19} />
       ) : (
-        <Cities zoom={zoom} />
+        <Cities zoom={zoom} showRegions={showRegions} />
       )}
       <RailNetwork />
       <AutoResize />

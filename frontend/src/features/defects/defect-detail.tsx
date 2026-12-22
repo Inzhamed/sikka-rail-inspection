@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/app/services";
 import { DetectionFigure } from "@/components/detection-figure";
@@ -19,18 +18,21 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button, ButtonLink, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ui } from "@/content/ui";
 import { DefectWorkflow } from "@/features/defects/defect-workflow";
 import { useAddNote, useDefect, useDeleteDefect } from "@/features/defects/queries";
+import { useNoteDraft } from "@/features/defects/use-note-draft";
 import type { DefectDetail } from "@/lib/api/types";
 import { lineName, placeName } from "@/lib/cities";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/dates";
+import { photoFindings } from "@/lib/defects";
 import { imageUrl } from "@/lib/images";
 import { STATUS } from "@/lib/severity";
+import { wordsFor } from "@/lib/words";
 
 interface DefectDetailProps {
   id: string;
@@ -84,6 +86,7 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
     if (initialFocus.current) heading.current?.focus({ preventScroll: true });
   }, []);
   const copy = ui.classes[defect.type as keyof typeof ui.classes];
+  const words = wordsFor(defect.kind);
 
   return (
     <article aria-label={defect.displayName}>
@@ -112,7 +115,7 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
         </p>
       </Section>
 
-      <Section title={ui.defect.repair} aside={STATUS[defect.status].label}>
+      <Section title={words.defect.repair} aside={STATUS[defect.status].label}>
         <StatusSteps status={defect.status} />
         {defect.canEdit ? <DefectWorkflow defect={defect} /> : <SampleNotice />}
       </Section>
@@ -134,7 +137,8 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
 
       <Facts defect={defect} />
 
-      {user?.role === "admin" && (
+      {/* The server keeps the sample records, even from an admin. */}
+      {user?.role === "admin" && defect.source !== "seed" && (
         <Section>
           <DeleteDefect defect={defect} onDeleted={onClose} />
         </Section>
@@ -158,18 +162,12 @@ function Section({ title, aside, children }: { title?: string; aside?: string; c
 }
 
 function Photo({ defect }: { defect: DefectDetail }) {
-  // The most severe finding is the one the defect is named after.
-  const focus = Math.max(
-    defect.detections.findIndex((d) => d.label === defect.type && d.confidence === defect.confidence),
-    0,
-  );
   const figure = {
     src: imageUrl(defect.photoId),
     alt: ui.inspect.photoAlt(defect.displayName),
     imageSize: defect.imageSize,
-    detections: defect.detections,
     railBox: defect.railBox,
-    focus,
+    ...photoFindings(defect),
     maxHeight: "25rem",
     zoomable: true,
     className: "mx-auto",
@@ -201,9 +199,7 @@ function SampleNotice() {
   return (
     <div className="space-y-3">
       <p className="text-muted-foreground">{ui.demo.sampleReadOnly}</p>
-      <Button asChild>
-        <Link to="/inspect">{ui.inspect.action}</Link>
-      </Button>
+      <ButtonLink to="/inspect">{ui.inspect.action}</ButtonLink>
     </div>
   );
 }
@@ -234,7 +230,7 @@ function Facts({ defect }: { defect: DefectDetail }) {
           .map(([name, value]) => (
             <div key={name} className="contents">
               <dt className="text-muted-foreground">{name}</dt>
-              <dd className="min-w-0 break-words tabular-nums">{value}</dd>
+              <dd className="min-w-0 tabular-nums [overflow-wrap:anywhere]">{value}</dd>
             </div>
           ))}
       </dl>
@@ -244,7 +240,7 @@ function Facts({ defect }: { defect: DefectDetail }) {
 
 function Notes({ defect }: { defect: DefectDetail }) {
   const addNote = useAddNote(defect.id);
-  const [text, setText] = useState("");
+  const [text, setText] = useNoteDraft(defect.id);
 
   const submit = () => {
     if (!text.trim()) return;
@@ -261,7 +257,7 @@ function Notes({ defect }: { defect: DefectDetail }) {
       {defect.notes.length === 0 && <p className="text-muted-foreground">{ui.defect.notesEmpty}</p>}
       {defect.notes.map((note) => (
         <div key={note.createdAt + note.author}>
-          <p className="whitespace-pre-line break-words">{note.text}</p>
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{note.text}</p>
           <p className="text-sm text-muted-foreground">
             {note.author}, {relativeTime(note.createdAt)}
           </p>
@@ -294,13 +290,13 @@ function Notes({ defect }: { defect: DefectDetail }) {
 
 function DeleteDefect({ defect, onDeleted }: { defect: DefectDetail; onDeleted: () => void }) {
   const remove = useDeleteDefect();
-  const copy = ui.confirm.deleteDefect;
+  const { defect: actions, confirm: copy, toast: done } = wordsFor(defect.kind);
   return (
     <>
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <Button variant="outline" size="sm">
-            {ui.defect.delete}
+            {actions.delete}
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
@@ -315,7 +311,7 @@ function DeleteDefect({ defect, onDeleted }: { defect: DefectDetail; onDeleted: 
               onClick={() =>
                 remove.mutate(defect.id, {
                   onSuccess: () => {
-                    toast(ui.toast.defectDeleted);
+                    toast(done.defectDeleted);
                     onDeleted();
                   },
                 })

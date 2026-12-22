@@ -1,28 +1,22 @@
-import { useId, useState } from "react";
-import { Link } from "react-router";
+import { useId } from "react";
 import { toast } from "sonner";
 import { ErrorNotice } from "@/components/error-notice";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ui } from "@/content/ui";
 import { useUpdateDefect } from "@/features/defects/queries";
+import { useSavedField } from "@/features/defects/use-saved-field";
 import type { DefectDetail, RepairStatus, Severity } from "@/lib/api/types";
 import { formatDate } from "@/lib/dates";
-import { MARKS, SEVERITIES, STATUS, isOpen, statusAction } from "@/lib/severity";
-
-/** Same verb as the button that was pressed. */
-function statusToast(from: RepairStatus, to: RepairStatus): string {
-  const { toast: copy } = ui;
-  if (from === "resolved") return copy.defectReopened;
-  if (to === "pending") return copy.repairUnscheduled;
-  if (to === "scheduled") return from === "in-progress" ? copy.repairRescheduled : copy.repairScheduled;
-  return to === "in-progress" ? copy.repairStarted : copy.defectResolved;
-}
+import { MARKS, SEVERITIES, STATUS, isOpen } from "@/lib/severity";
+import { statusStep, wordsFor } from "@/lib/words";
 
 /** The planned date is a day, not a moment. Noon keeps it the same day in every time zone near this one. */
 const toDay = (iso: string | null) => iso?.slice(0, 10) ?? "";
+/** Typing the year 2027 passes through the years 2, 20 and 202. */
+const EARLIEST_DAY = "2020-01-01";
 const fromDay = (day: string) => (day ? `${day}T12:00:00Z` : null);
 
 /** What the repair needs next: the steps, then who does it and when. */
@@ -33,26 +27,22 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
   const severity = useUpdateDefect(defect.id);
   const team = useUpdateDefect(defect.id);
   const date = useUpdateDefect(defect.id);
-  const [teamName, setTeamName] = useState(defect.assignedTo ?? "");
   const failed = [status, severity, team, date].find((mutation) => mutation.isError);
+  const words = wordsFor(defect.kind);
 
   const moveTo = (next: RepairStatus) => {
     if (status.isPending) return;
-    status.mutate({ status: next }, { onSuccess: () => toast(statusToast(defect.status, next)) });
+    status.mutate({ status: next }, { onSuccess: () => toast(statusStep(words, defect.status, next).done) });
   };
-  const saveTeam = () => {
-    const next = teamName.trim();
-    if (next === (defect.assignedTo ?? "")) return;
-    team.mutate({ assignedTo: next || null }, { onSuccess: () => toast(ui.toast.teamChanged(next)) });
-  };
-  const saveDate = (day: string) => {
-    if (day === toDay(defect.scheduledFor)) return;
+  const teamField = useSavedField(defect.assignedTo ?? "", (name) =>
+    team.mutateAsync({ assignedTo: name || null }).then(() => toast(ui.toast.teamChanged(name))),
+  );
+  const dateField = useSavedField(toDay(defect.scheduledFor), (day) => {
     const scheduledFor = fromDay(day);
-    date.mutate(
-      { scheduledFor },
-      { onSuccess: () => toast(ui.toast.dateChanged(scheduledFor && formatDate(scheduledFor))) },
-    );
-  };
+    return date
+      .mutateAsync({ scheduledFor })
+      .then(() => toast(words.toast.dateChanged(scheduledFor && formatDate(scheduledFor))));
+  });
 
   return (
     <div className="space-y-4">
@@ -67,13 +57,13 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
             aria-disabled={status.isPending}
             onClick={() => moveTo(next)}
           >
-            {statusAction(defect.status, next)}
+            {statusStep(words, defect.status, next).action}
           </Button>
         ))}
         {isOpen(defect) && (
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/reports?defect=${defect.id}`}>{ui.defect.fileReport}</Link>
-          </Button>
+          <ButtonLink variant="outline" size="sm" to={`/reports?defect=${defect.id}`}>
+            {ui.defect.fileReport}
+          </ButtonLink>
         )}
       </div>
       {failed && <ErrorNotice error={failed.error} action="updateDefect" />}
@@ -85,9 +75,11 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
             <Input
               id={`${id}-date`}
               type="date"
-              // Sent when the field is left: typing a year passes through several valid dates.
-              defaultValue={toDay(defect.scheduledFor)}
-              onBlur={(event) => event.target.validity.valid && saveDate(event.target.value)}
+              // Not a controlled value: a date that is half typed reads as empty, and would be emptied.
+              defaultValue={dateField.value}
+              min={EARLIEST_DAY}
+              onChange={(event) => event.target.validity.valid && dateField.change(event.target.value)}
+              onBlur={dateField.save}
             />
           </div>
         )}
@@ -95,12 +87,12 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
           <Label htmlFor={`${id}-team`}>{ui.defect.team}</Label>
           <Input
             id={`${id}-team`}
-            value={teamName}
+            value={teamField.value}
             placeholder={ui.defect.teamPlaceholder}
             maxLength={80}
-            onChange={(event) => setTeamName(event.target.value)}
-            onBlur={saveTeam}
-            onKeyDown={(event) => event.key === "Enter" && saveTeam()}
+            onChange={(event) => teamField.change(event.target.value)}
+            onBlur={teamField.save}
+            onKeyDown={(event) => event.key === "Enter" && teamField.save()}
           />
         </div>
         <div className="space-y-1.5">

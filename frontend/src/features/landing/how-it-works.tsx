@@ -7,6 +7,7 @@ import { StatusTrack } from "@/components/status-track";
 import { landing } from "@/content/landing";
 import { cropAspect } from "@/lib/boxes";
 import { sampleUrl } from "@/lib/images";
+import { REPO_URL } from "@/lib/links";
 import { NETWORK_ASPECT, onNetwork } from "@/lib/network-frame";
 import { STATUSES } from "@/lib/severity";
 import type { SampleSummary } from "@/lib/strip-frames";
@@ -49,11 +50,18 @@ export function HowItWorks({ samples }: { samples: SampleSummary[] }) {
         </div>
         <NetworkMap samples={samples} />
       </div>
+
+      <p className="mt-10 max-w-[70ch]">
+        {landing.stack.text}{" "}
+        <a href={REPO_URL} className="text-link underline underline-offset-4 hover:no-underline">
+          {landing.stack.link}
+        </a>
+      </p>
     </section>
   );
 }
 
-/** Ties a step to its place in the picture. The same mark is used in the text and on the photo. */
+/** Ties a step to its place in the picture. Ink, because blue on a photo is the rail or a joint. */
 function StepNumber({ number, style, onPhoto }: { number: number; style?: CSSProperties; onPhoto?: boolean }) {
   return (
     <span
@@ -62,8 +70,8 @@ function StepNumber({ number, style, onPhoto }: { number: number; style?: CSSPro
       style={style}
       className={
         onPhoto
-          ? "absolute flex size-7 items-center justify-center border-2 border-white bg-[rgb(var(--photo-low))] text-base font-semibold text-white md:size-8"
-          : "flex size-8 shrink-0 items-center justify-center bg-primary font-semibold text-primary-foreground"
+          ? "absolute flex size-7 items-center justify-center border-2 border-[rgb(var(--photo-ink))] bg-white text-base font-semibold text-[rgb(var(--photo-ink))] md:size-8"
+          : "flex size-8 shrink-0 items-center justify-center border-2 border-foreground bg-card font-semibold"
       }
     >
       {number}

@@ -16,9 +16,13 @@ const open = (path: string) => {
 };
 const photo = (name = "rail.jpg", type = "image/jpeg") => new File(["x"], name, { type });
 const choose = async (file: File) =>
-  userEvent.upload(await screen.findByLabelText(/^(Choose a file|Change photo)$/, { selector: "input" }), file, {
-    applyAccept: false,
-  });
+  userEvent.upload(
+    await screen.findByLabelText(/^(Choose a file|Change photo|Use your own photo)$/, { selector: "input" }),
+    file,
+    {
+      applyAccept: false,
+    },
+  );
 const verdict = (name: string) => screen.findByRole("heading", { level: 2, name });
 const answer = (changes: Partial<Analysis>) =>
   http.post(url("/analyses"), () => HttpResponse.json({ ...analysis, ...changes }, { status: 201 }));
@@ -84,7 +88,101 @@ describe("the verdict", () => {
     await userEvent.click(screen.getByRole("radio", { name: /Always/ }));
     await userEvent.click(screen.getByRole("button", { name: "Inspect again" }));
     await waitFor(() => expect(railCrop).toBe("always"));
+    // Outside the fold: a result that was made in another way must say so.
+    expect(await screen.findByText(/^Rail crop: Always\./)).toBeVisible();
+
+    await choose(photo("next.jpg"));
+    await waitFor(() => expect(railCrop).toBe("auto"));
+    await waitFor(() => expect(screen.queryByText(/^Rail crop:/)).not.toBeInTheDocument());
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("the way a rail is cropped", () => {
+  const openDetails = async (container: HTMLElement) => {
+    await waitFor(() => expect(container.querySelector("details")).not.toBeNull());
+    const details = container.querySelector("details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    return screen.findByRole("radio", { name: /Automatic/ });
+  };
+
+  it("is automatic again for the next test photo, whose result is stored", async () => {
+    const { container } = open("/inspect?sample=field-1");
+    await openDetails(container);
+    await userEvent.click(screen.getByRole("radio", { name: /Never/ }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Inspect the test photo: Rail joint" })[0]);
+    expect(await openDetails(container)).toBeChecked();
+    expect(screen.getByText(/Grayscale close-up, so the whole photo was used/)).toBeVisible();
+    expect(screen.queryByText(/^Rail crop:/)).not.toBeInTheDocument();
+  });
+
+  it("is given as the reason when the visitor turned it off, also for a colour photo", async () => {
+    server.use(answer({ railDetection: "skipped" }));
+    const { container } = open("/inspect");
+    await choose(photo());
+    await openDetails(container);
+    await userEvent.click(screen.getByRole("radio", { name: /Never/ }));
+    // Only chosen so far: the result on screen was still made with the automatic crop.
+    expect(screen.getByText(/Grayscale close-up/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Inspect again" }));
+    expect(await screen.findByText(/The rail crop was set to Never, so the whole photo was used/)).toBeVisible();
+    expect(screen.queryByText(/Grayscale close-up/)).not.toBeInTheDocument();
+  });
+});
+
+describe("an unsure result", () => {
+  const joint = { ...detections.joint, confidence: 0.49 };
+  const cluster = { ...detections.cluster, confidence: 0.38 };
+
+  it("is called possible, and is not sent to repair", async () => {
+    server.use(answer({ primary: cluster, detections: [cluster] }));
+    open("/inspect");
+    await choose(photo());
+    await verdict("Possible squat cluster");
+    expect(screen.getByText(/The model is unsure/)).toBeVisible();
+    expect(screen.queryByText(/needs repair/i)).not.toBeInTheDocument();
+  });
+
+  it("can be a joint", async () => {
+    server.use(answer({ verdict: "joint", primary: joint, detections: [joint] }));
+    open("/inspect");
+    await choose(photo());
+    await verdict("Possible rail joint");
+    expect(screen.getByText(/The model is unsure/)).toBeVisible();
+  });
+
+  it("starts under a score of 50%", async () => {
+    const half = { ...cluster, confidence: 0.5 };
+    server.use(answer({ primary: half, detections: [half] }));
+    open("/inspect");
+    await choose(photo());
+    await verdict("Squat cluster found");
+  });
+});
+
+describe("the page without a photo", () => {
+  it("offers the test photos before the visitor's own", async () => {
+    open("/inspect");
+    const [test] = await screen.findAllByRole("button", { name: "Inspect the test photo: Rail joint" });
+    const own = screen.getByRole("button", { name: "Choose a file" });
+    expect(test.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body).not.toHaveTextContent(/\btap a test photo/i);
+  });
+});
+
+describe("a test photo", () => {
+  it("has a way to the visitor's own photo beside its result", async () => {
+    open("/inspect?sample=squats-1");
+    await verdict("Squat found");
+    expect(screen.getByRole("button", { name: "Use your own photo" })).toBeVisible();
+  });
+
+  it("takes the focus to its result also when it is on screen already", async () => {
+    open("/inspect?sample=joint-1");
+    await verdict("Rail joint found");
+    await userEvent.click(screen.getAllByRole("button", { name: "Inspect the test photo: Rail joint" })[0]);
+    expect(await verdict("Rail joint found")).toHaveFocus();
   });
 });
 
@@ -95,13 +193,42 @@ describe("a photo", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This file is not a JPG, PNG or WebP photo.");
   });
 
+  const paste = (target: EventTarget, ...otherTypes: string[]) => {
+    const event = new Event("paste", { bubbles: true }) as Event & { clipboardData: unknown };
+    const types = ["image/png", ...otherTypes];
+    event.clipboardData = {
+      types: ["Files", ...otherTypes],
+      items: types.map((type) => ({
+        type,
+        getAsFile: () => (type === "image/png" ? photo("pasted.png", type) : null),
+      })),
+    };
+    target.dispatchEvent(event);
+  };
+
   it("can be pasted", async () => {
     open("/inspect");
     await screen.findByRole("heading", { name: "What it looks for" });
-    const event = new Event("paste") as Event & { clipboardData: unknown };
-    event.clipboardData = { items: [{ type: "image/png", getAsFile: () => photo("pasted.png", "image/png") }] };
-    window.dispatchEvent(event);
+    paste(document.body, "text/html");
     expect(await verdict("Squat found")).toBeVisible();
+  });
+
+  it("is not replaced by text copied from an Office app, or by anything pasted into a field", async () => {
+    let sent = 0;
+    server.use(
+      http.post(url("/analyses"), () => {
+        sent++;
+        return HttpResponse.json(analysis, { status: 201 });
+      }),
+    );
+    open("/inspect?sample=joint-1");
+    await verdict("Rail joint found");
+    paste(document.body, "text/plain", "text/html");
+    paste(screen.getByLabelText("Note (optional)"));
+    paste(screen.getByLabelText("Latitude"));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(sent).toBe(0);
+    expect(await verdict("Rail joint found")).toBeVisible();
   });
 
   it("is not offered a pointless retry when the server can not read it", async () => {
@@ -111,6 +238,19 @@ describe("a photo", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose another photo");
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Rail photo/ })).toBeInTheDocument();
+  });
+
+  it("stays, and can be sent again, when the upload was too slow", async () => {
+    server.use(http.post(url("/analyses"), () => failure(408, "The upload was too slow"), { once: true }));
+    open("/inspect");
+    await choose(photo());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The photo was not inspected. The upload took too long. Your photo is still here.",
+    );
+    expect(screen.getByRole("img", { name: /Rail photo/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await verdict("Squat found")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("waits for a server that is starting, while a stored result stays usable", async () => {
@@ -130,6 +270,25 @@ describe("a photo", () => {
 });
 
 describe("saving", () => {
+  it("a joint never speaks of a defect or a repair", async () => {
+    server.use(http.post(url("/defects"), () => failure(500)));
+    const { container } = open("/inspect?sample=joint-1");
+    await userEvent.click(await screen.findByRole("button", { name: "Save joint" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The joint was not saved.");
+    expect(container.querySelector("main")).not.toHaveTextContent(/defect|repair/i);
+    expect(screen.getByLabelText("Note (optional)")).not.toHaveAttribute(
+      "placeholder",
+      expect.stringMatching(/repair/),
+    );
+  });
+
+  it("a test photo says so when its upload was too slow", async () => {
+    server.use(http.post(url("/analyses"), () => failure(408, "The upload was too slow")));
+    open("/inspect?sample=squats-1");
+    await userEvent.click(await screen.findByRole("button", { name: "Save defect" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The defect was not saved. The upload took too long.");
+  });
+
   it("asks for a place, checks what is typed and accepts a decimal comma", async () => {
     let body: unknown;
     server.use(

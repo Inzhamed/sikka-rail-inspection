@@ -1,11 +1,45 @@
 /**
- * The filters and the order of the defects page, kept in its address. Coming back from a defect, reloading or sending
- * the link to a colleague then shows the same list.
+ * The filters and the order of a list, kept in the address of its page. Coming back from a defect, reloading or
+ * sending the link to a colleague then shows the same list.
  */
-import { ALL_DEFECTS, STATUS_OPTIONS, type ListFilters } from "@/features/defects/filters";
+import { STATUS_OPTIONS, type ListFilters } from "@/features/defects/filters";
 import type { DefectSummary, Severity } from "@/lib/api/types";
 import { CITIES } from "@/lib/cities";
 import { SEVERITIES, severityRank } from "@/lib/severity";
+
+/** Choices for "found in the last ... days". */
+export const PERIODS = ["7", "30", "90"];
+
+const STATUS_CHOICES = [...STATUS_OPTIONS.map(([status]) => status), "all" as const];
+const CITY_NAMES = CITIES.map(({ name }) => name);
+
+/** Reads an address. What it does not say, or says wrongly, is as in `start`. */
+export function readFilters(params: URLSearchParams, start: ListFilters): ListFilters {
+  const one = <T extends string>(name: string, allowed: readonly T[]) =>
+    allowed.find((value) => value === params.get(name));
+  const type = params.get("type");
+  const severity = params.get("severity")?.split(",") as Severity[] | undefined;
+  return {
+    search: params.get("q") ?? start.search,
+    type: type ? [type] : start.type,
+    severity: severity ? SEVERITIES.filter((value) => severity.includes(value)) : start.severity,
+    status: one("status", STATUS_CHOICES) ?? start.status,
+    days: Number(one("days", PERIODS)) || start.days,
+    city: one("near", CITY_NAMES) ?? start.city,
+  };
+}
+
+/** Writes only what differs from `start`, so an address without filters stays short. */
+export function writeFilters(filters: ListFilters, start: ListFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("q", filters.search);
+  if (filters.type.length) params.set("type", filters.type[0]);
+  if (filters.severity.length) params.set("severity", filters.severity.join(","));
+  if (filters.status !== start.status) params.set("status", filters.status);
+  if (filters.days) params.set("days", String(filters.days));
+  if (filters.city) params.set("near", filters.city);
+  return params;
+}
 
 export type SortKey = "severity" | "date";
 export interface Sorting {
@@ -13,50 +47,17 @@ export interface Sorting {
   descending: boolean;
 }
 
-const NEWEST_FIRST: Sorting = { key: "date", descending: true };
-
-/** Reads an address. Anything unknown in it counts as "no filter". */
-export function readParams(params: URLSearchParams): { filters: ListFilters; sorting: Sorting } {
-  const one = <T extends string>(name: string, allowed: readonly T[]) =>
-    allowed.find((value) => value === params.get(name)) ?? null;
-  const severity = one<Severity>("severity", SEVERITIES);
-  const type = params.get("type");
+export function readSorting(params: URLSearchParams): Sorting {
   const sort = params.get("sort");
   return {
-    filters: {
-      ...ALL_DEFECTS,
-      search: params.get("q") ?? "",
-      type: type ? [type] : [],
-      severity: severity ? [severity] : [],
-      status:
-        one(
-          "status",
-          STATUS_OPTIONS.map(([status]) => status),
-        ) ?? "all",
-      city: one(
-        "near",
-        CITIES.map(({ name }) => name),
-      ),
-    },
-    sorting:
-      sort === "severity" || sort === "-severity" || sort === "date"
-        ? { key: sort === "date" ? "date" : "severity", descending: sort.startsWith("-") }
-        : NEWEST_FIRST,
+    key: sort?.endsWith("severity") ? "severity" : "date",
+    // Newest first, unless the address says otherwise.
+    descending: sort !== "date" && sort !== "severity",
   };
 }
 
-/** Writes only what differs from the full list, newest first. */
-export function writeParams({ search, type, severity, status, city }: ListFilters, sorting: Sorting): URLSearchParams {
-  const params = new URLSearchParams();
-  if (search) params.set("q", search);
-  if (type.length) params.set("type", type[0]);
-  if (severity.length) params.set("severity", severity[0]);
-  if (status !== "all") params.set("status", status);
-  if (city) params.set("near", city);
-  if (sorting.key !== "date" || !sorting.descending) {
-    params.set("sort", `${sorting.descending ? "-" : ""}${sorting.key}`);
-  }
-  return params;
+export function writeSorting(params: URLSearchParams, { key, descending }: Sorting): void {
+  if (key !== "date" || !descending) params.set("sort", `${descending ? "-" : ""}${key}`);
 }
 
 /** "Descending" severity is worst first. Equal severities keep the newest on top either way. */

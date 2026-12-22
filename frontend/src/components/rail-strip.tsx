@@ -115,7 +115,7 @@ export function RailStrip({ frames, label, to, onSelect, selectedId, play = true
         <div
           ref={line}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white shadow-[0_0_0_1px_rgb(var(--photo-low))]"
+          className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white shadow-[0_0_0_1px_rgb(var(--photo-ink))]"
         />
       )}
     </div>

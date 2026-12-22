@@ -27,8 +27,24 @@ describe("the landing page", () => {
   it("starts the demo before it opens Inspect", async () => {
     server.use(asleep);
     await start();
-    await userEvent.click(screen.getAllByRole("button", { name: landing.hero.primary })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: "Use your own photo" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Inspect a photo" })).toBeVisible();
+    expect(screen.getByTestId("address")).toHaveTextContent(/^\/inspect$/);
+  });
+
+  it("opens a finished result with its main button, because most visitors have no rail photo", async () => {
+    server.use(asleep);
+    await start();
+    await userEvent.click(screen.getAllByRole("button", { name: landing.hero.primary })[0]);
+    expect(await screen.findByRole("heading", { name: "Squat found" })).toBeVisible();
+    expect(screen.getByTestId("address")).toHaveTextContent("/inspect?sample=squats-1");
+  });
+
+  it("names the parts it is built with", async () => {
+    await start();
+    for (const part of ["YOLOv8n", "ONNX Runtime", "FastAPI", "MongoDB", "React", "PySide6"]) {
+      expect(document.body).toHaveTextContent(part);
+    }
   });
 
   it("opens the result of a photo from the strip", async () => {
@@ -55,7 +71,7 @@ describe("the landing page", () => {
     await start();
     const table = screen.getByRole("table", { name: landing.comparison.title });
     expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
-    expect(within(table).getByRole("rowheader", { name: "Time per photo" })).toBeVisible();
+    expect(within(table).getByRole("rowheader", { name: "Time per photo, all cores" })).toBeVisible();
     expect(screen.getAllByText(/^(Pending|Scheduled|In progress|Resolved)$/)).toHaveLength(STATUSES.length);
   });
 });
@@ -81,6 +97,13 @@ describe("the results", () => {
     expect(rows(pending)[1]).toMatchObject({ value: "Running", score: null });
     const text = JSON.stringify([rows(pending), reading(pending), landing.lessons.items(pending)]);
     expect(text).not.toMatch(/undefined|null null|NaN|never saw/);
+  });
+
+  it("explain both metrics, and why the same model has two times", () => {
+    expect(landing.results.metrics.map(({ name }) => name)).toEqual(["mAP50", "mAP50-95"]);
+    const time = rows(scores).at(-1)!;
+    expect(time.label).toBe("Time per photo, one thread");
+    expect(time.text).toMatch(/all cores/);
   });
 
   it("include the weak number", () => {

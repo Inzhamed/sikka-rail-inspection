@@ -1,11 +1,11 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "@/app/app";
 import { fromHashRoute } from "@/app/legacy-links";
+import { watchTyping } from "@/app/load-chunk";
 import { createServices } from "@/app/services";
-import { reloadOnStaleBuild } from "@/app/stale-build";
 import "@/styles/index.css";
 
-reloadOnStaleBuild();
+watchTyping();
 
 const movedTo = fromHashRoute(window.location.hash, import.meta.env.BASE_URL);
 if (movedTo) window.history.replaceState(null, "", movedTo);

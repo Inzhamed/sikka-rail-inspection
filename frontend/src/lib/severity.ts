@@ -119,14 +119,6 @@ export const STATUS: Record<RepairStatus, StatusInfo> = {
 
 export const STATUSES: RepairStatus[] = ["pending", "scheduled", "in-progress", "resolved"];
 
-/** The name of the step from one status to another: "Schedule repair", "Reopen defect"... */
-export function statusAction(from: RepairStatus, to: RepairStatus): string {
-  if (from === "resolved") return ui.defect.reopen;
-  if (to === "pending") return ui.defect.unschedule;
-  if (to === "scheduled") return from === "in-progress" ? ui.defect.reschedule : ui.defect.schedule;
-  return to === "in-progress" ? ui.defect.start : ui.defect.resolve;
-}
-
 export const isOpen = (defect: Pick<DefectSummary, "status">): boolean => defect.status !== "resolved";
 
 export const markFor = (defect: Pick<DefectSummary, "status" | "severity">): MarkKey =>

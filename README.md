@@ -31,7 +31,7 @@ are measured. The name is Arabic for the track (سكة), short for *sikkat hadid
 - The demo opens on stored results, so it also works while a free server sleeps. Visitors see sample
   records and their own, and what they save is deleted after 24 hours.
 
-[Model card](ml/README.md) | [API](backend/README.md) | [Desktop tool](desktop/README.md) | [Brand and voice](docs/brand.md)
+[Model card](ml/README.md) | [Architecture](docs/architecture.md) | [Decisions](docs/adr/README.md) | [API](backend/README.md) | [Web app](frontend/README.md) | [Desktop tool](desktop/README.md) | [Testing](docs/testing.md) | [Technical debt](docs/tech-debt.md) | [Brand and voice](docs/brand.md)
 
 <table>
   <tr>
@@ -180,7 +180,7 @@ backend/    FastAPI service, ONNX inference, tests
 frontend/   React and TypeScript web app
 desktop/    PySide6 field tool that uses the same API
 ml/         Evaluation, export, results and model card
-docs/       Brand guide, screenshots, model plots
+docs/       Architecture, decisions, design, testing, brand guide
 ```
 
 ## Credits

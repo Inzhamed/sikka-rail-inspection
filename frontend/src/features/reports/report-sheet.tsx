@@ -1,17 +1,18 @@
 import { ArrowLeft, Printer } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { DetectionFigure } from "@/components/detection-figure";
 import { Nameplate } from "@/components/nameplate";
 import { SeverityLabel } from "@/components/severity-mark";
 import { StatusTrack } from "@/components/status-track";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { ui } from "@/content/ui";
 import { useDefect } from "@/features/defects/queries";
 import type { Report } from "@/lib/api/types";
 import { lineName, placeName } from "@/lib/cities";
 import { formatDate, formatDateTime } from "@/lib/dates";
+import { photoFindings } from "@/lib/defects";
 import { imageUrl } from "@/lib/images";
+import { wordsFor } from "@/lib/words";
 
 /**
  * Paper is white whatever the theme. The app's frame hides itself in print, so what is left is this sheet, sized so
@@ -23,6 +24,7 @@ const PRINT =
 /** One report as a document: to read, to print or to save as a PDF. */
 export function ReportSheet({ report }: { report: Report }) {
   const { data: defect } = useDefect(report.defectId);
+  const words = wordsFor(defect?.kind ?? "damage");
 
   const facts: [string, ReactNode][] = [
     [ui.reports.defect, defect?.displayName],
@@ -40,12 +42,10 @@ export function ReportSheet({ report }: { report: Report }) {
     <div className="p-4 md:p-6 print:p-0">
       <style>{"@page { size: A4; margin: 15mm; } @media print { body { background: #fff; } }"}</style>
       <div className="mx-auto mb-4 flex max-w-3xl items-center justify-between gap-3 print:hidden">
-        <Button variant="ghost" className="-ml-3 px-3" asChild>
-          <Link to="/reports">
-            <ArrowLeft aria-hidden="true" />
-            {ui.reports.all}
-          </Link>
-        </Button>
+        <ButtonLink variant="ghost" className="-ml-3 px-3" to="/reports">
+          <ArrowLeft aria-hidden="true" />
+          {ui.reports.all}
+        </ButtonLink>
         <Button onClick={() => window.print()}>
           <Printer aria-hidden="true" />
           {ui.reports.print}
@@ -59,11 +59,11 @@ export function ReportSheet({ report }: { report: Report }) {
         <header className="flex items-center justify-between gap-4">
           <Nameplate className="h-14" />
           <div className="text-right">
-            <p className="font-semibold">{ui.reports.sheet}</p>
+            <p className="font-semibold">{words.reports.sheet}</p>
             <p className="text-muted-foreground">{formatDateTime(report.createdAt)}</p>
           </div>
         </header>
-        <h2 className="border-t pt-5 text-2xl font-semibold">{report.title}</h2>
+        <h2 className="border-t pt-5 text-2xl font-semibold [overflow-wrap:anywhere]">{report.title}</h2>
 
         <div className="grid items-start gap-6 md:grid-cols-[15rem,1fr] print:grid-cols-[60mm,1fr]">
           {defect && (
@@ -71,7 +71,7 @@ export function ReportSheet({ report }: { report: Report }) {
               src={imageUrl(defect.photoId)}
               alt={ui.inspect.photoAlt(defect.displayName)}
               imageSize={defect.imageSize}
-              detections={defect.detections}
+              detections={photoFindings(defect).detections}
               railBox={defect.railBox}
               maxHeight="20rem"
               loading="eager"
@@ -83,7 +83,7 @@ export function ReportSheet({ report }: { report: Report }) {
               .map(([name, value]) => (
                 <div key={name} className="contents">
                   <dt className="text-muted-foreground">{name}</dt>
-                  <dd className="min-w-0 break-words tabular-nums">{value}</dd>
+                  <dd className="min-w-0 tabular-nums [overflow-wrap:anywhere]">{value}</dd>
                 </div>
               ))}
           </dl>
@@ -94,7 +94,7 @@ export function ReportSheet({ report }: { report: Report }) {
         <Part title={ui.reports.observations} text={report.description} />
 
         <footer className="border-t pt-4 text-sm text-muted-foreground">
-          <p>{ui.reports.filedBy(report.createdBy)}</p>
+          <p className="[overflow-wrap:anywhere]">{ui.reports.filedBy(report.createdBy)}</p>
           {defect?.source === "seed" && <p>{ui.reports.sampleSheet}</p>}
         </footer>
       </article>
@@ -107,7 +107,7 @@ function Part({ title, text }: { title: string; text: string }) {
     <section className="space-y-1">
       <h3 className="font-semibold">{title}</h3>
       {text ? (
-        <p className="max-w-prose whitespace-pre-line break-words print:max-w-none">{text}</p>
+        <p className="max-w-prose whitespace-pre-line [overflow-wrap:anywhere] print:max-w-none">{text}</p>
       ) : (
         <p className="text-muted-foreground">{ui.reports.unwritten}</p>
       )}

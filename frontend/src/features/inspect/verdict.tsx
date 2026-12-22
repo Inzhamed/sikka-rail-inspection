@@ -14,6 +14,9 @@ interface VerdictProps {
   headingRef: Ref<HTMLHeadingElement>;
 }
 
+/** Under this score, more than half of the model's own doubt is against the result. The text then says so. */
+const UNSURE_UNDER = 0.5;
+
 const classCopy = (label: string) =>
   ui.classes[label as keyof typeof ui.classes] as { name: string; explanation: string; caveat?: string } | undefined;
 
@@ -21,10 +24,13 @@ const classCopy = (label: string) =>
 export function Verdict({ result, focus, onFocusChange, headingRef }: VerdictProps) {
   const { verdict, primary, detections } = result;
   const copy = ui.verdict[verdict];
-  const title = typeof copy.title === "function" ? copy.title(primary?.displayName ?? "") : copy.title;
   // The text about joints already says what a joint is.
   const about = verdict === "damage" && primary ? classCopy(primary.label) : undefined;
   const shown = primary ?? detections[0];
+  const isUnsure = shown !== undefined && shown.confidence < UNSURE_UNDER;
+  const name = primary?.displayName ?? "";
+  const title = typeof copy.title === "string" ? copy.title : isUnsure ? strings.unsure.title(name) : copy.title(name);
+  const doubt = isUnsure && verdict !== "nothing_found" && strings.unsure[verdict];
 
   return (
     <section className="space-y-3">
@@ -46,7 +52,10 @@ export function Verdict({ result, focus, onFocusChange, headingRef }: VerdictPro
           </p>
         )}
       </div>
-      <p className="max-w-[60ch] lg:text-lg">{copy.body}</p>
+      <p className="max-w-[60ch] lg:text-lg">
+        {/* "Needs repair" is too much to say about a guess. "The model can miss damage" is always true. */}
+        {doubt} {(!doubt || verdict === "healthy") && copy.body}
+      </p>
       {about && (
         <p className="max-w-[60ch] text-muted-foreground">
           {about.explanation} {about.caveat}

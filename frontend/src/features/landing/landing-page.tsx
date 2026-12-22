@@ -11,6 +11,9 @@ import { HowItWorks } from "@/features/landing/how-it-works";
 import { Results } from "@/features/landing/results";
 import { LandingFooter, LandingHeader } from "@/features/landing/site-frame";
 
+/** The clearest example of damage. */
+const FIRST_SAMPLE = "squats-1";
+
 /**
  * Everything on this page is known at build time: the text, the scores and the samples. The build writes it into
  * index.html (build/prerender.ts), and the page is complete while the server sleeps.
@@ -25,23 +28,24 @@ export default function LandingPage() {
     startDemo();
     navigate(sampleId ? `/inspect?sample=${sampleId}` : "/inspect");
   };
-  const inspectButton = (
-    <Button
-      size="lg"
-      className="w-full sm:w-auto"
-      onClick={() => inspect()}
-      onPointerEnter={() => preloadPage("/inspect")}
-      onFocus={() => preloadPage("/inspect")}
-    >
-      {landing.hero.primary}
-    </Button>
+  const preload = { onPointerEnter: () => preloadPage("/inspect"), onFocus: () => preloadPage("/inspect") };
+  const actions = (
+    <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+      {/* Opens a finished result: hardly anyone who comes here has a photo of a rail. */}
+      <Button size="lg" className="flex-auto sm:flex-none" onClick={() => inspect(FIRST_SAMPLE)} {...preload}>
+        {landing.hero.primary}
+      </Button>
+      <Button size="lg" variant="outline" className="flex-auto sm:flex-none" onClick={() => inspect()} {...preload}>
+        {landing.hero.secondary}
+      </Button>
+    </div>
   );
 
   return (
     <>
       <LandingHeader />
       <main id="main" tabIndex={-1} className="text-lg">
-        <Hero samples={samples} onSelect={inspect} action={inspectButton} />
+        <Hero samples={samples} onSelect={inspect} actions={actions} />
         <HowItWorks samples={samples} />
         <Results scores={scores} />
 
@@ -58,7 +62,7 @@ export default function LandingPage() {
         </Section>
 
         <Section title={closing.title} intro={closing.text}>
-          {inspectButton}
+          {actions}
         </Section>
       </main>
       <LandingFooter />

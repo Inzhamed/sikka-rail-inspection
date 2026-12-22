@@ -85,10 +85,7 @@ function useServices(): Services {
 const useStore = <T,>(store: Store<T>, prerendered: T): T =>
   useSyncExternalStore(store.subscribe, store.get, () => prerendered);
 
-type SessionActions = Pick<
-  SessionStore,
-  "startDemo" | "signIn" | "signOut" | "updateUser" | "changePassword" | "acknowledgeRenewal"
->;
+type SessionActions = Pick<SessionStore, "startDemo" | "signIn" | "signOut" | "updateUser" | "acknowledgeRenewal">;
 export type Session = SessionState & SessionActions & { isDemo: boolean };
 
 export function useSession(): Session {
@@ -102,7 +99,6 @@ export function useSession(): Session {
       signIn: session.signIn,
       signOut: session.signOut,
       updateUser: session.updateUser,
-      changePassword: session.changePassword,
       acknowledgeRenewal: session.acknowledgeRenewal,
     }),
     [session, state],

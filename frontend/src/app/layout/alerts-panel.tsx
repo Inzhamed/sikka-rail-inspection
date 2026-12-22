@@ -10,6 +10,7 @@ import { isWithinDays, relativeTime } from "@/lib/dates";
 import { placeName } from "@/lib/cities";
 import { byUrgency } from "@/lib/defects";
 import { MARKS, isOpen } from "@/lib/severity";
+import { local } from "@/lib/storage";
 
 const SEEN_KEY = "sikka.alerts-seen-at";
 const WINDOW_DAYS = 7;
@@ -19,7 +20,7 @@ const MAX_LISTED = 12;
 export function AlertsPanel() {
   const { data } = useDefects();
   const [open, setOpen] = useState(false);
-  const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem(SEEN_KEY) ?? 0));
+  const [seenAt, setSeenAt] = useState(() => Number(local.get(SEEN_KEY) ?? 0));
 
   const alerts = (data?.items ?? [])
     .filter((d) => isOpen(d) && (d.severity === "critical" || d.severity === "high"))
@@ -29,7 +30,7 @@ export function AlertsPanel() {
 
   const markRead = () => {
     const now = Date.now();
-    localStorage.setItem(SEEN_KEY, String(now));
+    local.set(SEEN_KEY, String(now));
     setSeenAt(now);
   };
 

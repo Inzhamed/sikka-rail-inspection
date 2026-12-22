@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, QueryState } from "@/components/query-state";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { ui } from "@/content/ui";
 import { useDefects } from "@/features/defects/queries";
 import { useReports } from "@/features/reports/queries";
@@ -28,9 +28,9 @@ export default function ReportsPage() {
           empty={
             <EmptyState
               action={
-                <Button variant="outline" asChild>
-                  <Link to="/reports">{ui.reports.all}</Link>
-                </Button>
+                <ButtonLink variant="outline" to="/reports">
+                  {ui.reports.all}
+                </ButtonLink>
               }
             >
               {ui.errors.byStatus[404]}
@@ -74,9 +74,7 @@ function NewReport() {
         empty={
           <div className="max-w-md space-y-4">
             <p className="text-muted-foreground">{ui.reports.nothingToReport}</p>
-            <Button asChild>
-              <Link to="/inspect">{ui.inspect.action}</Link>
-            </Button>
+            <ButtonLink to="/inspect">{ui.inspect.action}</ButtonLink>
           </div>
         }
       >
@@ -97,14 +95,14 @@ function ReportList({ reports }: { reports: Report[] }) {
           <div className="flex items-baseline justify-between gap-3">
             <Link
               to={`/reports?report=${report.id}`}
-              className="min-w-0 break-words font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+              className="min-w-0 font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
             >
               {report.title}
             </Link>
             <span className="whitespace-nowrap text-sm text-muted-foreground">{formatDate(report.createdAt)}</span>
           </div>
-          {report.action && <p className="line-clamp-2">{report.action}</p>}
-          <p className="text-sm text-muted-foreground">
+          {report.action && <p className="line-clamp-2 [overflow-wrap:anywhere]">{report.action}</p>}
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {[report.technician, report.timeRequired].filter(Boolean).join(", ")}
           </p>
         </li>

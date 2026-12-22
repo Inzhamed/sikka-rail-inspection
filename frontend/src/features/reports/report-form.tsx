@@ -17,6 +17,7 @@ import { useCreateReport } from "@/features/reports/queries";
 import type { DefectSummary } from "@/lib/api/types";
 import { lineName, placeName } from "@/lib/cities";
 import { cn } from "@/lib/utils";
+import { wordsFor } from "@/lib/words";
 
 const BLANK = { action: "", materials: "", description: "", timeRequired: "", markResolved: true };
 
@@ -37,10 +38,11 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
   const [checked, setChecked] = useState(false);
   // Null until someone types. An emptied title is "", so it stays empty and is not filled in again.
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const words = defect && wordsFor(defect.kind);
   const title =
     typedTitle ??
-    (defect
-      ? ui.reports.defaultTitle(defect.displayName, lineName(defect.location) || placeName(defect.location))
+    (defect && words
+      ? words.reports.defaultTitle(defect.displayName, lineName(defect.location) || placeName(defect.location))
       : "");
 
   const problems: Record<Missing, string | false> = {
@@ -67,7 +69,7 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
       { ...values, defectId: defect!.id, title: title.trim(), technician: technician.trim() },
       {
         onSuccess: () => {
-          toast(values.markResolved ? ui.toast.reportFiledAndResolved : ui.toast.reportFiled);
+          toast(values.markResolved ? words!.toast.reportFiledAndResolved : ui.toast.reportFiled);
           setValues(BLANK);
           setTypedTitle(null);
           setChecked(false);
@@ -207,7 +209,7 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
           onCheckedChange={(next) => setValues({ ...values, markResolved: next === true })}
         />
         <Label htmlFor={`${id}-resolve`} className="text-base font-normal">
-          {ui.reports.markResolved}
+          {words?.reports.markResolved ?? ui.reports.markDone}
         </Label>
       </div>
 
@@ -228,7 +230,7 @@ const DefectOption = ({ defect }: { defect: DefectSummary }) => (
         <span className="font-semibold">{defect.displayName}</span>
         <SeverityLabel severity={defect.severity} />
       </span>
-      <span className="block text-sm text-muted-foreground first-letter:uppercase">
+      <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere] first-letter:uppercase">
         {[placeName(defect.location), lineName(defect.location)].filter(Boolean).join(", ")}
       </span>
     </span>

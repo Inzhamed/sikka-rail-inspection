@@ -1,7 +1,7 @@
 /** What people do on the map, defects, reports, users and settings pages. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { admin, defectA, defectB, defectDetail, demoUser, page, report, technician } from "@/test/fixtures";
@@ -70,7 +70,7 @@ describe("the map page", () => {
     await userEvent.click(monitor);
     expect(monitor).toHaveAttribute("aria-pressed", "true");
     expect(names(await list(), "button")).toHaveLength(1);
-    expect(screen.getByRole("heading", { name: "1 of 3 shown" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "1 of 3 open" })).toBeVisible();
     expect(screen.getByRole("button", { name: "1 Critical" })).toBeVisible();
     await userEvent.click(monitor);
     expect(names(await list(), "button")).toHaveLength(3);
@@ -98,7 +98,7 @@ describe("the map page", () => {
     setWidth(390);
     as(demoUser, "/map");
     await userEvent.click(await screen.findByRole("button", { name: /Rail joint/ }));
-    const drawer = await screen.findByRole("dialog", { name: "Defect" });
+    const drawer = await screen.findByRole("dialog", { name: "Finding" });
     expect(await within(drawer).findByRole("heading", { level: 2, name: "Rail joint" })).toHaveFocus();
     expect(await axe(drawer)).toHaveNoViolations();
     await userEvent.click(within(drawer).getByRole("button", { name: "Close" }));
@@ -159,6 +159,105 @@ describe("the map page", () => {
   });
 });
 
+describe("working on a defect", () => {
+  /** Answers like the server, after a moment, and remembers every change. */
+  function recordPatches(defect = defectDetail()) {
+    const sent: object[] = [];
+    let current = defect;
+    server.use(
+      http.get(url("/defects/:id"), () => HttpResponse.json(current)),
+      http.patch(url("/defects/:id"), async ({ request }) => {
+        const changes = (await request.json()) as object;
+        sent.push(changes);
+        await delay(30);
+        current = { ...current, ...changes };
+        return HttpResponse.json(current);
+      }),
+    );
+    return sent;
+  }
+  const team = () => screen.findByRole("textbox", { name: "Team" });
+
+  it("saves a team name when the panel is closed with Escape", async () => {
+    const sent = recordPatches();
+    as(demoUser, "/map?defect=defect-a");
+    await userEvent.type(await team(), "Team 7");
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText("Team changed to Team 7")).toBeVisible();
+    expect(sent).toEqual([{ assignedTo: "Team 7" }]);
+  });
+
+  it("says so when a team name could not be saved and the panel is already gone", async () => {
+    server.use(http.patch(url("/defects/defect-a"), () => failure(500)));
+    as(demoUser, "/map?defect=defect-a");
+    await userEvent.type(await team(), "Team 7");
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText(/^The change was not saved/)).toBeVisible();
+  });
+
+  it("sends a team name once for Enter and leaving the field", async () => {
+    const sent = recordPatches();
+    as(demoUser, "/map?defect=defect-a");
+    await userEvent.type(await team(), "Team 7{Enter}");
+    await userEvent.tab();
+    await screen.findByText("Team changed to Team 7");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("keeps an unfinished note for its defect", async () => {
+    as(demoUser, "/map?defect=defect-a");
+    const note = () => screen.findByRole("textbox", { name: "Add a note for the team" });
+    await userEvent.type(await note(), "Half a note");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(await screen.findByRole("button", { name: /Squat/ }));
+    expect(await note()).toHaveValue("Half a note");
+  });
+
+  it("speaks of checking a joint, from the button to the report", async () => {
+    recordPatches(defectB);
+    as(demoUser, "/map?defect=defect-b");
+    const detail = await screen.findByRole("article", { name: "Rail joint" });
+    expect(within(detail).getByRole("heading", { name: "Check" })).toBeVisible();
+    await userEvent.click(within(detail).getByRole("button", { name: "Schedule check" }));
+    expect(await screen.findByText("Check scheduled")).toBeVisible();
+    expect(await within(detail).findByRole("button", { name: "Start check" })).toBeVisible();
+    expect(detail).not.toHaveTextContent(/repair/i);
+
+    await userEvent.click(within(detail).getByRole("link", { name: "File report" }));
+    expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("Rail joint check, Line 2");
+    expect(screen.getByRole("checkbox", { name: "Mark the joint as resolved" })).toBeChecked();
+  });
+
+  it("does not offer an admin to delete a sample record", async () => {
+    answerWith(sample);
+    as(admin, "/map?defect=defect-s");
+    await screen.findByRole("article", { name: "Squat cluster" });
+    expect(screen.queryByRole("button", { name: "Delete defect" })).not.toBeInTheDocument();
+  });
+
+  it("draws the photo with the severity people chose", async () => {
+    answerWith(defectDetail({ severity: "critical" }));
+    as(demoUser, "/map?defect=defect-a");
+    const photo = await screen.findByRole("img", { name: "Rail photo. Squat." });
+    expect(photo).toHaveAccessibleDescription(/^Squat, Critical,/);
+  });
+});
+
+describe("the map's address", () => {
+  it("holds the filters, and keeps them while a defect is open", async () => {
+    answerWith(defectA, defectB, sample);
+    as(demoUser, "/map?severity=low,high&sort=newest");
+    await screen.findByRole("button", { name: /Rail joint/ });
+    expect(screen.getByRole("heading", { name: "2 of 3 open" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Order" })).toHaveTextContent("Newest first");
+    await userEvent.click(screen.getByRole("button", { name: /Rail joint/ }));
+    expect(address()).toBe("/map?severity=low%2Chigh&sort=newest&defect=defect-b");
+    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: "1 High" }));
+    expect(address()).toBe("/map?severity=low&sort=newest");
+  });
+});
+
 describe("the server's state", () => {
   it("is said once, and stored records stay on screen", async () => {
     server.use(asleep);
@@ -167,6 +266,14 @@ describe("the server's state", () => {
     expect(screen.getAllByText(/stored sample records/)).toHaveLength(1);
     expect(within(await list()).getAllByRole("button")).toHaveLength(1);
   }, 10_000);
+
+  it("does not empty the type filter, which comes from the records on screen", async () => {
+    server.use(asleep);
+    as(demoUser, "/defects");
+    await screen.findByRole("link", { name: "Squat cluster" });
+    await userEvent.click(screen.getByRole("combobox", { name: "Type" }));
+    expect(await screen.findByRole("option", { name: "Squat cluster" })).toBeVisible();
+  });
 });
 
 describe("the defects page", () => {
@@ -197,7 +304,7 @@ describe("the defects page", () => {
     as(demoUser, "/defects?near=Oran&severity=terrible");
     await screen.findByRole("table");
     expect(rows()).toHaveLength(1);
-    expect(screen.getByText("1 of 4 defects")).toBeVisible();
+    expect(screen.getByText("1 of 4 findings")).toBeVisible();
   });
 
   it("opens a defect from its row", async () => {
@@ -208,7 +315,7 @@ describe("the defects page", () => {
 
   it("offers to clear filters that match nothing", async () => {
     as(demoUser, "/defects?q=nothing-like-this");
-    await screen.findByText("No defects match.");
+    await screen.findByText("No findings match.");
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByRole("table")).toBeVisible();
   });
@@ -233,8 +340,8 @@ describe("reports", () => {
   it("says what is missing instead of refusing silently", async () => {
     as(demoUser, "/reports");
     await userEvent.click(await screen.findByRole("button", { name: "File report" }));
-    expect(screen.getByText("Choose the defect you repaired.")).toBeVisible();
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Defect" })).toHaveFocus());
+    expect(screen.getByText("Choose what you worked on.")).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Finding" })).toHaveFocus());
   });
 
   it("unfolds the details when the missing field is in there", async () => {

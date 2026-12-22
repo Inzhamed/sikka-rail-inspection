@@ -9,6 +9,14 @@ export function Results({ scores }: { scores: Scores }) {
       <section id="results" className="pb-16 md:pb-24">
         <h2 className="text-3xl font-semibold">{results.title}</h2>
         <p className="mt-3 max-w-[62ch]">{results.intro}</p>
+        <dl className="mt-4 max-w-[62ch] space-y-1 text-base">
+          {results.metrics.map(({ name, text }) => (
+            <div key={name} className="grid grid-cols-[5rem,1fr] gap-x-2">
+              <dt className="font-semibold">{name}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
         <dl className="mt-8 border-b">
           {results.rows(scores).map((row) => (
             <Row key={row.label} {...row} />
@@ -61,7 +69,10 @@ function Scale({ value, low, high }: Measured) {
       0
       <div className="relative h-4 flex-1">
         <div className="absolute inset-x-0 top-1/2 h-px bg-input" />
-        <div className="absolute inset-y-1 bg-ring/45" style={{ left: percent(low), width: percent(high - low) }} />
+        <div
+          className="absolute inset-y-1 bg-muted-foreground/50"
+          style={{ left: percent(low), width: percent(high - low) }}
+        />
         <div className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-foreground" style={{ left: percent(value) }} />
       </div>
       1

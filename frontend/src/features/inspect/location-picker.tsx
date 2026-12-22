@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { GeoJsonObject } from "geojson";
 import L from "leaflet";
 import { LocateFixed } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
 import { InlineNotice } from "@/components/inline-notice";
 import { BaseLayers } from "@/components/map-layers";
@@ -10,14 +10,18 @@ import { Button } from "@/components/ui/button";
 import { ui } from "@/content/ui";
 import { snapToNetwork, type LatLng } from "@/features/inspect/snap";
 import { strings } from "@/features/inspect/strings";
+import type { Severity } from "@/lib/api/types";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "@/lib/map-view";
 import { queryKeys } from "@/lib/query-keys";
+import { severityMarkSvg } from "@/lib/severity";
 
-const PIN = L.divIcon({
-  className: "severity-marker",
-  iconSize: [22, 22],
-  html: '<span style="display:block;height:100%;border:3px solid #fff;border-radius:50%;background:rgb(var(--primary));box-shadow:0 0 0 1.5px rgb(var(--foreground))"></span>',
-});
+const PIN_SIZE = 26;
+const pin = (mark: Severity) =>
+  L.divIcon({
+    className: "severity-marker",
+    iconSize: [PIN_SIZE, PIN_SIZE],
+    html: severityMarkSvg(mark, { size: PIN_SIZE }),
+  });
 
 /** A point this close to a line was meant to be on it: 2 km, or a fingertip when that covers more on this map. */
 const SNAP_KM = 2;
@@ -49,8 +53,16 @@ function Follow({ position }: { position: LatLng | null }) {
   return null;
 }
 
+interface LocationPickerProps {
+  value: LatLng | null;
+  /** What was found there. */
+  mark: Severity;
+  onChange: (position: LatLng) => void;
+}
+
 /** The map and the device's own position. Typing the coordinates is up to the form, and works without either. */
-export function LocationPicker({ value, onChange }: { value: LatLng | null; onChange: (position: LatLng) => void }) {
+export function LocationPicker({ value, mark, onChange }: LocationPickerProps) {
+  const icon = useMemo(() => pin(mark), [mark]);
   const [message, setMessage] = useState<string | null>(null);
   const [isLocating, setLocating] = useState(false);
 
@@ -90,7 +102,7 @@ export function LocationPicker({ value, onChange }: { value: LatLng | null; onCh
             }}
           />
           <Follow position={value} />
-          {value && <Marker position={value} icon={PIN} keyboard={false} interactive={false} alt="" />}
+          {value && <Marker position={value} icon={icon} keyboard={false} interactive={false} alt="" />}
         </MapContainer>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

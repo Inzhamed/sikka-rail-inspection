@@ -17,7 +17,6 @@ const api = {
   me: vi.fn<() => Promise<User>>(),
   demo: vi.fn<() => Promise<TokenResponse>>(),
   login: vi.fn<() => Promise<TokenResponse>>(),
-  changePassword: vi.fn<() => Promise<unknown>>(),
 };
 const probe = vi.fn<() => Promise<unknown>>();
 const onIdentityChange = vi.fn();
@@ -178,17 +177,6 @@ describe("the demo", () => {
   });
 });
 
-it("signs in again after a password change, because the server ends every session", async () => {
-  rememberSession(technician, "old");
-  api.me.mockResolvedValue(technician);
-  api.changePassword.mockResolvedValue(undefined);
-  api.login.mockResolvedValue(tokens("after-change", technician));
-  await start();
-  await session.changePassword("before", "after-12345");
-  expect(api.login).toHaveBeenCalledWith(technician.email, "after-12345");
-  expect(session.get()).toMatchObject({ status: "authenticated", token: "after-change" });
-});
-
 it("follows another tab", async () => {
   await start();
   api.me.mockResolvedValue(technician);
@@ -196,4 +184,58 @@ it("follows another tab", async () => {
   window.dispatchEvent(new StorageEvent("storage", { key: "sikka.token" }));
   await vi.advanceTimersByTimeAsync(0);
   expect(session.get()).toMatchObject({ status: "authenticated", token: "from-other-tab" });
+});
+
+describe("two tabs", () => {
+  /** Two stores on one storage. Like a browser, tells the other tab about every single change, as soon as it is made. */
+  async function openTwoTabs() {
+    const listeners: ((event: StorageEvent) => void)[] = [];
+    vi.spyOn(window, "addEventListener").mockImplementation((type: string, listener: unknown) => {
+      if (type === "storage") listeners.push(listener as (event: StorageEvent) => void);
+    });
+    const server = createServerMonitor(() => Promise.resolve());
+    const tabs = [0, 1].map(() => createSessionStore({ api, server, onIdentityChange }));
+    server.check();
+    await vi.advanceTimersByTimeAsync(0);
+    let acting = 0;
+    for (const change of ["setItem", "removeItem"] as const) {
+      const original = Storage.prototype[change] as (...args: string[]) => void;
+      vi.spyOn(Storage.prototype, change).mockImplementation(function (this: Storage, ...args: string[]) {
+        original.apply(this, args);
+        listeners[1 - acting](new StorageEvent("storage", { key: args[0] }));
+      });
+    }
+    session = tabs[0];
+    return { tabs, act: (tab: number) => (acting = tab) };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("leave the demo together, without starting a new one", async () => {
+    rememberSession(demoUser, "mine");
+    api.me.mockResolvedValue(demoUser);
+    api.demo.mockResolvedValue(tokens("unwanted"));
+    const { tabs, act } = await openTwoTabs();
+    act(0);
+    tabs[0].signOut();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tabs.map((tab) => tab.get().status)).toEqual(["anonymous", "anonymous"]);
+    expect(api.demo).not.toHaveBeenCalled();
+    expect(localStorage.getItem("sikka.token")).toBeNull();
+    tabs[1].dispose();
+  });
+
+  it("sign in together, and the second knows who it is at once", async () => {
+    api.me.mockResolvedValue(technician);
+    api.login.mockResolvedValue(tokens("staff", technician));
+    const { tabs, act } = await openTwoTabs();
+    const seen: (string | undefined)[] = [];
+    tabs[1].subscribe(() => seen.push(tabs[1].get().user?.email));
+    act(0);
+    await tabs[0].signIn(technician.email, "x");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tabs[1].get()).toMatchObject({ status: "authenticated", token: "staff" });
+    expect(seen[0]).toBe(technician.email);
+    tabs[1].dispose();
+  });
 });

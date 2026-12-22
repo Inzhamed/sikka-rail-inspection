@@ -1,9 +1,35 @@
-/** Words that only Inspect uses and that are not in content/ui.ts yet. */
+import { ui } from "@/content/ui";
+
+/** Words that only Inspect uses. The ones it shares with other screens are in content/ui.ts. */
 export const strings = {
   choices: "What it looks for",
   view: "View",
   findings: "Findings in this photo",
   preparing: "Preparing the photo",
+  testPhotos: "Start with a test photo",
+  otherTestPhotos: "Test photos",
+  ownPhoto: "Use your own photo",
+
+  /** For a score under 50%. */
+  unsure: {
+    title: (className: string) => `Possible ${className.toLowerCase()}`,
+    damage: "The model is unsure. This may not be damage at all, so decide from the photo and not from this result.",
+    joint: "The model is unsure. This may not be a joint, so decide from the photo and not from this result.",
+    healthy: "The model is unsure, so look at the photo yourself.",
+  },
+
+  /** Said next to the photo when the rail was not cropped in the usual way. */
+  cropUsed: (mode: keyof typeof ui.inspect.cropOptions) => {
+    const { name, help } = ui.inspect.cropOptions[mode];
+    return `${ui.inspect.cropSetting}: ${name}. ${help}`;
+  },
+  cropOff: `The rail crop was set to ${ui.inspect.cropOptions.never.name}, so the whole photo was used.`,
+  cropAutomatic: "Inspect with automatic crop",
+  cropNext: "Choose another one and inspect again. It applies to this photo only.",
+
+  uploadTooSlow: "The upload took too long. Your photo is still here.",
+
   snapped: "Moved to the nearest line.",
   kilometreInvalid: "Kilometre is a number from 0 to 10,000.",
+  jointNotePlaceholder: "What should the next inspector look at?",
 };

@@ -16,7 +16,7 @@ const asDemo = (path: string) => {
 };
 const panel = (name: string) => screen.findByRole("article", { name });
 const noteField = async (defect: string) =>
-  within(await panel(defect)).getByRole("textbox", { name: "Add a note for the repair team" });
+  within(await panel(defect)).getByRole("textbox", { name: "Add a note for the team" });
 
 describe("a defect", () => {
   it("does not keep a note typed for another defect", async () => {

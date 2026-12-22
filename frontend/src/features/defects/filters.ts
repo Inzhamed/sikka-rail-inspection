@@ -22,6 +22,13 @@ export const STATUS_OPTIONS: [StatusChoice, string][] = [
   ...STATUSES.map((status): [StatusChoice, string] => [status, STATUS[status].label]),
 ];
 
+/** The kinds of finding in a list, by name. From the records themselves, so the filter works without the server. */
+export function typeOptions(defects: DefectSummary[] = []): [type: string, name: string][] {
+  return [...new Map(defects.map(({ type, displayName }) => [type, displayName]))].sort((a, b) =>
+    a[1].localeCompare(b[1]),
+  );
+}
+
 export function applyFilters<T extends DefectSummary>(defects: T[], filters: ListFilters): T[] {
   const { status, city, search, ...rest } = filters;
   const inPlace = defects.filter(

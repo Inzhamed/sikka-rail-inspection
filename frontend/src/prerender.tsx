@@ -27,7 +27,6 @@ const services: Services = {
     signOut: nothing,
     acknowledgeRenewal: nothing,
     updateUser: nothing,
-    changePassword: never,
     whenSignedIn: never,
     onUnauthorized: never,
     dispose: nothing,

@@ -16,6 +16,11 @@ export interface PhotoInput {
   clearProblem: () => void;
 }
 
+/** Office apps add a picture of the text they copy. Someone who pastes text, or into a field, does not mean a photo. */
+const isForText = ({ target, clipboardData }: ClipboardEvent) =>
+  (target instanceof Element && target.closest("input, textarea, select, [contenteditable]") !== null) ||
+  (clipboardData?.types.includes("text/plain") ?? false);
+
 const isFileDrag = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
 
 /** Takes a photo from a button, from the clipboard, or dropped anywhere on the page, and refuses what cannot work. */
@@ -51,6 +56,7 @@ export function usePhotoInput(onPhoto: (photo: PreparedPhoto) => void): PhotoInp
   useEffect(() => {
     const turns = latest;
     const onPaste = (event: ClipboardEvent) => {
+      if (isForText(event)) return;
       const item = Array.from(event.clipboardData?.items ?? []).find(({ type }) => type.startsWith("image/"));
       if (item) void handler.current(item.getAsFile());
     };

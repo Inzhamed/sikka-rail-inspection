@@ -1,6 +1,6 @@
 import L from "leaflet";
 import { Expand, Minus, Plus, type LucideIcon } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, Marker, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { TOUCH, useMediaQuery } from "@/app/layout/use-media-query";
 import { BaseLayers } from "@/components/map-layers";
@@ -42,10 +42,10 @@ export function DefectMap({ defects, selectedId, activeId, onSelect, onHover }: 
         zoomControl={false}
         className="size-full"
       >
-        <BaseLayers />
+        <BaseLayers showRegions />
         <Controls />
         {/* After the others, which have to hear about the first zoom it sets. */}
-        <View selected={selected} />
+        <View selected={selected} selectedId={selectedId} />
         {defects.map((defect) => (
           <DefectMarker
             key={defect.id}
@@ -63,19 +63,29 @@ export function DefectMap({ defects, selectedId, activeId, onSelect, onHover }: 
   );
 }
 
-const fitNetwork = (map: L.Map, animate = false) => {
+/** `quiet` leaves out the event that tells View that someone moved the map. */
+const fitNetwork = (map: L.Map, { animate = false, quiet = false } = {}) => {
   const { x } = map.getSize();
-  if (x) map.fitBounds(NETWORK, { padding: x < 600 ? [16, 20] : [48, 56], animate });
+  if (!x) return;
+  const options = { padding: (x < 600 ? [16, 20] : [48, 56]) as L.PointTuple, duration: 0.6, noMoveStart: quiet };
+  if (animate) map.flyToBounds(NETWORK, options);
+  else map.fitBounds(NETWORK, { ...options, animate: false });
 };
 
-/** Shows the whole network until someone moves the map, then follows the selection. */
-function View({ selected }: { selected: DefectSummary | undefined }) {
+interface ViewProps {
+  selected: DefectSummary | undefined;
+  /** Also set while the selected defect has not been loaded yet. */
+  selectedId: string | null;
+}
+
+/** Shows the whole network until someone moves the map, goes to a selected defect, and back when it is closed. */
+function View({ selected, selectedId }: ViewProps) {
   const map = useMap();
   const untouched = useRef(true);
+  /** Where the map was before a defect was opened. */
+  const before = useRef<{ center: L.LatLng; zoom: number } | "network" | null>(null);
   const fit = () => {
-    if (!untouched.current) return;
-    fitNetwork(map);
-    untouched.current = true;
+    if (untouched.current) fitNetwork(map, { quiet: true });
   };
   useMapEvents({ resize: fit, movestart: () => (untouched.current = false) });
   // Only once: later changes of size arrive through the event.
@@ -86,15 +96,32 @@ function View({ selected }: { selected: DefectSummary | undefined }) {
   // nothing. A layout effect, because the map itself is removed before other effects are cleaned up.
   useLayoutEffect(() => () => void Object.assign(map, { _animatingZoom: false }), [map]);
 
+  /** A map without a size, in a hidden tab for example, cannot work out a flight. */
+  const canFly = useCallback(() => !prefersReducedMotion() && map.getSize().x > 0, [map]);
+  const goTo = useCallback(
+    (center: L.LatLngExpression, zoom: number) => {
+      if (canFly()) map.flyTo(center, zoom, { duration: 0.6 });
+      else map.setView(center, zoom, { animate: false });
+    },
+    [map, canFly],
+  );
+
   const lat = selected?.location.lat;
   const lng = selected?.location.lng;
   useEffect(() => {
     if (lat === undefined || lng === undefined) return;
-    const zoom = Math.max(map.getZoom(), SELECTED_ZOOM);
-    // A map without a size, in a hidden tab for example, cannot work out a flight.
-    if (prefersReducedMotion() || !map.getSize().x) map.setView([lat, lng], zoom, { animate: false });
-    else map.flyTo([lat, lng], zoom, { duration: 0.6 });
-  }, [lat, lng, map]);
+    before.current ??= untouched.current ? "network" : { center: map.getCenter(), zoom: map.getZoom() };
+    goTo([lat, lng], Math.max(map.getZoom(), SELECTED_ZOOM));
+  }, [lat, lng, map, goTo]);
+
+  useEffect(() => {
+    const view = before.current;
+    if (selectedId !== null || view === null) return;
+    before.current = null;
+    if (view !== "network") return goTo(view.center, view.zoom);
+    untouched.current = true;
+    fitNetwork(map, { animate: canFly(), quiet: true });
+  }, [selectedId, map, goTo, canFly]);
 
   return null;
 }
@@ -131,7 +158,7 @@ function Controls() {
       >
         {button(ui.map.zoomIn, Plus, () => map.zoomIn(1, { animate: animate() }))}
         {button(ui.map.zoomOut, Minus, () => map.zoomOut(1, { animate: animate() }))}
-        {button(ui.map.wholeNetwork, Expand, () => fitNetwork(map, animate()))}
+        {button(ui.map.wholeNetwork, Expand, () => fitNetwork(map, { animate: animate() }))}
       </div>
       {zoom < STREETS_FROM_ZOOM && (
         <p className="pointer-events-none absolute bottom-1 left-3 z-[1000] text-sm text-muted-foreground max-md:hidden">

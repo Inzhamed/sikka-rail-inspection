@@ -45,7 +45,6 @@ export const ui = {
     optional: "optional",
     unknown: "Unknown",
     sampleRecord: "Sample record",
-    mapCredit: "© OpenStreetMap contributors",
     near: (place: string) => `near ${place}`,
     distanceFrom: (km: number, place: string) => `${km} km from ${place}`,
     kilometre: (km: number) => `km ${km}`,
@@ -56,7 +55,6 @@ export const ui = {
     /** Names the line under the top bar of a phone. */
     label: "Where the data comes from",
     starting: "The server is starting. This can take a minute.",
-    startingWithResult: "The server is starting. This can take a minute. Here is a stored result meanwhile.",
     startingWithRecords: "The server is starting. This can take a minute. Meanwhile you see stored sample records.",
     photoWaiting: "The server is starting. Your photo is next and will be inspected as soon as it is ready.",
     offline: "No connection to the server.",
@@ -147,7 +145,6 @@ export const ui = {
     drop: "Drop a photo here, or paste one",
     formats: (maxMb: number) => `JPG, PNG or WebP, up to ${maxMb} MB.`,
     tip: "Works best from above, close to the rail head.",
-    samples: "Or tap a test photo",
     sampleFrame: (title: string) => `Inspect the test photo: ${title}`,
     samplesMissing: "The test photos did not load. You can still use your own photo.",
     changePhoto: "Change photo",
@@ -159,7 +156,6 @@ export const ui = {
     storedExplanation:
       "The model produced this result earlier. It ships with the site, so it loads without the server.",
 
-    otherFindings: (count: number) => `${plural(count, "more finding")} in this photo`,
     score: (confidence: number) => `Model score ${percent(confidence)}`,
     scoreExplanation: (threshold: number) =>
       `How sure the model is, not how bad the damage is. Results under ${percent(threshold)} are not shown.`,
@@ -167,7 +163,6 @@ export const ui = {
     viewPhoto: "Photo",
     viewCloseUp: "Close-up",
     closeUpCaption: "What the model looked at",
-    railOutline: "Rail",
     photoAlt: (finding: string) => `Rail photo. ${finding}.`,
 
     howDecided: "How it decided",
@@ -187,7 +182,6 @@ export const ui = {
     where: "Where was it?",
     locationHint: "Tap the map where you took the photo, or type the coordinates.",
     locationFromSample: "A made-up place for this test photo. You can move it.",
-    snapped: (track: string) => `Moved to the nearest line, ${track}.`,
     useMyLocation: "Use my location",
     locationDenied: "Location access is off. Tap the map or type the coordinates.",
     latitude: "Latitude",
@@ -204,14 +198,15 @@ export const ui = {
     /** A joint is not a defect. */
     saveJoint: "Save joint",
     savingJoint: "Saving joint",
-    viewOnMap: "View on the map",
   },
 
   map: {
     title: "Map",
-    openCount: (count: number) => `${count} open`,
-    shown: (count: number, total: number) => `${count} of ${total} shown`,
-    detail: "Defect",
+    /** "12 open", or "2 of 12 open" when other filters hide some of them. `what` is the status that is shown. */
+    count: (shown: number, total: number, what: string) =>
+      `${shown === total ? total : `${shown} of ${total}`} ${what.toLowerCase()}`,
+    allStatuses: "findings",
+    detail: "Finding",
     severityBar: "Filter by severity",
     sort: "Order",
     worstFirst: "Worst first",
@@ -244,7 +239,7 @@ export const ui = {
     addedBy: "Added by",
     notes: "Notes",
     notesEmpty: "No notes yet.",
-    notePlaceholder: "Add a note for the repair team",
+    notePlaceholder: "Add a note for the team",
     addNote: "Add note",
     history: "History",
     schedule: "Schedule repair",
@@ -278,8 +273,8 @@ export const ui = {
     openAndResolved: "Open and resolved",
     lastDays: (days: number) => `Last ${plural(days, "day")}`,
     count: (shown: number, total: number) =>
-      shown === total ? plural(total, "defect") : `${shown} of ${plural(total, "defect")}`,
-    noMatch: "No defects match.",
+      shown === total ? plural(total, "finding") : `${shown} of ${plural(total, "finding")}`,
+    noMatch: "No findings match.",
     clearFilters: "Clear filters",
     empty: "No defects yet. Inspect a photo to add one.",
     exportCsv: "Export CSV",
@@ -287,7 +282,7 @@ export const ui = {
     yours: "Saved by you",
     columns: {
       photo: "Photo",
-      defect: "Defect",
+      defect: "Finding",
       severity: "Severity",
       status: "Status",
       where: "Where",
@@ -297,10 +292,10 @@ export const ui = {
 
   reports: {
     title: "Reports",
-    newReport: "File a repair report",
-    defect: "Defect",
-    chooseDefect: "Choose an open defect",
-    nothingToReport: "A report is about a defect you saved. Inspect a photo and save what it finds first.",
+    newReport: "File a report",
+    defect: "Finding",
+    chooseDefect: "Choose an open finding",
+    nothingToReport: "A report is about a finding you saved. Inspect a photo and save what it finds first.",
     reportTitle: "Title",
     defaultTitle: (defect: string, place: string) => `${defect} repair, ${place}`,
     workDone: "Work done",
@@ -310,6 +305,8 @@ export const ui = {
     materials: "Materials used",
     observations: "Observations",
     markResolved: "Mark the defect as resolved",
+    /** Before a finding has been chosen. */
+    markDone: "Mark the finding as resolved",
     submit: "File report",
     submitting: "Filing report",
     recent: "Recent reports",
@@ -319,7 +316,7 @@ export const ui = {
     sheet: "Repair report",
     sampleSheet: "Sample report. The work, the team and the dates are made up.",
     unwritten: "Not filled in.",
-    chooseDefectFirst: "Choose the defect you repaired.",
+    chooseDefectFirst: "Choose what you worked on.",
     titleMissing: "Give the report a title.",
     technicianMissing: "Say who did the work.",
     filedBy: (person: string) => `Filed by ${person}`,
@@ -420,7 +417,6 @@ export const ui = {
     userSaved: "User saved",
     accountDeleted: "Account deleted",
     profileSaved: "Profile saved",
-    passwordChanged: "Password changed",
     csvExported: "CSV exported",
   },
 
@@ -430,8 +426,9 @@ export const ui = {
     failed: {
       inspect: "The photo was not inspected.",
       saveDefect: "The defect was not saved.",
+      saveJoint: "The joint was not saved.",
       updateDefect: "The change was not saved.",
-      deleteDefect: "The defect was not deleted.",
+      deleteDefect: "The record was not deleted.",
       addNote: "The note was not added.",
       fileReport: "The report was not filed.",
       saveUser: "The user was not saved.",
@@ -468,7 +465,7 @@ export const ui = {
       timeout: "The server took too long to answer. Your photo is still here.",
       tooLarge: (maxMb: number) => `This photo is over ${maxMb} MB. Choose a smaller one.`,
       notAPhoto: "This file is not a JPG, PNG or WebP photo. Choose another photo.",
-      badSize: "This photo has too few or too many pixels to inspect. Choose another photo.",
+      badSize: "This photo is too small, too narrow or too complex to inspect. Choose another photo.",
       /** Longer than an hour means the demo's daily limit, shared by all visitors. */
       quota: (minutes: number, perHour?: number) =>
         minutes > 60
@@ -480,11 +477,11 @@ export const ui = {
       nothingToSave: "There is no defect in this result, so there is nothing to save.",
     },
 
-    statusChange: "This defect's status changed since you opened it. Refresh to see the latest version.",
+    statusChange: "The status changed since you opened this. Refresh to see the latest version.",
     sampleReadOnly: "Sample records can't be changed. Inspect a photo to save one of your own.",
-    tooManyNotes: "This defect has reached its limit of notes.",
-    tooManyReports: "This defect has reached its limit of reports.",
-    tooManyStatusChanges: "This defect has reached its limit of status changes.",
+    tooManyNotes: "This record has reached its limit of notes.",
+    tooManyReports: "This record has reached its limit of reports.",
+    tooManyStatusChanges: "This record has reached its limit of status changes.",
     emailTaken: "Another user already has this email. Use a different one.",
     wrongPassword: "The current password is not right.",
     lastAdmin: "This is the last admin. Make someone else an admin first.",
@@ -499,13 +496,15 @@ export const ui = {
 
   crash: {
     title: "This page stopped working",
-    body: "Reload it to continue. Defects you saved are safe.",
+    body: "Reload it to continue. What you saved is safe.",
     action: "Reload the page",
   },
 
-  newVersion: {
-    body: "A new version of the site is available.",
-    action: "Reload the page",
+  /** The file of a page or of a part of it could not be fetched. */
+  notLoaded: {
+    title: "This page did not load",
+    body: "The connection was lost, or the site was updated. What you saved is safe.",
+    action: "Retry",
   },
 };
 
