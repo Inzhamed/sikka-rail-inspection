@@ -1,4 +1,7 @@
-# Whole stack on one machine:  docker compose up --build
+# Whole stack on one machine. Create a file named .env next to this one with:
+#   JWT_SECRET=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+#   ADMIN_EMAIL=... and ADMIN_PASSWORD=...   (optional: creates the first admin)
+# then run:  docker compose up --build
 # Dashboard: http://localhost:8080   API docs: http://localhost:8000/docs
 services:
   mongo:
@@ -14,11 +17,12 @@ services:
     build: ./backend
     environment:
       MONGO_URI: mongodb://mongo:27017
-      MONGO_DB: rail_view_guardian
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-please-use-a-long-random-value}
+      MONGO_DB: sikka
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env to a random value of at least 32 characters, see the top of docker-compose.yml}
       CORS_ORIGINS: http://localhost:8080
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-now}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_SAMPLE_DATA: "true"
     ports:
       - "8000:8000"
     depends_on:

@@ -1,40 +1,61 @@
 import io
+import os
+import threading
+import uuid
 
+import bcrypt
 import mongomock
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from pymongo import MongoClient
 
 from app.config import Settings
 from app.db import utcnow
-from app.inference.pipeline import AnalysisResult, FoundObject, draw_detections
+from app.inference.pipeline import AnalysisResult, FoundObject
 from app.main import create_app
 from app.security import hash_password
 
 PASSWORD = "password123"
+SECRET = "test-key-that-is-long-enough-for-hs256"
+MONGO_URI = os.environ.get("SIKKA_TEST_MONGO_URI")
+
+# The in-memory MongoDB cannot reproduce races and does not enforce everything a real one does.
+needs_mongo = pytest.mark.skipif(not MONGO_URI, reason="set SIKKA_TEST_MONGO_URI to run against a real MongoDB")
+
+
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch):
+    gensalt = bcrypt.gensalt
+    monkeypatch.setattr("app.security.bcrypt.gensalt", lambda: gensalt(rounds=4))
 
 
 class FakePipeline:
-    """Stands in for the ONNX models; tests choose what it 'detects'."""
+    """Stands in for the ONNX models; tests choose what it 'detects' and can hold it busy."""
 
     def __init__(self) -> None:
-        self.detections: list[tuple[str, float, tuple[int, int, int, int]]] = [("Squats", 0.91, (10, 10, 40, 40))]
+        self.detections = [("Squats", 0.91, (0.1, 0.1, 0.4, 0.4))]
         self.calls: list[str] = []
+        self.sizes: list[tuple[int, int]] = []
+        self.may_finish = threading.Event()
+        self.may_finish.set()
+        self.running = self.most_running = 0
 
-    def analyze(self, image: Image.Image, rail_crop: str = "auto") -> AnalysisResult:
+    def analyze(self, photo: Image.Image, rail_crop: str = "auto") -> AnalysisResult:
+        self.running += 1
+        self.most_running = max(self.most_running, self.running)
+        self.may_finish.wait(timeout=20)
+        self.running -= 1
         self.calls.append(rail_crop)
-        found = [FoundObject(label, conf, box) for label, conf, box in self.detections]
-        roi = image.copy()
+        self.sizes.append(photo.size)
         return AnalysisResult(
-            original=image,
-            roi=roi,
-            annotated=draw_detections(roi, found),
-            rail_detection="skipped",
-            rail_confidence=None,
-            rail_box=None,
-            rotated=False,
-            detections=found,
-            timings_ms={"rail": 0.0, "defects": 1.0, "total": 1.0},
+            detections=[FoundObject(*found) for found in self.detections],
+            rail_detection="cropped",
+            rail_confidence=0.8,
+            rail_box=(0.0, 0.25, 1.0, 0.75),
+            rotated=True,
+            rail_ms=1.0,
+            defects_ms=2.0,
         )
 
 
@@ -42,17 +63,25 @@ class FakePipeline:
 def settings(tmp_path) -> Settings:
     return Settings(
         _env_file=None,
-        jwt_secret="test-secret-key-that-is-long-enough-for-hs256",
+        jwt_secret=SECRET,
         mongo_db="test",
         models_dir=tmp_path,
         demo_enabled=True,
-        demo_analyses_per_hour=3,
+        demo_analyses_per_hour=5,
+        client_ip_header="X-Test-Client-IP",
     )
 
 
 @pytest.fixture
 def db():
-    return mongomock.MongoClient(tz_aware=True)["test"]
+    """In memory by default; a throwaway database on a real server when SIKKA_TEST_MONGO_URI is set."""
+    if not MONGO_URI:
+        yield mongomock.MongoClient(tz_aware=True)["test"]
+        return
+    with MongoClient(MONGO_URI, tz_aware=True) as mongo:
+        name = f"sikka_test_{uuid.uuid4().hex[:12]}"
+        yield mongo[name]
+        mongo.drop_database(name)
 
 
 @pytest.fixture
@@ -61,8 +90,12 @@ def pipeline() -> FakePipeline:
 
 
 @pytest.fixture
-def client(settings, db, pipeline):
-    app = create_app(settings=settings, db=db, load_pipeline=lambda _: pipeline)
+def app(settings, db, pipeline):
+    return create_app(settings=settings, db=db, load_pipeline=lambda _: pipeline)
+
+
+@pytest.fixture
+def client(app):
     with TestClient(app) as test_client:
         yield test_client
 
@@ -111,13 +144,13 @@ def tech_headers(client, technician) -> dict:
     return auth_headers(client, technician["email"])
 
 
-def image_bytes(size: tuple[int, int] = (96, 64), fmt: str = "PNG") -> bytes:
+def image_bytes(size: tuple[int, int] = (96, 64), fmt: str = "PNG", mode: str = "RGB", **options) -> bytes:
     buffer = io.BytesIO()
-    Image.new("RGB", size, (128, 120, 110)).save(buffer, format=fmt)
+    Image.new("RGB", size, (128, 120, 110)).convert(mode).save(buffer, format=fmt, **options)
     return buffer.getvalue()
 
 
-def upload(client: TestClient, headers: dict, data: bytes | None = None, **form) -> dict:
+def upload(client: TestClient, headers: dict, data: bytes | None = None, **form):
     files = {"image": ("rail.png", data if data is not None else image_bytes(), "image/png")}
     return client.post("/api/analyses", headers=headers, files=files, data=form)
 

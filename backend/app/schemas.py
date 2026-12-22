@@ -1,23 +1,68 @@
-"""Request/response models. JSON uses camelCase; MongoDB documents use snake_case."""
+"""The API contract. JSON uses camelCase; MongoDB documents use snake_case.
 
-from datetime import datetime
-from typing import Literal
+``openapi.json`` is generated from these models and the frontend types are generated from
+``openapi.json``, so a change here is a change for every client.
+"""
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 from app.db import as_utc
-from app.defect_classes import CLASS_INFO, Severity
+from app.defect_classes import CLASS_INFO, ClassKind, Severity, choose_primary, verdict_for
 
 Role = Literal["admin", "technician", "demo"]
 StaffRole = Literal["admin", "technician"]
 RepairStatus = Literal["pending", "scheduled", "in-progress", "resolved"]
-Verdict = Literal["defect", "healthy", "nothing_found"]
+Source = Literal["web", "desktop", "seed"]
+# "joint" is not damage: a rail joint is a normal part of the track that needs regular checks.
+Verdict = Literal["damage", "joint", "healthy", "nothing_found"]
 RailDetection = Literal["cropped", "not_found", "skipped"]
+
+# x1, y1, x2, y2 as fractions (0 to 1) of the stored photo, whatever its size or orientation.
+Unit = Annotated[float, Field(ge=0, le=1)]
+Box = tuple[Unit, Unit, Unit, Unit]
+
+MAX_PASSWORD_BYTES = 72
+
+
+def _fits_bcrypt(password: str) -> str:
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"The password is too long (at most {MAX_PASSWORD_BYTES} bytes)")
+    return password
+
+
+NewPassword = Annotated[str, Field(min_length=8), AfterValidator(_fits_bcrypt)]
+
+# Stripped before the length checks, so a name made of spaces counts as empty.
+Trimmed = Annotated[str, StringConstraints(strip_whitespace=True)]
+
+
+def _to_utc(value: datetime) -> datetime:
+    try:
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("The date is out of range") from None
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_to_utc)]
 
 
 class ApiModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        # JSON parsers accept NaN, and NaN passes ge/le checks.
+        allow_inf_nan=False,
+        # Responses always contain every field, so the generated types should say so.
+        json_schema_serialization_defaults_required=True,
+    )
+
+
+class ErrorOut(ApiModel):
+    detail: str
 
 
 # --- users & auth -----------------------------------------------------------------
@@ -32,8 +77,8 @@ class UserOut(ApiModel):
 
 
 class LoginRequest(ApiModel):
-    email: str
-    password: str
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=1024)
 
 
 class TokenOut(ApiModel):
@@ -43,27 +88,27 @@ class TokenOut(ApiModel):
 
 
 class UserCreate(ApiModel):
-    name: str = Field(min_length=1, max_length=80)
+    name: Trimmed = Field(min_length=1, max_length=80)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
     role: StaffRole = "technician"
 
 
 class UserUpdate(ApiModel):
-    name: str | None = Field(None, min_length=1, max_length=80)
+    name: Trimmed | None = Field(None, min_length=1, max_length=80)
     email: EmailStr | None = None
     role: StaffRole | None = None
-    password: str | None = Field(None, min_length=8, max_length=128)
+    password: NewPassword | None = None
 
 
 class ProfileUpdate(ApiModel):
-    name: str | None = Field(None, min_length=1, max_length=80)
+    name: Trimmed | None = Field(None, min_length=1, max_length=80)
     email: EmailStr | None = None
 
 
 class PasswordChange(ApiModel):
-    current_password: str
-    new_password: str = Field(min_length=8, max_length=128)
+    current_password: str = Field(max_length=1024)
+    new_password: NewPassword
 
 
 # --- detection ----------------------------------------------------------------------
@@ -72,54 +117,77 @@ class PasswordChange(ApiModel):
 class DetectionOut(ApiModel):
     label: str
     display_name: str
+    kind: ClassKind
     confidence: float
     severity: Severity | None
-    box: tuple[int, int, int, int]
+    box: Box
 
 
-class AnalysisOut(ApiModel):
-    id: str
+class TimingsOut(ApiModel):
+    """Milliseconds spent on the server."""
+
+    queue: float
+    rail: float
+    defects: float
+    total: float
+
+
+class InspectionResult(ApiModel):
+    """What the models found in one photo. Also the shape of the stored sample results."""
+
     verdict: Verdict
     primary: DetectionOut | None
     detections: list[DetectionOut]
     rail_detection: RailDetection
     rail_confidence: float | None
+    rail_box: Box | None
+    # True when the rail crop was turned 90 degrees clockwise before the defect model saw it.
     rotated: bool
     image_size: tuple[int, int]
-    original_image_id: str
-    roi_image_id: str
-    annotated_image_id: str
-    timings_ms: dict[str, float]
+    timings_ms: TimingsOut
+
+
+class AnalysisOut(InspectionResult):
+    id: str
+    photo_id: str
+    thumbnail_id: str
     expires_at: datetime
 
 
 # --- defects & reports ----------------------------------------------------------------
 
 
-class Location(ApiModel):
+class LocationIn(ApiModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    track_id: str = Field("", max_length=40)
+    track_id: Trimmed = Field("", max_length=40)
     km_marker: float | None = Field(None, ge=0, le=10_000)
 
 
+class Location(ApiModel):
+    lat: float
+    lng: float
+    track_id: str
+    km_marker: float | None
+
+
 class DefectCreate(ApiModel):
-    analysis_id: str
-    location: Location
-    description: str = Field("", max_length=2000)
+    analysis_id: str = Field(max_length=64)
+    location: LocationIn
+    description: Trimmed = Field("", max_length=2000)
     source: Literal["web", "desktop"] = "web"
 
 
 class DefectUpdate(ApiModel):
     status: RepairStatus | None = None
     severity: Severity | None = None
-    assigned_to: str | None = Field(None, max_length=80)
-    scheduled_for: datetime | None = None
-    description: str | None = Field(None, max_length=2000)
+    assigned_to: Trimmed | None = Field(None, max_length=80)
+    scheduled_for: UtcDatetime | None = None
+    description: Trimmed | None = Field(None, max_length=2000)
 
 
 class NoteCreate(ApiModel):
-    text: str = Field(min_length=1, max_length=1000)
+    text: Trimmed = Field(min_length=1, max_length=1000)
 
 
 class NoteOut(ApiModel):
@@ -134,39 +202,54 @@ class HistoryEntry(ApiModel):
     changed_at: datetime
 
 
-class DefectOut(ApiModel):
+class DefectSummary(ApiModel):
+    """One row of the list and one marker on the map."""
+
     id: str
     type: str
     display_name: str
+    kind: ClassKind
     severity: Severity
     status: RepairStatus
     confidence: float
     location: Location
-    detections: list[DetectionOut]
-    image_id: str
-    original_image_id: str
-    roi_image_id: str
-    description: str
-    assigned_to: str | None
-    scheduled_for: datetime | None
+    thumbnail_id: str
     detected_at: datetime
+    resolved_at: datetime | None
+    assigned_to: str | None
     created_by: str
-    created_by_id: str
-    source: str
+    source: Source
     is_demo: bool
+    can_edit: bool
+
+
+class DefectPage(ApiModel):
+    items: list[DefectSummary]
+    total: int
+
+
+class DefectDetail(DefectSummary):
+    photo_id: str
+    image_size: tuple[int, int]
+    rail_box: Box | None
+    rail_detection: RailDetection
+    rotated: bool
+    detections: list[DetectionOut]
+    description: str
+    scheduled_for: datetime | None
     notes: list[NoteOut]
     history: list[HistoryEntry]
     expires_at: datetime | None
 
 
 class ReportCreate(ApiModel):
-    defect_id: str
-    title: str = Field(min_length=1, max_length=120)
-    description: str = Field("", max_length=4000)
-    action: str = Field("", max_length=2000)
-    materials: str = Field("", max_length=2000)
-    technician: str = Field(min_length=1, max_length=80)
-    time_required: str = Field("", max_length=80)
+    defect_id: str = Field(max_length=64)
+    title: Trimmed = Field(min_length=1, max_length=120)
+    description: Trimmed = Field("", max_length=4000)
+    action: Trimmed = Field("", max_length=2000)
+    materials: Trimmed = Field("", max_length=2000)
+    technician: Trimmed = Field(min_length=1, max_length=80)
+    time_required: Trimmed = Field("", max_length=80)
     mark_resolved: bool = True
 
 
@@ -183,6 +266,38 @@ class ReportOut(ApiModel):
     created_at: datetime
 
 
+# --- service information ---------------------------------------------------------------
+
+
+class ClassOut(ApiModel):
+    label: str
+    display_name: str
+    kind: ClassKind
+    severity: Severity | None
+    description: str
+
+
+class MetaOut(ApiModel):
+    version: str
+    demo_enabled: bool
+    demo_ttl_hours: int
+    demo_analyses_per_hour: int
+    max_upload_mb: int
+    confidence_threshold: float
+    classes: list[ClassOut]
+
+
+class HealthOut(ApiModel):
+    status: Literal["ok"] = "ok"
+    version: str
+
+
+class ReadyOut(ApiModel):
+    ready: bool
+    database: bool
+    models: bool
+
+
 # --- document -> response converters ------------------------------------------------
 
 
@@ -197,50 +312,92 @@ def user_out(doc: dict) -> UserOut:
 
 
 def detection_out(item: dict) -> DetectionOut:
-    info = CLASS_INFO.get(item["label"], {})
+    info = CLASS_INFO[item["label"]]
     return DetectionOut(
         label=item["label"],
-        display_name=info.get("display", item["label"]),
+        display_name=info["display"],
+        kind=info["kind"],
         confidence=item["confidence"],
-        severity=info.get("severity"),
+        severity=info["severity"],
         box=tuple(item["box"]),
     )
 
 
-def defect_out(doc: dict) -> DefectOut:
-    location = doc["location"]
-    return DefectOut(
-        id=str(doc["_id"]),
-        type=doc["type"],
-        display_name=CLASS_INFO.get(doc["type"], {}).get("display", doc["type"]),
-        severity=doc["severity"],
-        status=doc["status"],
-        confidence=doc.get("confidence", 0.0),
-        location=Location(
+def inspection_result(doc: dict) -> InspectionResult:
+    return InspectionResult(**_inspection_fields(doc))
+
+
+def analysis_out(doc: dict) -> AnalysisOut:
+    return AnalysisOut(
+        **_inspection_fields(doc),
+        id=doc["_id"],
+        photo_id=doc["photo_id"],
+        thumbnail_id=doc["thumbnail_id"],
+        expires_at=as_utc(doc["expires_at"]),
+    )
+
+
+def _inspection_fields(doc: dict) -> dict:
+    primary = choose_primary(doc["detections"])
+    return {
+        "verdict": verdict_for(doc["detections"]),
+        "primary": detection_out(primary) if primary else None,
+        "detections": [detection_out(d) for d in doc["detections"]],
+        "rail_detection": doc["rail_detection"],
+        "rail_confidence": doc["rail_confidence"],
+        "rail_box": tuple(doc["rail_box"]) if doc["rail_box"] else None,
+        "rotated": doc["rotated"],
+        "image_size": tuple(doc["image_size"]),
+        "timings_ms": doc["timings_ms"],
+    }
+
+
+def _summary_fields(doc: dict, can_edit: bool) -> dict:
+    info, location = CLASS_INFO[doc["type"]], doc["location"]
+    return {
+        "id": str(doc["_id"]),
+        "type": doc["type"],
+        "display_name": info["display"],
+        "kind": info["kind"],
+        "severity": doc["severity"],
+        "status": doc["status"],
+        "confidence": doc["confidence"],
+        "location": Location(
             lat=location["lat"],
             lng=location["lng"],
-            track_id=location.get("track_id", ""),
-            km_marker=location.get("km_marker"),
+            track_id=location["track_id"],
+            km_marker=location["km_marker"],
         ),
-        detections=[detection_out(d) for d in doc.get("detections", [])],
-        image_id=doc["image_id"],
-        original_image_id=doc["original_image_id"],
-        roi_image_id=doc["roi_image_id"],
-        description=doc.get("description", ""),
-        assigned_to=doc.get("assigned_to"),
+        "thumbnail_id": doc["thumbnail_id"],
+        "detected_at": as_utc(doc["detected_at"]),
+        "resolved_at": as_utc(doc.get("resolved_at")),
+        "assigned_to": doc.get("assigned_to"),
+        "created_by": doc["created_by"]["name"],
+        "source": doc["source"],
+        "is_demo": doc["is_demo"],
+        "can_edit": can_edit,
+    }
+
+
+def defect_summary(doc: dict, *, can_edit: bool) -> DefectSummary:
+    return DefectSummary(**_summary_fields(doc, can_edit))
+
+
+def defect_detail(doc: dict, *, can_edit: bool) -> DefectDetail:
+    return DefectDetail(
+        **_summary_fields(doc, can_edit),
+        photo_id=doc["photo_id"],
+        image_size=tuple(doc["image_size"]),
+        rail_box=tuple(doc["rail_box"]) if doc["rail_box"] else None,
+        rail_detection=doc["rail_detection"],
+        rotated=doc["rotated"],
+        detections=[detection_out(d) for d in doc["detections"]],
+        description=doc["description"],
         scheduled_for=as_utc(doc.get("scheduled_for")),
-        detected_at=as_utc(doc["detected_at"]),
-        created_by=doc.get("created_by", {}).get("name", "unknown"),
-        created_by_id=doc.get("created_by", {}).get("id", ""),
-        source=doc.get("source", "web"),
-        is_demo=doc.get("is_demo", False),
-        notes=[
-            NoteOut(text=n["text"], author=n["author"], created_at=as_utc(n["created_at"]))
-            for n in doc.get("notes", [])
-        ],
+        notes=[NoteOut(text=n["text"], author=n["author"], created_at=as_utc(n["created_at"])) for n in doc["notes"]],
         history=[
             HistoryEntry(status=h["status"], changed_by=h["changed_by"], changed_at=as_utc(h["changed_at"]))
-            for h in doc.get("history", [])
+            for h in doc["history"]
         ],
         expires_at=as_utc(doc.get("expires_at")),
     )

@@ -40,9 +40,16 @@ class _Transform:
 
 
 class YoloOnnx:
-    def __init__(self, path: Path, providers: list[str] | None = None) -> None:
+    def __init__(
+        self, path: Path, providers: list[str] | None = None, threads: int = 0, memory_arena: bool = True
+    ) -> None:
+        """``threads=0`` uses every core. Threads and arena change speed and memory, not results."""
         options = ort.SessionOptions()
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        options.intra_op_num_threads = threads
+        options.enable_cpu_mem_arena = memory_arena
+        # Idle worker threads would otherwise busy-wait, which a small shared CPU cannot afford.
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.session = ort.InferenceSession(str(path), options, providers=providers or ["CPUExecutionProvider"])
         metadata = self.session.get_modelmeta().custom_metadata_map
         self.names: dict[int, str] = ast.literal_eval(metadata["names"])
@@ -64,7 +71,7 @@ class YoloOnnx:
         ``resize="stretch"`` ignores the aspect ratio, like the Roboflow export the
         defect model was trained on. ``border`` keeps that many pixels of gray
         padding around the image inside the model canvas; see ml/README.md for
-        why 16 px measurably helps the defect model.
+        why it measurably helps the defect model.
         """
         tensor, transform = self._preprocess(image, resize, border)
         output = self.session.run(None, {self.input_name: tensor})[0]
@@ -81,7 +88,7 @@ class YoloOnnx:
             scale_x, scale_y = area_w / src_w, area_h / src_h
         else:
             ratio = min(area_w / src_w, area_h / src_h)
-            new_w, new_h = round(src_w * ratio), round(src_h * ratio)
+            new_w, new_h = max(1, round(src_w * ratio)), max(1, round(src_h * ratio))
             scale_x = scale_y = ratio
         pad_x = int(round((dst_w - new_w) / 2 - 0.1))
         pad_y = int(round((dst_h - new_h) / 2 - 0.1))

@@ -1,4 +1,8 @@
-from tests.conftest import PASSWORD, auth_headers, demo_headers
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from tests.conftest import PASSWORD, auth_headers, demo_headers, needs_mongo
 
 
 def test_only_admins_manage_users(client, tech_headers, admin_headers):
@@ -28,11 +32,29 @@ def test_duplicate_email_is_rejected(client, admin_headers, technician):
     assert response.status_code == 409
 
 
-def test_short_password_is_rejected(client, admin_headers):
-    response = client.post(
-        "/api/users", headers=admin_headers, json={"name": "A", "email": "a@example.com", "password": "short"}
-    )
-    assert response.status_code == 422
+@needs_mongo
+def test_the_same_new_email_twice_at_once_gives_one_account(client, admin_headers):
+    body = {"name": "Twin", "email": "twin@example.com", "password": "longpassword"}
+    with ThreadPoolExecutor(6) as pool:
+        jobs = [pool.submit(client.post, "/api/users", headers=admin_headers, json=body) for _ in range(6)]
+        assert sorted(job.result().status_code for job in jobs) == [201] + [409] * 5
+
+
+@pytest.mark.parametrize(
+    ("password", "expected"),
+    [("short", 422), ("a" * 72, 201), ("a" * 73, 422), ("\u00e9" * 36, 201), ("\u00e9" * 37, 422)],
+)
+def test_passwords_must_fit_bcrypt(client, admin_headers, password, expected):
+    body = {"name": "A", "email": "a@example.com", "password": password}
+    response = client.post("/api/users", headers=admin_headers, json=body)
+    assert response.status_code == expected
+    assert password not in response.text, "a refused password is not repeated in the answer"
+    if expected == 201:
+        assert auth_headers(client, "a@example.com", password)
+
+
+def test_a_blank_name_is_rejected(client, tech_headers):
+    assert client.patch("/api/users/me", headers=tech_headers, json={"name": "   "}).status_code == 422
 
 
 def test_admin_cannot_delete_self_or_demote_last_admin(client, admin, admin_headers):
@@ -67,6 +89,7 @@ def test_user_updates_own_profile_and_password(client, tech_headers, technician)
         json={"currentPassword": PASSWORD, "newPassword": "another-pass"},
     )
     assert ok.status_code == 204
+    assert client.get("/api/auth/me", headers=tech_headers).status_code == 401, "the old session has ended"
     assert auth_headers(client, technician["email"], "another-pass")
 
 

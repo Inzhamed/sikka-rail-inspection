@@ -1,158 +1,107 @@
-"""Fill the database with sample inspection data for the demo.
+"""Keep the sample records of the public demo in the database, dated relative to today.
 
-Every image is analysed by the real models; only the locations, dates and
-maintenance follow-up are simulated. Seeded records carry ``source="seed"`` so the
-dashboard can label them as sample data, and ``--reset`` only ever removes those.
+The API does this by itself when SEED_SAMPLE_DATA is true. By hand:
+    python -m app.seed             # write the sample records now
+    python -m app.seed --remove    # remove them
 
-Example:
-    python -m app.seed --images ../../PFC2/data/test/images --count 45 --reset
+Only documents with ``source: "seed"`` are ever replaced or removed.
 """
 
 import argparse
-import json
-import random
-from datetime import timedelta
-from pathlib import Path
+import hashlib
+import io
+from contextlib import suppress
+from datetime import datetime, timedelta
 
 from PIL import Image
+from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
 
 from app.config import get_settings
 from app.db import connect, ensure_indexes, utcnow
-from app.defect_classes import choose_primary, severity_for
-from app.images import save_image
-from app.inference.pipeline import InspectionPipeline
+from app.images import THUMBNAIL_SIDE, encode_jpeg, image_document, shrink
+from app.samples import RECORDS, SAMPLES_DIR, build_samples, load_manifest
+from app.visibility import SAMPLE_SOURCE
 
-POINTS_FILE = Path(__file__).parent / "data" / "dz_rail_points.json"
-TEAMS = ["Team Alger-Centre", "Team Blida", "Team Oran", "Team Constantine", "Team Sétif"]
-INSPECTION_RUNS = ["Inspection run IR-02", "Inspection run IR-05", "Inspection run IR-07"]
-NOTES = [
-    "Confirmed on site, ultrasonic check requested.",
-    "Speed restriction to 60 km/h until repair.",
-    "Close to a level crossing, prioritise.",
-    "Photographed again on the return trip, unchanged.",
-]
-REPAIRS = {
-    "Joint": (
-        "Joint inspection and re-tightening",
-        "Re-tightened fishplate bolts and checked the gap.",
-        "Torque wrench",
-    ),
-    "Squats": ("Rail grinding", "Ground the running surface to remove the squat.", "Rail grinder"),
-    "SSquats": ("Rail head repair", "Replaced the damaged rail section.", "Rail section, thermite weld kit"),
-}
+MARKER = "sample_data"
+# How long one server may take before another assumes that it crashed and starts over.
+LEASE = timedelta(minutes=5)
 
 
-def track_id(lng: float) -> str:
-    # Neutral regional codes from longitude bands; real line references are not in the OSM export.
-    return f"DZ-{int(lng + 2.5):02d}"
+def refresh_samples(db: Database, now: datetime | None = None, force: bool = False) -> bool:
+    """Write today's version of the sample records, unless that is already done. Returns True if written.
+
+    With several servers, or a restart in the middle, exactly one does the work at a time.
+    """
+    now = now or utcnow()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    content = hashlib.sha256((SAMPLES_DIR / "manifest.json").read_bytes() + repr(RECORDS).encode()).hexdigest()[:12]
+    version = f"{today:%Y-%m-%d} {content}"
+
+    if not force and not _claim(db, version, now):
+        return False
+    _write(db, today)
+    db.markers.update_one({"_id": MARKER}, {"$set": {"version": version, "locked_until": now}}, upsert=True)
+    return True
 
 
-def follow_up(rng: random.Random, detected_at, now) -> list[tuple[str, object]]:
-    """A plausible status history: older defects are further along."""
-    age_days = (now - detected_at).days
-    steps = [("pending", detected_at)]
-    for status, min_age, chance in (("scheduled", 3, 0.75), ("in-progress", 10, 0.6), ("resolved", 18, 0.7)):
-        if age_days < min_age or rng.random() > chance:
-            break
-        steps.append((status, steps[-1][1] + timedelta(days=rng.uniform(1, max(1.5, age_days / 4)))))
-    return [(s, t) for s, t in steps if t < now]
+def _claim(db: Database, version: str, now: datetime) -> bool:
+    with suppress(DuplicateKeyError):  # another server created the marker at the same moment
+        db.markers.update_one({"_id": MARKER}, {"$setOnInsert": {"version": None, "locked_until": now}}, upsert=True)
+    claimed = db.markers.find_one_and_update(
+        {"_id": MARKER, "version": {"$ne": version}, "locked_until": {"$lte": now}},
+        {"$set": {"locked_until": now + LEASE}},
+    )
+    return claimed is not None
+
+
+def _write(db: Database, today: datetime) -> None:
+    manifest = load_manifest()
+    images, image_ids = [], {}
+    for sample_id, entry in manifest.items():
+        data = (SAMPLES_DIR / entry["photo"]).read_bytes()
+        with Image.open(io.BytesIO(data)) as photo:
+            thumbnail = encode_jpeg(shrink(photo, THUMBNAIL_SIDE), quality=80)
+        # Ids follow the content, so a replaced photo is never confused with a cached older one.
+        photo_id = hashlib.sha256(data).hexdigest()[:32]
+        thumbnail_id = hashlib.sha256(b"thumbnail" + data).hexdigest()[:32]
+        images += [image_document(photo_id, data), image_document(thumbnail_id, thumbnail)]
+        image_ids[sample_id] = (photo_id, thumbnail_id)
+
+    defects, reports = build_samples(today, manifest, image_ids)
+    # Photos first, so no record ever points to a missing one.
+    for collection, documents in (
+        (db.images, [{**image, "source": SAMPLE_SOURCE} for image in images]),
+        (db.defects, defects),
+        (db.reports, reports),
+    ):
+        for document in documents:
+            collection.replace_one({"_id": document["_id"], "source": SAMPLE_SOURCE}, document, upsert=True)
+    for collection, documents in ((db.reports, reports), (db.defects, defects), (db.images, images)):
+        collection.delete_many({"source": SAMPLE_SOURCE, "_id": {"$nin": [doc["_id"] for doc in documents]}})
+
+
+def remove_samples(db: Database) -> int:
+    removed = db.defects.delete_many({"source": SAMPLE_SOURCE}).deleted_count
+    db.reports.delete_many({"source": SAMPLE_SOURCE})
+    db.images.delete_many({"source": SAMPLE_SOURCE})
+    db.markers.delete_one({"_id": MARKER})
+    return removed
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--images", type=Path, required=True)
-    parser.add_argument("--count", type=int, default=45)
-    parser.add_argument("--reset", action="store_true", help="Remove previously seeded records first")
-    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--remove", action="store_true", help="remove the sample records instead")
     args = parser.parse_args()
 
     settings = get_settings()
     db = connect(settings)
+    if args.remove:
+        print(f"Removed {remove_samples(db)} sample records from the database '{settings.mongo_db}'")
+        return
     ensure_indexes(db)
-    pipeline = InspectionPipeline.from_settings(settings)
-    if pipeline is None:
-        raise SystemExit(f"Models not found in {settings.models_dir}")
-
-    if args.reset:
-        seeded = list(db.defects.find({"source": "seed"}, {"image_id": 1, "original_image_id": 1, "roi_image_id": 1}))
-        image_ids = [d[k] for d in seeded for k in ("image_id", "original_image_id", "roi_image_id")]
-        db.images.delete_many({"_id": {"$in": image_ids}})
-        db.reports.delete_many({"defect_id": {"$in": [str(d["_id"]) for d in seeded]}})
-        db.defects.delete_many({"source": "seed"})
-        print(f"Removed {len(seeded)} seeded defects")
-
-    rng = random.Random(args.seed)
-    points = json.loads(POINTS_FILE.read_text(encoding="utf-8"))["points"]
-    paths = sorted(p for p in args.images.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
-    rng.shuffle(paths)
-
-    analysed = []
-    for path in paths:
-        result = pipeline.analyze(Image.open(path))
-        detections = [{"label": d.label, "confidence": d.confidence, "box": list(d.box)} for d in result.detections]
-        primary = choose_primary(detections)
-        if primary:
-            analysed.append((result, detections, primary))
-        if len(analysed) >= args.count:
-            break
-    if not analysed:
-        raise SystemExit("No defects were detected in the given images")
-
-    now = utcnow()
-    for index in range(args.count):
-        result, detections, primary = analysed[index % len(analysed)]
-        lat, lng = rng.choice(points)
-        detected_at = now - timedelta(days=rng.uniform(0.2, 75), minutes=rng.randint(0, 600))
-        history = follow_up(rng, detected_at, now)
-        status = history[-1][0]
-        team = rng.choice(TEAMS) if status != "pending" else None
-
-        severity = severity_for(primary["label"])
-        notes = []
-        if primary["label"] == "Squats" and rng.random() < 0.25:
-            severity = "critical"
-            notes.append({"text": "Escalated after field check: deep squat.", "author": team or "Supervisor"})
-        if rng.random() < 0.3:
-            notes.append({"text": rng.choice(NOTES), "author": team or "Supervisor"})
-
-        document = {
-            "type": primary["label"],
-            "severity": severity,
-            "status": status,
-            "confidence": primary["confidence"],
-            "location": {"lat": lat, "lng": lng, "track_id": track_id(lng), "km_marker": round(rng.uniform(1, 450), 1)},
-            "detections": detections,
-            "image_id": save_image(db, result.annotated, None),
-            "original_image_id": save_image(db, result.original, None),
-            "roi_image_id": save_image(db, result.roi, None),
-            "description": "",
-            "assigned_to": team,
-            "scheduled_for": history[1][1] + timedelta(days=2) if len(history) > 1 else None,
-            "detected_at": detected_at,
-            "created_by": {"id": "seed", "name": rng.choice(INSPECTION_RUNS)},
-            "source": "seed",
-            "is_demo": False,
-            "notes": [{**n, "created_at": detected_at + timedelta(hours=rng.uniform(2, 30))} for n in notes],
-            "history": [{"status": s, "changed_by": team or "Inspection system", "changed_at": t} for s, t in history],
-        }
-        defect_id = db.defects.insert_one(document).inserted_id
-
-        if status == "resolved":
-            title, action, materials = REPAIRS.get(primary["label"], ("Repair", "Repaired the rail.", ""))
-            db.reports.insert_one(
-                {
-                    "defect_id": str(defect_id),
-                    "title": title,
-                    "description": f"{primary['label']} on {document['location']['track_id']}.",
-                    "action": action,
-                    "materials": materials,
-                    "technician": team,
-                    "time_required": f"{rng.randint(2, 8)} hours",
-                    "created_by": {"id": "seed", "name": team},
-                    "created_at": history[-1][1],
-                }
-            )
-    print(f"Seeded {args.count} defects from {len(analysed)} analysed images")
+    refresh_samples(db, force=True)
+    print(f"Wrote {len(RECORDS)} sample records to the database '{settings.mongo_db}'")
 
 
 if __name__ == "__main__":

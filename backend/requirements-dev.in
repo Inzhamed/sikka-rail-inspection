@@ -1,0 +1,7 @@
+-r requirements.in
+-c requirements.txt
+pytest>=9.2,<10
+hypothesis>=6.177,<7
+httpx>=0.29,<1
+mongomock>=4.3,<5
+ruff>=0.17.8,<0.18

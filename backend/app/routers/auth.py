@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Request, status
 
@@ -9,16 +10,15 @@ from app.security import DEMO_PREFIX, CurrentUser, create_access_token, demo_use
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-DEMO_TOKEN_MINUTES = 4 * 60
-
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginRequest, request: Request, db: Db) -> TokenOut:
+def login(body: LoginRequest, request: Request, db: Db, settings: AppSettings) -> TokenOut:
     request.app.state.login_limiter.hit(client_ip(request))
     user = db.users.find_one({"email": body.email.strip().lower()})
-    if user is None or not verify_password(body.password, user.get("password_hash")):
+    # Always verify something: an instant answer would reveal that the account does not exist.
+    if not verify_password(body.password, user.get("password_hash") if user else None):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
-    token = create_access_token(request, str(user["_id"]), user["role"])
+    token = create_access_token(settings, user, timedelta(minutes=settings.access_token_minutes))
     return TokenOut(access_token=token, user=user_out(user))
 
 
@@ -26,10 +26,12 @@ def login(body: LoginRequest, request: Request, db: Db) -> TokenOut:
 def demo_login(request: Request, settings: AppSettings) -> TokenOut:
     if not settings.demo_enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Demo access is disabled")
-    request.app.state.login_limiter.hit(client_ip(request))
-    subject = f"{DEMO_PREFIX}{uuid.uuid4().hex[:12]}"
-    token = create_access_token(request, subject, "demo", minutes=DEMO_TOKEN_MINUTES)
-    return TokenOut(access_token=token, user=user_out(demo_user(subject)))
+    # Counted apart from staff logins, so demo visitors cannot lock an office out of its accounts.
+    request.app.state.demo_login_limiter.hit(client_ip(request))
+    user = demo_user(f"{DEMO_PREFIX}{uuid.uuid4().hex}")
+    # The session lasts as long as what is saved in it: without it, nobody can open those records.
+    token = create_access_token(settings, user, timedelta(hours=settings.demo_ttl_hours))
+    return TokenOut(access_token=token, user=user_out(user))
 
 
 @router.get("/me", response_model=UserOut)

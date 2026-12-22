@@ -1,52 +1,60 @@
-from bson import ObjectId
-from bson.errors import InvalidId
 from fastapi import APIRouter, HTTPException, Response, status
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
-from app.db import utcnow
+from app.db import object_id, utcnow
 from app.deps import Db
-from app.schemas import PasswordChange, ProfileUpdate, UserCreate, UserOut, UserUpdate, user_out
+from app.schemas import ErrorOut, PasswordChange, ProfileUpdate, UserCreate, UserOut, UserUpdate, user_out
 from app.security import AdminUser, StaffUser, hash_password, verify_password
 
 router = APIRouter(prefix="/users", tags=["users"])
 
+CONFLICT = {409: {"model": ErrorOut, "description": "The email address is already used"}}
+
+
+def _email_taken() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
+
 
 def _find_user(db: Db, user_id: str) -> dict:
-    try:
-        user = db.users.find_one({"_id": ObjectId(user_id)})
-    except InvalidId:
-        user = None
+    user = db.users.find_one({"_id": object_id(user_id)})
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user
 
 
-def _ensure_email_free(db: Db, email: str, owner_id: ObjectId | None = None) -> None:
-    existing = db.users.find_one({"email": email})
-    if existing is not None and existing["_id"] != owner_id:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
+def _update_user(db: Db, user: dict, changes: dict) -> UserOut:
+    """Save the changes; a new password or role also ends the user's open sessions."""
+    if "email" in changes:
+        changes["email"] = changes["email"].lower()
+    if not changes:
+        return user_out(user)
+    update: dict = {"$set": changes}
+    if "password_hash" in changes or changes.get("role", user["role"]) != user["role"]:
+        update["$inc"] = {"token_version": 1}
+    try:
+        updated = db.users.find_one_and_update({"_id": user["_id"]}, update, return_document=ReturnDocument.AFTER)
+    except DuplicateKeyError:  # the unique index decides, so two requests at once cannot both win
+        raise _email_taken() from None
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return user_out(updated)
 
 
 # Routes on /me are declared before /{user_id} so "me" is not parsed as an id.
 
 
-@router.patch("/me", response_model=UserOut)
+@router.patch("/me", response_model=UserOut, responses=CONFLICT)
 def update_profile(body: ProfileUpdate, user: StaffUser, db: Db) -> UserOut:
-    changes = body.model_dump(exclude_none=True)
-    if "email" in changes:
-        changes["email"] = changes["email"].lower()
-        _ensure_email_free(db, changes["email"], user["_id"])
-    if "name" in changes:
-        changes["name"] = changes["name"].strip()
-    if changes:
-        db.users.update_one({"_id": user["_id"]}, {"$set": changes})
-    return user_out(db.users.find_one({"_id": user["_id"]}))
+    return _update_user(db, user, body.model_dump(exclude_none=True))
 
 
 @router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(body: PasswordChange, user: StaffUser, db: Db) -> Response:
+    """Change the password. Every session ends, including this one: sign in again with the new password."""
     if not verify_password(body.current_password, user.get("password_hash")):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
-    db.users.update_one({"_id": user["_id"]}, {"$set": {"password_hash": hash_password(body.new_password)}})
+    _update_user(db, user, {"password_hash": hash_password(body.new_password)})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -55,41 +63,36 @@ def list_users(_: AdminUser, db: Db) -> list[UserOut]:
     return [user_out(user) for user in db.users.find().sort("created_at", 1)]
 
 
-@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED, responses=CONFLICT)
 def create_user(body: UserCreate, _: AdminUser, db: Db) -> UserOut:
-    email = body.email.lower()
-    _ensure_email_free(db, email)
     document = {
-        "name": body.name.strip(),
-        "email": email,
+        "name": body.name,
+        "email": body.email.lower(),
         "password_hash": hash_password(body.password),
         "role": body.role,
+        "token_version": 0,
         "created_at": utcnow(),
     }
-    document["_id"] = db.users.insert_one(document).inserted_id
+    try:
+        document["_id"] = db.users.insert_one(document).inserted_id
+    except DuplicateKeyError:
+        raise _email_taken() from None
     return user_out(document)
 
 
-@router.patch("/{user_id}", response_model=UserOut)
+@router.patch("/{user_id}", response_model=UserOut, responses=CONFLICT)
 def update_user(user_id: str, body: UserUpdate, _: AdminUser, db: Db) -> UserOut:
     target = _find_user(db, user_id)
     changes = body.model_dump(exclude_none=True)
-    if "password" in changes:
-        changes["password_hash"] = hash_password(changes.pop("password"))
-    if "email" in changes:
-        changes["email"] = changes["email"].lower()
-        _ensure_email_free(db, changes["email"], target["_id"])
-    if "name" in changes:
-        changes["name"] = changes["name"].strip()
     if (
         changes.get("role") == "technician"
         and target["role"] == "admin"
         and db.users.count_documents({"role": "admin"}) <= 1
     ):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The last admin cannot be demoted")
-    if changes:
-        db.users.update_one({"_id": target["_id"]}, {"$set": changes})
-    return user_out(db.users.find_one({"_id": target["_id"]}))
+    if "password" in changes:
+        changes["password_hash"] = hash_password(changes.pop("password"))
+    return _update_user(db, target, changes)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

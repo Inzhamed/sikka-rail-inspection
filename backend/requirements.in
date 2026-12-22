@@ -1,0 +1,13 @@
+# Direct dependencies. After a change, rebuild the lock files (see README.md, "Dependencies").
+fastapi>=0.168,<0.169
+uvicorn[standard]>=0.58,<1
+pydantic>=2.14,<3
+pydantic-settings>=2.16,<3
+email-validator>=2.4,<3
+python-multipart>=0.0.37,<1
+pymongo>=4.20,<5
+pyjwt>=2.15,<3
+bcrypt>=5.1,<6
+numpy>=2.5,<3
+pillow>=13,<14
+onnxruntime>=1.32,<2

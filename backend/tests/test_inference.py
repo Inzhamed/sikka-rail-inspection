@@ -4,8 +4,12 @@ from PIL import Image
 
 from app.config import Settings
 from app.defect_classes import choose_primary
+from app.inference.photo import read_photo
 from app.inference.pipeline import InspectionPipeline, is_grayscale
 from app.inference.yolo_onnx import YoloOnnx, _Transform, decode_predictions, nms
+from app.samples import SAMPLES_DIR, load_manifest
+from app.schemas import InspectionResult
+from tests.conftest import SECRET
 
 NAMES = {0: "Healthy", 1: "Joint", 2: "SSquats", 3: "Squats"}
 
@@ -93,14 +97,42 @@ def test_letterbox_keeps_aspect_ratio():
     assert (transform.scale_x, transform.pad_x, transform.pad_y) == (2.0, 0.0, 160.0)
 
 
-MODELS = Settings(_env_file=None, jwt_secret="x").models_dir
+SETTINGS = Settings(_env_file=None, jwt_secret=SECRET)
+needs_models = pytest.mark.skipif(
+    not (SETTINGS.models_dir / "defects.onnx").is_file(), reason="model files not present"
+)
 
 
-@pytest.mark.skipif(not (MODELS / "defects.onnx").is_file(), reason="model files not present")
-def test_real_models_run_end_to_end():
-    pipeline = InspectionPipeline.from_settings(Settings(_env_file=None, jwt_secret="x"))
-    gray = pipeline.analyze(Image.new("RGB", (640, 640), (100, 100, 100)))
-    assert gray.rail_detection == "skipped"
-    colour = pipeline.analyze(Image.new("RGB", (800, 400), (150, 90, 60)))
-    assert colour.rail_detection in {"cropped", "not_found"}
-    assert colour.annotated.size == colour.roi.size
+@pytest.fixture(scope="module")
+def models():
+    return InspectionPipeline.from_settings(SETTINGS)
+
+
+def iou(a, b) -> float:
+    width = min(a[2], b[2]) - max(a[0], b[0])
+    height = min(a[3], b[3]) - max(a[1], b[1])
+    shared = max(0, width) * max(0, height)
+    return shared / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - shared)
+
+
+@needs_models
+@pytest.mark.parametrize("sample", load_manifest().values(), ids=lambda sample: sample["id"])
+def test_the_models_still_give_the_published_results(models, sample):
+    with (SAMPLES_DIR / sample["photo"]).open("rb") as file:
+        result = models.analyze(read_photo(file))
+    expected = InspectionResult.model_validate(sample["result"])
+
+    assert (result.rail_detection, result.rotated) == (expected.rail_detection, expected.rotated)
+    assert (result.rail_box is None) == (expected.rail_box is None)
+    if expected.rail_box:
+        assert iou(result.rail_box, expected.rail_box) > 0.98
+    assert [d.label for d in result.detections] == [d.label for d in expected.detections]
+    for found, published in zip(result.detections, expected.detections, strict=True):
+        assert found.confidence == pytest.approx(published.confidence, abs=0.02)
+        assert iou(found.box, published.box) > 0.98
+
+
+@needs_models
+def test_a_blank_picture_gives_no_defect(models):
+    result = models.analyze(Image.new("RGB", (640, 640), (100, 100, 100)))
+    assert not [d for d in result.detections if d.label != "Healthy"]

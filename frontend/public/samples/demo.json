@@ -1,0 +1,1100 @@
+{
+  "anchor": "2026-12-22T00:00:00Z",
+  "defects": [
+    {
+      "id": "47af74c7c6c2129e1acf99b7",
+      "type": "Squats",
+      "displayName": "Squat",
+      "kind": "damage",
+      "severity": "critical",
+      "status": "pending",
+      "confidence": 0.7431,
+      "location": {
+        "lat": 36.73603,
+        "lng": 3.11777,
+        "trackId": "DZ-05",
+        "kmMarker": 11.4
+      },
+      "thumbnailId": "static:thumbs/squats-1.webp",
+      "detectedAt": "2026-12-21T14:24:00Z",
+      "resolvedAt": null,
+      "assignedTo": null,
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:squats-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7431,
+          "severity": "high",
+          "box": [
+            0.23365,
+            0.36796,
+            0.52251,
+            0.62769
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [
+        {
+          "text": "Sample note: Raised to critical.",
+          "author": "Sample data",
+          "createdAt": "2026-12-21T16:48:00Z"
+        }
+      ],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-21T14:24:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "0a430ed8bbf2752a3b8e9163",
+      "type": "Joint",
+      "displayName": "Rail joint",
+      "kind": "joint",
+      "severity": "low",
+      "status": "pending",
+      "confidence": 0.7522,
+      "location": {
+        "lat": 36.46598,
+        "lng": 2.75557,
+        "trackId": "DZ-05",
+        "kmMarker": 52.8
+      },
+      "thumbnailId": "static:thumbs/joint-1.webp",
+      "detectedAt": "2026-12-20T16:48:00Z",
+      "resolvedAt": null,
+      "assignedTo": null,
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:joint-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.7522,
+          "severity": "low",
+          "box": [
+            0.00213,
+            0.18719,
+            0.99512,
+            0.3192
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-20T16:48:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "743b3f239817d77fa69b40ce",
+      "type": "SSquats",
+      "displayName": "Squat cluster",
+      "kind": "damage",
+      "severity": "medium",
+      "status": "pending",
+      "confidence": 0.9469,
+      "location": {
+        "lat": 35.62538,
+        "lng": -0.5903,
+        "trackId": "DZ-01",
+        "kmMarker": 407.2
+      },
+      "thumbnailId": "static:thumbs/ssquats-1.webp",
+      "detectedAt": "2026-12-19T15:36:00Z",
+      "resolvedAt": null,
+      "assignedTo": null,
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:ssquats-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.9469,
+          "severity": "medium",
+          "box": [
+            0.21931,
+            0.00431,
+            0.88152,
+            1.0
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-19T15:36:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "c4551ee44c20b630080ac66f",
+      "type": "Squats",
+      "displayName": "Squat",
+      "kind": "damage",
+      "severity": "high",
+      "status": "scheduled",
+      "confidence": 0.7498,
+      "location": {
+        "lat": 36.33126,
+        "lng": 6.66067,
+        "trackId": "DZ-09",
+        "kmMarker": 455.6
+      },
+      "thumbnailId": "static:thumbs/squats-2.webp",
+      "detectedAt": "2026-12-18T09:36:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team C",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:squats-2.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7498,
+          "severity": "high",
+          "box": [
+            0.27806,
+            0.35217,
+            0.59606,
+            0.61341
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": "2026-12-24T09:36:00Z",
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-18T09:36:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-19T12:00:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "ec7711ea27d7fa1eb7d2c557",
+      "type": "Joint",
+      "displayName": "Rail joint",
+      "kind": "joint",
+      "severity": "low",
+      "status": "pending",
+      "confidence": 0.7142,
+      "location": {
+        "lat": 36.83896,
+        "lng": 7.75305,
+        "trackId": "DZ-10",
+        "kmMarker": 9.7
+      },
+      "thumbnailId": "static:thumbs/field-1.webp",
+      "detectedAt": "2026-12-17T13:12:00Z",
+      "resolvedAt": null,
+      "assignedTo": null,
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:field-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": [
+        0.0,
+        0.225,
+        1.0,
+        0.39062
+      ],
+      "railDetection": "cropped",
+      "rotated": true,
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.7142,
+          "severity": "low",
+          "box": [
+            0.51204,
+            0.2258,
+            0.63564,
+            0.38979
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-17T13:12:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "ff0fd3d0a712ee45b2df3132",
+      "type": "SSquats",
+      "displayName": "Squat cluster",
+      "kind": "damage",
+      "severity": "medium",
+      "status": "scheduled",
+      "confidence": 0.7491,
+      "location": {
+        "lat": 36.142,
+        "lng": 5.48798,
+        "trackId": "DZ-07",
+        "kmMarker": 317.5
+      },
+      "thumbnailId": "static:thumbs/ssquats-2.webp",
+      "detectedAt": "2026-12-16T16:48:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team C",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:ssquats-2.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.7491,
+          "severity": "medium",
+          "box": [
+            0.0875,
+            0.00402,
+            0.78217,
+            1.0
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": "2026-12-26T07:12:00Z",
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-16T16:48:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-17T14:24:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "7d8a118045ffab07e2b7cda0",
+      "type": "Squats",
+      "displayName": "Squat",
+      "kind": "damage",
+      "severity": "critical",
+      "status": "in-progress",
+      "confidence": 0.7431,
+      "location": {
+        "lat": 35.60789,
+        "lng": 6.23583,
+        "trackId": "DZ-08",
+        "kmMarker": 121.9
+      },
+      "thumbnailId": "static:thumbs/squats-1.webp",
+      "detectedAt": "2026-12-15T10:48:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team C",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:squats-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7431,
+          "severity": "high",
+          "box": [
+            0.23365,
+            0.36796,
+            0.52251,
+            0.62769
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [
+        {
+          "text": "Sample note: Speed limit in place until the repair.",
+          "author": "Sample data",
+          "createdAt": "2026-12-15T13:12:00Z"
+        }
+      ],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-15T10:48:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-16T09:36:00Z"
+        },
+        {
+          "status": "in-progress",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-21T09:36:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "ed8b43902674288c75458cb5",
+      "type": "Joint",
+      "displayName": "Rail joint",
+      "kind": "joint",
+      "severity": "low",
+      "status": "scheduled",
+      "confidence": 0.8012,
+      "location": {
+        "lat": 36.19438,
+        "lng": 1.3894,
+        "trackId": "DZ-03",
+        "kmMarker": 214.3
+      },
+      "thumbnailId": "static:thumbs/joint-2.webp",
+      "detectedAt": "2026-12-13T14:24:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team A",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:joint-2.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.8012,
+          "severity": "low",
+          "box": [
+            0.00369,
+            0.15811,
+            0.99323,
+            0.315
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": "2026-12-28T07:12:00Z",
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-13T14:24:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-12-15T16:48:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "c2f494b25d673e58f59735d1",
+      "type": "Squats",
+      "displayName": "Squat",
+      "kind": "damage",
+      "severity": "high",
+      "status": "pending",
+      "confidence": 0.7498,
+      "location": {
+        "lat": 34.85014,
+        "lng": -1.37786,
+        "trackId": "DZ-01",
+        "kmMarker": 561.0
+      },
+      "thumbnailId": "static:thumbs/squats-2.webp",
+      "detectedAt": "2026-12-11T09:36:00Z",
+      "resolvedAt": null,
+      "assignedTo": null,
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:squats-2.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7498,
+          "severity": "high",
+          "box": [
+            0.27806,
+            0.35217,
+            0.59606,
+            0.61341
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-11T09:36:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "109c7486545aa0d57146a06b",
+      "type": "SSquats",
+      "displayName": "Squat cluster",
+      "kind": "damage",
+      "severity": "medium",
+      "status": "in-progress",
+      "confidence": 0.9469,
+      "location": {
+        "lat": 35.15755,
+        "lng": -0.69323,
+        "trackId": "DZ-01",
+        "kmMarker": 498.1
+      },
+      "thumbnailId": "static:thumbs/ssquats-1.webp",
+      "detectedAt": "2026-12-08T16:48:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team B",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:ssquats-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.9469,
+          "severity": "medium",
+          "box": [
+            0.21931,
+            0.00431,
+            0.88152,
+            1.0
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-08T16:48:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team B",
+          "changedAt": "2026-12-10T12:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "changedBy": "Sample team B",
+          "changedAt": "2026-12-20T14:24:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "e6d3e613fb55edecc7cba0fd",
+      "type": "Joint",
+      "displayName": "Rail joint",
+      "kind": "joint",
+      "severity": "low",
+      "status": "resolved",
+      "confidence": 0.7522,
+      "location": {
+        "lat": 34.90361,
+        "lng": 5.74188,
+        "trackId": "DZ-08",
+        "kmMarker": 196.4
+      },
+      "thumbnailId": "static:thumbs/joint-1.webp",
+      "detectedAt": "2026-12-05T12:00:00Z",
+      "resolvedAt": "2026-12-12T12:00:00Z",
+      "assignedTo": "Sample team C",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:joint-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.7522,
+          "severity": "low",
+          "box": [
+            0.00213,
+            0.18719,
+            0.99512,
+            0.3192
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-05T12:00:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-07T14:24:00Z"
+        },
+        {
+          "status": "resolved",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-12T12:00:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "f5506e089d6715420ce3b45f",
+      "type": "SSquats",
+      "displayName": "Squat cluster",
+      "kind": "damage",
+      "severity": "medium",
+      "status": "scheduled",
+      "confidence": 0.7491,
+      "location": {
+        "lat": 35.35922,
+        "lng": 8.18686,
+        "trackId": "DZ-10",
+        "kmMarker": 239.8
+      },
+      "thumbnailId": "static:thumbs/ssquats-2.webp",
+      "detectedAt": "2026-12-02T14:24:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team C",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:ssquats-2.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.7491,
+          "severity": "medium",
+          "box": [
+            0.0875,
+            0.00402,
+            0.78217,
+            1.0
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": "2026-12-23T08:24:00Z",
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-02T14:24:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team C",
+          "changedAt": "2026-12-06T09:36:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "9d4596028eb029eaa819b6f4",
+      "type": "Squats",
+      "displayName": "Squat",
+      "kind": "damage",
+      "severity": "high",
+      "status": "resolved",
+      "confidence": 0.7431,
+      "location": {
+        "lat": 36.42807,
+        "lng": 3.86499,
+        "trackId": "DZ-06",
+        "kmMarker": 118.6
+      },
+      "thumbnailId": "static:thumbs/squats-1.webp",
+      "detectedAt": "2026-11-27T10:48:00Z",
+      "resolvedAt": "2026-12-09T14:24:00Z",
+      "assignedTo": "Sample team A",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:squats-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7431,
+          "severity": "high",
+          "box": [
+            0.23365,
+            0.36796,
+            0.52251,
+            0.62769
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [
+        {
+          "text": "Sample note: Seen again on the next inspection, unchanged.",
+          "author": "Sample data",
+          "createdAt": "2026-11-27T13:12:00Z"
+        }
+      ],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-11-27T10:48:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-11-29T12:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-12-08T09:36:00Z"
+        },
+        {
+          "status": "resolved",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-12-09T14:24:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "d41f26178bebf6368ff02ef1",
+      "type": "Joint",
+      "displayName": "Rail joint",
+      "kind": "joint",
+      "severity": "low",
+      "status": "in-progress",
+      "confidence": 0.7142,
+      "location": {
+        "lat": 36.02054,
+        "lng": 4.744,
+        "trackId": "DZ-07",
+        "kmMarker": 243.7
+      },
+      "thumbnailId": "static:thumbs/field-1.webp",
+      "detectedAt": "2026-11-20T14:24:00Z",
+      "resolvedAt": null,
+      "assignedTo": "Sample team A",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:field-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": [
+        0.0,
+        0.225,
+        1.0,
+        0.39062
+      ],
+      "railDetection": "cropped",
+      "rotated": true,
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.7142,
+          "severity": "low",
+          "box": [
+            0.51204,
+            0.2258,
+            0.63564,
+            0.38979
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-11-20T14:24:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-11-22T12:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-12-18T09:36:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "87676957064734f60318bd6c",
+      "type": "SSquats",
+      "displayName": "Squat cluster",
+      "kind": "damage",
+      "severity": "medium",
+      "status": "resolved",
+      "confidence": 0.9469,
+      "location": {
+        "lat": 35.78216,
+        "lng": 0.60972,
+        "trackId": "DZ-03",
+        "kmMarker": 291.2
+      },
+      "thumbnailId": "static:thumbs/ssquats-1.webp",
+      "detectedAt": "2026-11-13T09:36:00Z",
+      "resolvedAt": "2026-12-01T14:24:00Z",
+      "assignedTo": "Sample team B",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:ssquats-1.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.9469,
+          "severity": "medium",
+          "box": [
+            0.21931,
+            0.00431,
+            0.88152,
+            1.0
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-11-13T09:36:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team B",
+          "changedAt": "2026-11-16T12:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "changedBy": "Sample team B",
+          "changedAt": "2026-11-30T09:36:00Z"
+        },
+        {
+          "status": "resolved",
+          "changedBy": "Sample team B",
+          "changedAt": "2026-12-01T14:24:00Z"
+        }
+      ],
+      "expiresAt": null
+    },
+    {
+      "id": "ac5057059e48d554c74dba41",
+      "type": "Squats",
+      "displayName": "Squat",
+      "kind": "damage",
+      "severity": "high",
+      "status": "resolved",
+      "confidence": 0.7498,
+      "location": {
+        "lat": 34.72525,
+        "lng": 3.2574,
+        "trackId": "DZ-05",
+        "kmMarker": 286.5
+      },
+      "thumbnailId": "static:thumbs/squats-2.webp",
+      "detectedAt": "2026-11-04T15:36:00Z",
+      "resolvedAt": "2026-11-18T16:48:00Z",
+      "assignedTo": "Sample team A",
+      "createdBy": "Sample data",
+      "source": "seed",
+      "isDemo": false,
+      "canEdit": false,
+      "photoId": "static:squats-2.jpg",
+      "imageSize": [
+        640,
+        640
+      ],
+      "railBox": null,
+      "railDetection": "skipped",
+      "rotated": false,
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7498,
+          "severity": "high",
+          "box": [
+            0.27806,
+            0.35217,
+            0.59606,
+            0.61341
+          ]
+        }
+      ],
+      "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
+      "scheduledFor": null,
+      "notes": [],
+      "history": [
+        {
+          "status": "pending",
+          "changedBy": "Sample data",
+          "changedAt": "2026-11-04T15:36:00Z"
+        },
+        {
+          "status": "scheduled",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-11-07T12:00:00Z"
+        },
+        {
+          "status": "in-progress",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-11-18T09:36:00Z"
+        },
+        {
+          "status": "resolved",
+          "changedBy": "Sample team A",
+          "changedAt": "2026-11-18T16:48:00Z"
+        }
+      ],
+      "expiresAt": null
+    }
+  ],
+  "reports": [
+    {
+      "id": "ff17aba14bd4e9a65bab9966",
+      "defectId": "e6d3e613fb55edecc7cba0fd",
+      "title": "Sample report: joint check",
+      "description": "Simulated follow-up of a sample record.",
+      "action": "Tightened the fishplate bolts and checked the gap.",
+      "materials": "Torque wrench",
+      "technician": "Sample team C",
+      "timeRequired": "4 hours",
+      "createdBy": "Sample data",
+      "createdAt": "2026-12-12T12:00:00Z"
+    },
+    {
+      "id": "5f031e282f5c0473e98bce37",
+      "defectId": "9d4596028eb029eaa819b6f4",
+      "title": "Sample report: rail grinding",
+      "description": "Simulated follow-up of a sample record.",
+      "action": "Ground the running surface to remove the squat.",
+      "materials": "Rail grinder",
+      "technician": "Sample team A",
+      "timeRequired": "4 hours",
+      "createdBy": "Sample data",
+      "createdAt": "2026-12-09T14:24:00Z"
+    },
+    {
+      "id": "8fd8da695e883e60f07801ad",
+      "defectId": "87676957064734f60318bd6c",
+      "title": "Sample report: rail replacement",
+      "description": "Simulated follow-up of a sample record.",
+      "action": "Replaced the damaged section of rail.",
+      "materials": "Rail section, weld kit",
+      "technician": "Sample team B",
+      "timeRequired": "4 hours",
+      "createdBy": "Sample data",
+      "createdAt": "2026-12-01T14:24:00Z"
+    },
+    {
+      "id": "3c48151769c18f8d01752a0b",
+      "defectId": "ac5057059e48d554c74dba41",
+      "title": "Sample report: rail grinding",
+      "description": "Simulated follow-up of a sample record.",
+      "action": "Ground the running surface to remove the squat.",
+      "materials": "Rail grinder",
+      "technician": "Sample team A",
+      "timeRequired": "4 hours",
+      "createdBy": "Sample data",
+      "createdAt": "2026-11-18T16:48:00Z"
+    }
+  ]
+}

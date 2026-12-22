@@ -9,38 +9,46 @@ from PIL import Image
 from pymongo.database import Database
 
 from app.db import utcnow
+from app.visibility import SAMPLE_SOURCE
 
-MAX_STORED_SIDE = 1600
+PHOTO_SIDE = 1280
+THUMBNAIL_SIDE = 320
 
 
-def encode_jpeg(image: Image.Image, quality: int = 88) -> tuple[bytes, int, int]:
-    image = image.convert("RGB")
-    if max(image.size) > MAX_STORED_SIDE:
-        image = image.copy()
-        image.thumbnail((MAX_STORED_SIDE, MAX_STORED_SIDE), Image.Resampling.LANCZOS)
+def shrink(image: Image.Image, max_side: int) -> Image.Image:
+    if max(image.size) <= max_side:
+        return image
+    small = image.copy()
+    small.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    return small
+
+
+def encode_jpeg(image: Image.Image, quality: int = 85) -> bytes:
+    # Pillow writes only the pixels, so EXIF (and with it the phone's GPS position) is dropped.
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=quality, optimize=True)
-    return buffer.getvalue(), image.width, image.height
+    return buffer.getvalue()
 
 
-def save_image(db: Database, image: Image.Image, expires_at: datetime | None) -> str:
-    # Random ids: images are served without authentication, so they must not be guessable.
-    image_id = uuid.uuid4().hex
-    data, width, height = encode_jpeg(image)
-    document = {
-        "_id": image_id,
-        "data": Binary(data),
-        "content_type": "image/jpeg",
-        "width": width,
-        "height": height,
-        "created_at": utcnow(),
-    }
+def image_document(image_id: str, data: bytes, expires_at: datetime | None = None) -> dict:
+    document = {"_id": image_id, "data": Binary(data), "content_type": "image/jpeg", "created_at": utcnow()}
     if expires_at is not None:
         document["expires_at"] = expires_at
-    db.images.insert_one(document)
-    return image_id
+    return document
+
+
+def save_images(db: Database, images: list[bytes], expires_at: datetime) -> list[str]:
+    # Random ids: images are served without authentication, so they must not be guessable.
+    documents = [image_document(uuid.uuid4().hex, data, expires_at) for data in images]
+    db.images.insert_many(documents)
+    return [document["_id"] for document in documents]
 
 
 def set_image_expiry(db: Database, image_ids: list[str], expires_at: datetime | None) -> None:
     update = {"$set": {"expires_at": expires_at}} if expires_at else {"$unset": {"expires_at": ""}}
     db.images.update_many({"_id": {"$in": image_ids}}, update)
+
+
+def delete_images(db: Database, image_ids: list[str]) -> None:
+    """Sample photos are shared between records, so they are kept."""
+    db.images.delete_many({"_id": {"$in": image_ids}, "source": {"$ne": SAMPLE_SOURCE}})

@@ -1,17 +1,22 @@
-# Render blueprint for the API (free plan: 512 MB RAM is enough, the API uses ~300 MB).
+# Render blueprint for the API (free plan, 512 MB of memory).
 # Secrets marked sync: false are entered in the Render dashboard, never committed.
 services:
   - type: web
-    name: rail-view-guardian-api
+    name: sikka-api
     runtime: docker
     rootDir: backend
     plan: free
+    # Choose the region closest to the MongoDB Atlas cluster: every request makes several round trips.
+    region: frankfurt
+    # Deploy a commit only after its GitHub checks have passed.
+    autoDeployTrigger: checksPass
+    # Liveness only. /api/ready also checks the database, and restarting would not repair that.
     healthCheckPath: /api/health
     envVars:
       - key: MONGO_URI
         sync: false
       - key: MONGO_DB
-        value: rail_view_guardian
+        value: sikka
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
@@ -22,3 +27,10 @@ services:
         sync: false
       - key: DEMO_ENABLED
         value: "true"
+      - key: SEED_SAMPLE_DATA
+        value: "true"
+      # Render's traffic comes through Cloudflare, which sets this header itself. Render does not
+      # document it: check it after every change of plan or domain, as described in
+      # backend/README.md, "Visitor addresses". Without it, all visitors share one limit.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP

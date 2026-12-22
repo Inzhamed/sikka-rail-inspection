@@ -1,0 +1,467 @@
+[
+  {
+    "id": "squats-1",
+    "photo": "squats-1.jpg",
+    "thumbnail": "thumbs/squats-1.webp",
+    "title": "Squat",
+    "origin": "test-image",
+    "location": {
+      "lat": 36.13309,
+      "lng": 5.36505,
+      "trackId": "DZ-07",
+      "kmMarker": 306.2
+    },
+    "place": "near Sétif",
+    "result": {
+      "verdict": "damage",
+      "primary": {
+        "label": "Squats",
+        "displayName": "Squat",
+        "kind": "damage",
+        "confidence": 0.7431,
+        "severity": "high",
+        "box": [
+          0.23365,
+          0.36796,
+          0.52251,
+          0.62769
+        ]
+      },
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7431,
+          "severity": "high",
+          "box": [
+            0.23365,
+            0.36796,
+            0.52251,
+            0.62769
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.5,
+        "defects": 105.2,
+        "total": 109.1
+      }
+    }
+  },
+  {
+    "id": "ssquats-1",
+    "photo": "ssquats-1.jpg",
+    "thumbnail": "thumbs/ssquats-1.webp",
+    "title": "Squat cluster",
+    "origin": "test-image",
+    "location": {
+      "lat": 36.29137,
+      "lng": 2.26784,
+      "trackId": "DZ-04",
+      "kmMarker": 118.9
+    },
+    "place": "near Khemis Miliana",
+    "result": {
+      "verdict": "damage",
+      "primary": {
+        "label": "SSquats",
+        "displayName": "Squat cluster",
+        "kind": "damage",
+        "confidence": 0.9469,
+        "severity": "medium",
+        "box": [
+          0.21931,
+          0.00431,
+          0.88152,
+          1.0
+        ]
+      },
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.9469,
+          "severity": "medium",
+          "box": [
+            0.21931,
+            0.00431,
+            0.88152,
+            1.0
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.2,
+        "defects": 108.3,
+        "total": 112.2
+      }
+    }
+  },
+  {
+    "id": "joint-1",
+    "photo": "joint-1.jpg",
+    "thumbnail": "thumbs/joint-1.webp",
+    "title": "Rail joint",
+    "origin": "test-image",
+    "location": {
+      "lat": 36.70259,
+      "lng": 4.10679,
+      "trackId": "DZ-06",
+      "kmMarker": 107.4
+    },
+    "place": "near Tizi Ouzou",
+    "result": {
+      "verdict": "joint",
+      "primary": {
+        "label": "Joint",
+        "displayName": "Rail joint",
+        "kind": "joint",
+        "confidence": 0.7522,
+        "severity": "low",
+        "box": [
+          0.00213,
+          0.18719,
+          0.99512,
+          0.3192
+        ]
+      },
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.7522,
+          "severity": "low",
+          "box": [
+            0.00213,
+            0.18719,
+            0.99512,
+            0.3192
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.9,
+        "defects": 105.0,
+        "total": 110.1
+      }
+    }
+  },
+  {
+    "id": "squats-2",
+    "photo": "squats-2.jpg",
+    "thumbnail": "thumbs/squats-2.webp",
+    "title": "Squat",
+    "origin": "test-image",
+    "location": {
+      "lat": 34.78,
+      "lng": 0.14449,
+      "trackId": "DZ-02",
+      "kmMarker": 174.6
+    },
+    "place": "near Saïda",
+    "result": {
+      "verdict": "damage",
+      "primary": {
+        "label": "Squats",
+        "displayName": "Squat",
+        "kind": "damage",
+        "confidence": 0.7498,
+        "severity": "high",
+        "box": [
+          0.27806,
+          0.35217,
+          0.59606,
+          0.61341
+        ]
+      },
+      "detections": [
+        {
+          "label": "Squats",
+          "displayName": "Squat",
+          "kind": "damage",
+          "confidence": 0.7498,
+          "severity": "high",
+          "box": [
+            0.27806,
+            0.35217,
+            0.59606,
+            0.61341
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.6,
+        "defects": 105.3,
+        "total": 109.9
+      }
+    }
+  },
+  {
+    "id": "ssquats-2",
+    "photo": "ssquats-2.jpg",
+    "thumbnail": "thumbs/ssquats-2.webp",
+    "title": "Squat cluster",
+    "origin": "test-image",
+    "location": {
+      "lat": 36.23783,
+      "lng": 7.93774,
+      "trackId": "DZ-10",
+      "kmMarker": 102.3
+    },
+    "place": "near Souk Ahras",
+    "result": {
+      "verdict": "damage",
+      "primary": {
+        "label": "SSquats",
+        "displayName": "Squat cluster",
+        "kind": "damage",
+        "confidence": 0.7491,
+        "severity": "medium",
+        "box": [
+          0.0875,
+          0.00402,
+          0.78217,
+          1.0
+        ]
+      },
+      "detections": [
+        {
+          "label": "SSquats",
+          "displayName": "Squat cluster",
+          "kind": "damage",
+          "confidence": 0.7491,
+          "severity": "medium",
+          "box": [
+            0.0875,
+            0.00402,
+            0.78217,
+            1.0
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.4,
+        "defects": 105.1,
+        "total": 109.2
+      }
+    }
+  },
+  {
+    "id": "joint-2",
+    "photo": "joint-2.jpg",
+    "thumbnail": "thumbs/joint-2.webp",
+    "title": "Rail joint",
+    "origin": "test-image",
+    "location": {
+      "lat": 35.75191,
+      "lng": 4.54932,
+      "trackId": "DZ-07",
+      "kmMarker": 63.8
+    },
+    "place": "near M'Sila",
+    "result": {
+      "verdict": "joint",
+      "primary": {
+        "label": "Joint",
+        "displayName": "Rail joint",
+        "kind": "joint",
+        "confidence": 0.8012,
+        "severity": "low",
+        "box": [
+          0.00369,
+          0.15811,
+          0.99323,
+          0.315
+        ]
+      },
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.8012,
+          "severity": "low",
+          "box": [
+            0.00369,
+            0.15811,
+            0.99323,
+            0.315
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.4,
+        "defects": 105.4,
+        "total": 109.5
+      }
+    }
+  },
+  {
+    "id": "healthy-1",
+    "photo": "healthy-1.jpg",
+    "thumbnail": "thumbs/healthy-1.webp",
+    "title": "Healthy rail",
+    "origin": "test-image",
+    "location": {
+      "lat": 33.17968,
+      "lng": 6.06445,
+      "trackId": "DZ-08",
+      "kmMarker": 208.5
+    },
+    "place": "near Touggourt",
+    "result": {
+      "verdict": "healthy",
+      "primary": null,
+      "detections": [
+        {
+          "label": "Healthy",
+          "displayName": "Healthy rail",
+          "kind": "healthy",
+          "confidence": 0.9833,
+          "severity": null,
+          "box": [
+            0.00188,
+            0.00426,
+            0.99769,
+            1.0
+          ]
+        }
+      ],
+      "railDetection": "skipped",
+      "railConfidence": null,
+      "railBox": null,
+      "rotated": false,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 2.7,
+        "defects": 104.7,
+        "total": 109.0
+      }
+    }
+  },
+  {
+    "id": "field-1",
+    "photo": "field-1.jpg",
+    "thumbnail": "thumbs/field-1.webp",
+    "title": "Colour field photo",
+    "origin": "field-photo",
+    "location": {
+      "lat": 31.67465,
+      "lng": -2.18804,
+      "trackId": "DZ-00",
+      "kmMarker": 611.7
+    },
+    "place": "near Béchar",
+    "result": {
+      "verdict": "joint",
+      "primary": {
+        "label": "Joint",
+        "displayName": "Rail joint",
+        "kind": "joint",
+        "confidence": 0.7142,
+        "severity": "low",
+        "box": [
+          0.51204,
+          0.2258,
+          0.63564,
+          0.38979
+        ]
+      },
+      "detections": [
+        {
+          "label": "Joint",
+          "displayName": "Rail joint",
+          "kind": "joint",
+          "confidence": 0.7142,
+          "severity": "low",
+          "box": [
+            0.51204,
+            0.2258,
+            0.63564,
+            0.38979
+          ]
+        }
+      ],
+      "railDetection": "cropped",
+      "railConfidence": 0.84,
+      "railBox": [
+        0.0,
+        0.225,
+        1.0,
+        0.39062
+      ],
+      "rotated": true,
+      "imageSize": [
+        640,
+        640
+      ],
+      "timingsMs": {
+        "queue": 0.0,
+        "rail": 102.4,
+        "defects": 106.2,
+        "total": 210.6
+      }
+    }
+  }
+]

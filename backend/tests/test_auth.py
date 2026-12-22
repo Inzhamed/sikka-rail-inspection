@@ -1,3 +1,5 @@
+import bcrypt
+import jwt
 import pytest
 
 from tests.conftest import PASSWORD, auth_headers, demo_headers
@@ -29,8 +31,38 @@ def test_api_requires_a_token(client, path):
 
 
 def test_tampered_token_is_rejected(client, tech_headers):
-    token = tech_headers["Authorization"]
-    assert client.get("/api/auth/me", headers={"Authorization": token[:-2] + "xx"}).status_code == 401
+    token = tech_headers["Authorization"].removeprefix("Bearer ")
+    claims = jwt.decode(token, options={"verify_signature": False})
+    forged = jwt.encode(claims, "another-key-that-is-long-enough-for-hs256", algorithm="HS256")
+    unsigned = jwt.encode(claims, None, algorithm="none")
+    for bad in (forged, unsigned, "nonsense"):
+        assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {bad}"}).status_code == 401
+
+
+def test_an_unknown_email_takes_as_long_as_a_wrong_password(client, technician, monkeypatch):
+    checked = []
+    real = bcrypt.checkpw
+    monkeypatch.setattr("app.security.bcrypt.checkpw", lambda *args: checked.append(args) or real(*args))
+    for email in (technician["email"], "nobody@example.com"):
+        response = client.post("/api/auth/login", json={"email": email, "password": "wrong"})
+        assert (response.status_code, response.json()["detail"]) == (401, "Invalid email or password")
+    assert len(checked) == 2
+
+
+def test_an_account_without_a_password_cannot_log_in(client, db, technician):
+    db.users.update_one({"_id": technician["_id"]}, {"$unset": {"password_hash": ""}})
+    response = client.post("/api/auth/login", json={"email": technician["email"], "password": PASSWORD})
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("change", [{"password": "another-pass"}, {"role": "admin"}])
+def test_a_new_password_or_role_ends_open_sessions(client, admin_headers, technician, tech_headers, change):
+    url = f"/api/users/{technician['_id']}"
+    assert client.patch(url, headers=admin_headers, json={"name": "Renamed"}).status_code == 200
+    assert client.get("/api/auth/me", headers=tech_headers).status_code == 200
+    assert client.patch(url, headers=admin_headers, json=change).status_code == 200
+    assert client.get("/api/auth/me", headers=tech_headers).status_code == 401
+    assert auth_headers(client, technician["email"], change.get("password", PASSWORD))
 
 
 def test_token_of_deleted_user_stops_working(client, db, technician, tech_headers):
@@ -61,7 +93,7 @@ def test_login_is_rate_limited(client, technician):
 
 
 def test_health_and_meta_are_public(client):
-    assert client.get("/api/health").json()["modelsLoaded"] is True
+    assert client.get("/api/health").json() == {"status": "ok", "version": "2.0.0"}
     meta = client.get("/api/meta").json()
     assert meta["demoEnabled"] is True
     assert {c["label"] for c in meta["classes"]} == {"Healthy", "Joint", "SSquats", "Squats"}

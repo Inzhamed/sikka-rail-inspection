@@ -1,9 +1,13 @@
-from datetime import timedelta
+import io
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 
+import jwt
 import pytest
+from PIL import Image
 
 from app.db import utcnow
-from tests.conftest import LOCATION, demo_headers, image_bytes, save_defect, upload
+from tests.conftest import LOCATION, demo_headers, image_bytes, needs_mongo, save_defect, upload
 
 
 def test_analysis_returns_detections_and_public_images(client, tech_headers, pipeline):
@@ -11,27 +15,64 @@ def test_analysis_returns_detections_and_public_images(client, tech_headers, pip
 
     assert response.status_code == 201
     analysis = response.json()
-    assert analysis["verdict"] == "defect"
+    assert analysis["verdict"] == "damage"
     assert analysis["primary"]["label"] == "Squats"
     assert analysis["primary"]["severity"] == "high"
     assert pipeline.calls == ["never"]
-    for key in ("originalImageId", "roiImageId", "annotatedImageId"):
-        image = client.get(f"/api/images/{analysis[key]}")
-        assert image.status_code == 200
-        assert image.headers["content-type"] == "image/jpeg"
+    assert analysis["primary"]["box"] == [0.1, 0.1, 0.4, 0.4]
+    assert analysis["railBox"] == [0, 0.25, 1, 0.75]
+    timings = analysis["timingsMs"]
+    assert timings["total"] >= timings["queue"] >= 0
+
+
+def test_one_photo_and_one_thumbnail_are_stored(client, db, tech_headers):
+    exif = Image.Exif()
+    exif[0x010F] = "Phone maker"
+    data = image_bytes((3000, 2000), "JPEG", exif=exif)
+    analysis = upload(client, tech_headers, data=data).json()
+
+    assert analysis["imageSize"] == [1280, 853]
+    assert db.images.count_documents({}) == 2
+    for key, size in (("photoId", (1280, 853)), ("thumbnailId", (320, 213))):
+        response = client.get(f"/api/images/{analysis[key]}")
+        assert response.headers["content-type"] == "image/jpeg"
+        stored = Image.open(io.BytesIO(response.content))
+        assert stored.size == size
+        assert not stored.getexif(), "the photo's metadata, GPS position included, is not kept"
+
+
+def test_images_are_cached_no_longer_than_they_live(client, db, tech_headers):
+    photo_id = upload(client, tech_headers).json()["photoId"]
+    url = f"/api/images/{photo_id}"
+
+    def cache_control() -> tuple[str, int]:
+        value = client.get(url).headers["Cache-Control"]
+        return value.split(",")[0], int(value.split("max-age=")[1].split(",")[0])
+
+    scope, max_age = cache_control()
+    assert scope == "private"
+    assert 3500 < max_age <= 3600
+    db.images.update_many({}, {"$unset": {"expires_at": ""}})
+    assert cache_control() == ("private", 24 * 3600)
+
+
+def test_joints_are_reported_apart_from_damage(client, tech_headers, pipeline):
+    pipeline.detections = [("Joint", 0.9, (0, 0, 0.5, 0.5)), ("Healthy", 0.9, (0, 0, 1, 1))]
+    analysis = upload(client, tech_headers).json()
+    assert (analysis["verdict"], analysis["primary"]["severity"]) == ("joint", "low")
 
 
 def test_most_severe_detection_becomes_the_primary_defect(client, tech_headers, pipeline):
     pipeline.detections = [
-        ("Joint", 0.95, (0, 0, 10, 10)),
-        ("SSquats", 0.50, (0, 0, 20, 20)),
-        ("Squats", 0.40, (5, 5, 9, 9)),
+        ("Joint", 0.95, (0, 0, 0.1, 0.1)),
+        ("SSquats", 0.50, (0, 0, 0.2, 0.2)),
+        ("Squats", 0.40, (0.5, 0.5, 0.9, 0.9)),
     ]
     assert upload(client, tech_headers).json()["primary"]["label"] == "Squats"
 
 
 def test_healthy_image_cannot_be_saved_as_a_defect(client, tech_headers, pipeline):
-    pipeline.detections = [("Healthy", 0.88, (0, 0, 96, 64))]
+    pipeline.detections = [("Healthy", 0.88, (0, 0, 1, 1))]
     analysis = upload(client, tech_headers).json()
     assert analysis["verdict"] == "healthy"
 
@@ -46,14 +87,15 @@ def test_nothing_found_verdict(client, tech_headers, pipeline):
     assert upload(client, tech_headers).json()["verdict"] == "nothing_found"
 
 
-@pytest.mark.parametrize("data", [b"not an image", b""])
+@pytest.mark.parametrize("data", [b"not an image", b"", image_bytes(fmt="GIF")])
 def test_non_images_are_rejected(client, tech_headers, data):
     assert upload(client, tech_headers, data=data).status_code == 415
 
 
-def test_oversized_upload_is_rejected(client, tech_headers, settings):
-    settings.max_upload_mb = 1
-    assert upload(client, tech_headers, data=b"0" * (1024 * 1024 + 10)).status_code == 413
+def test_photos_of_impossible_size_are_rejected(client, tech_headers):
+    response = upload(client, tech_headers, data=image_bytes((6000, 3)))
+    assert response.status_code == 422
+    assert "64 pixels" in response.json()["detail"]
 
 
 def test_missing_models_give_503(client, tech_headers):
@@ -71,7 +113,8 @@ def test_full_maintenance_workflow(client, db, tech_headers):
     assert db.images.count_documents({"expires_at": {"$exists": True}}) == 0, "saved images are kept"
 
     listed = client.get("/api/defects", headers=tech_headers).json()
-    assert [d["id"] for d in listed] == [defect["id"]]
+    assert [d["id"] for d in listed["items"]] == [defect["id"]]
+    assert listed["total"] == 1
 
     updated = client.patch(
         f"/api/defects/{defect['id']}",
@@ -99,17 +142,99 @@ def test_full_maintenance_workflow(client, db, tech_headers):
     resolved = client.get(f"/api/defects/{defect['id']}", headers=tech_headers).json()
     assert resolved["status"] == "resolved"
     assert resolved["history"][-1]["status"] == "resolved"
+    assert resolved["resolvedAt"] == resolved["history"][-1]["changedAt"]
     assert len(client.get(f"/api/reports?defectId={defect['id']}", headers=tech_headers).json()) == 1
 
 
 def test_list_filters(client, tech_headers, pipeline):
     save_defect(client, tech_headers)
-    pipeline.detections = [("Joint", 0.9, (0, 0, 5, 5))]
+    pipeline.detections = [("Joint", 0.9, (0, 0, 0.5, 0.5))]
     save_defect(client, tech_headers)
 
-    assert len(client.get("/api/defects?type=Joint", headers=tech_headers).json()) == 1
-    assert len(client.get("/api/defects?severity=high", headers=tech_headers).json()) == 1
-    assert len(client.get("/api/defects?status=resolved", headers=tech_headers).json()) == 0
+    def total(query: str) -> int:
+        page = client.get(f"/api/defects?{query}", headers=tech_headers).json()
+        assert len(page["items"]) == page["total"]
+        return page["total"]
+
+    assert total("") == 2
+    assert total("type=Joint") == 1
+    assert total("severity=high") == 1
+    assert total("status=resolved") == 0
+
+
+def test_pages_cover_every_defect_once_newest_first(client, db, tech_headers):
+    ids = [save_defect(client, tech_headers)["id"] for _ in range(5)]
+    # Same moment for all: only the id is left to order them.
+    db.defects.update_many({}, {"$set": {"detected_at": utcnow()}})
+    pages = [client.get(f"/api/defects?limit=2&offset={o}", headers=tech_headers).json() for o in (0, 2, 4)]
+    assert [d["id"] for page in pages for d in page["items"]] == sorted(ids, reverse=True)
+    assert {page["total"] for page in pages} == {5}
+    assert client.get("/api/defects?limit=501", headers=tech_headers).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("path", "allowed"),
+    [
+        (["scheduled", "in-progress", "scheduled", "resolved", "pending"], True),
+        (["in-progress", "pending"], False),
+        (["resolved", "scheduled"], False),
+    ],
+)
+def test_status_follows_the_allowed_steps(client, tech_headers, path, allowed):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    responses = [client.patch(url, headers=tech_headers, json={"status": step}) for step in path]
+    assert responses[-1].status_code == (200 if allowed else 409)
+    assert all(r.status_code == 200 for r in responses[:-1])
+    defect = client.get(url, headers=tech_headers).json()
+    assert defect["status"] == (path[-1] if allowed else path[-2])
+    assert (defect["resolvedAt"] is not None) == (defect["status"] == "resolved")
+    assert len(defect["history"]) == 1 + len(path) - (not allowed)
+
+
+def test_repeating_the_current_status_changes_nothing(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    updated = client.patch(url, headers=tech_headers, json={"status": "pending", "assignedTo": " Team B "}).json()
+    assert len(updated["history"]) == 1
+    assert updated["assignedTo"] == "Team B"
+    assert client.patch(url, headers=tech_headers, json={"assignedTo": ""}).json()["assignedTo"] is None
+
+
+def test_saving_twice_returns_the_same_defect(client, db, tech_headers):
+    body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION}
+    first = client.post("/api/defects", headers=tech_headers, json=body)
+    second = client.post("/api/defects", headers=tech_headers, json=body)
+    assert (first.status_code, second.status_code) == (201, 200)
+    assert first.json() == second.json()
+    assert db.defects.count_documents({}) == 1
+
+
+@needs_mongo
+def test_saving_twice_at_the_same_moment_returns_the_same_defect(client, db, tech_headers):
+    for _ in range(5):
+        body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION}
+        with ThreadPoolExecutor(6) as pool:
+            jobs = [pool.submit(client.post, "/api/defects", headers=tech_headers, json=body) for _ in range(6)]
+            responses = [job.result() for job in jobs]
+        assert sorted(r.status_code for r in responses) == [200] * 5 + [201]
+        assert len({r.json()["id"] for r in responses}) == 1
+    assert db.defects.count_documents({}) == 5
+
+
+def test_a_crash_while_saving_loses_nothing(client, db, app, tech_headers, monkeypatch):
+    analysis = upload(client, tech_headers).json()
+    body = {"analysisId": analysis["id"], "location": LOCATION}
+
+    def crash(*_, **__):
+        raise RuntimeError("power cut")
+
+    # After the defect was written, but before the analysis was removed.
+    with monkeypatch.context() as patch:
+        patch.setattr(type(db.analyses), "delete_one", crash)
+        assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 500
+
+    assert db.images.count_documents({"expires_at": {"$exists": True}}) == 0
+    assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 200
+    assert db.defects.count_documents({}) == 1
 
 
 def test_analysis_belongs_to_its_author(client, tech_headers, admin_headers):
@@ -129,12 +254,23 @@ def test_expired_analysis_cannot_be_saved(client, db, tech_headers):
     assert response.status_code == 404
 
 
-def test_invalid_location_is_rejected(client, tech_headers):
+@pytest.mark.parametrize("latitude", ["120", "NaN", "Infinity", "-Infinity", "null", '"north"'])
+def test_invalid_locations_are_rejected(client, tech_headers, latitude):
     analysis = upload(client, tech_headers).json()
-    response = client.post(
-        "/api/defects", headers=tech_headers, json={"analysisId": analysis["id"], "location": {"lat": 120, "lng": 3}}
-    )
+    # Written by hand: Python and the server both accept NaN in JSON, the test client refuses to send it.
+    body = f'{{"analysisId": "{analysis["id"]}", "location": {{"lat": {latitude}, "lng": 3}}}}'
+    headers = tech_headers | {"Content-Type": "application/json"}
+    response = client.post("/api/defects", headers=headers, content=body)
     assert response.status_code == 422
+    assert response.json()["detail"].startswith("location.lat: ")
+
+
+def test_dates_that_do_not_fit_the_calendar_are_rejected(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    response = client.patch(url, headers=tech_headers, json={"scheduledFor": "0001-01-01T00:00:00+14:00"})
+    assert response.status_code == 422
+    planned = client.patch(url, headers=tech_headers, json={"scheduledFor": "2027-01-05T10:00:00+01:00"}).json()
+    assert datetime.fromisoformat(planned["scheduledFor"]) == datetime.fromisoformat("2027-01-05T09:00:00Z")
 
 
 def test_only_admins_delete_defects_and_everything_linked_goes(client, db, tech_headers, admin_headers):
@@ -151,41 +287,17 @@ def test_only_admins_delete_defects_and_everything_linked_goes(client, db, tech_
     assert db.images.count_documents({}) == 0
 
 
-def test_demo_defects_expire_and_are_sandboxed(client, tech_headers):
-    staff_defect = save_defect(client, tech_headers)
+def test_demo_records_expire(client, db):
     visitor = demo_headers(client)
-
     own = save_defect(client, visitor)
-    me = client.get("/api/auth/me", headers=visitor).json()
-    assert own["createdById"] == me["id"]
     assert own["isDemo"] is True
-    assert own["expiresAt"] is not None
-    assert client.patch(f"/api/defects/{own['id']}", headers=visitor, json={"status": "scheduled"}).status_code == 200
-
-    blocked = client.patch(f"/api/defects/{staff_defect['id']}", headers=visitor, json={"status": "resolved"})
-    assert blocked.status_code == 403
-    report = client.post(
-        "/api/reports", headers=visitor, json={"defectId": staff_defect["id"], "title": "t", "technician": "x"}
-    )
-    assert report.status_code == 403
-    assert client.delete(f"/api/defects/{own['id']}", headers=visitor).status_code == 403
-
-    other_visitor = demo_headers(client)
-    response = client.patch(f"/api/defects/{own['id']}", headers=other_visitor, json={"status": "resolved"})
-    assert response.status_code == 403
-
-
-def test_demo_analyses_are_rate_limited(client):
-    visitor = demo_headers(client)
-    for _ in range(3):
-        assert upload(client, visitor).status_code == 201
-    assert upload(client, visitor).status_code == 429
+    assert utcnow() < datetime.fromisoformat(own["expiresAt"]) <= utcnow() + timedelta(hours=24)
+    assert db.images.count_documents({"expires_at": {"$exists": True}}) == 2
+    # The session lasts as long as the record.
+    token = jwt.decode(visitor["Authorization"].split()[1], options={"verify_signature": False})
+    assert token["exp"] >= (utcnow() + timedelta(hours=23, minutes=59)).timestamp()
 
 
 @pytest.mark.parametrize(("image_id", "expected"), [("0" * 32, 404), ("not-hex", 422), ("../etc", 404)])
 def test_image_ids_are_validated(client, image_id, expected):
     assert client.get(f"/api/images/{image_id}").status_code == expected
-
-
-def test_jpeg_with_exif_rotation_is_accepted(client, tech_headers):
-    assert upload(client, tech_headers, data=image_bytes(fmt="JPEG")).status_code == 201

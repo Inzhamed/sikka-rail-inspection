@@ -4,14 +4,16 @@ from typing import Annotated
 
 import bcrypt
 import jwt
-from bson import ObjectId
-from bson.errors import InvalidId
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.db import utcnow
+from app.config import Settings
+from app.db import object_id, utcnow
+from app.deps import get_db
 
 DEMO_PREFIX = "demo-"
+# Checked when an account does not exist, so that login takes as long as for one that does.
+_DUMMY_HASH = "$2b$12$1KlamJQoH7.EkxUXBQuBA.AHE06RwfeHwuEzU6JdTMtWr55G8RSP2"
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -20,18 +22,20 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
-    if not password_hash:
-        return False
     try:
-        return bcrypt.checkpw(password.encode(), password_hash.encode())
-    except ValueError:
+        matches = bcrypt.checkpw(password.encode(), (password_hash or _DUMMY_HASH).encode())
+    except ValueError:  # over 72 bytes, or not text that can be encoded
         return False
+    return matches and password_hash is not None
 
 
-def create_access_token(request: Request, subject: str, role: str, minutes: int | None = None) -> str:
-    settings = request.app.state.settings
-    expires = utcnow() + timedelta(minutes=minutes or settings.access_token_minutes)
-    payload = {"sub": subject, "role": role, "exp": expires}
+def create_access_token(settings: Settings, user: dict, lifetime: timedelta) -> str:
+    payload = {
+        "sub": str(user["_id"]),
+        "role": user["role"],
+        "ver": user.get("token_version", 0),
+        "exp": utcnow() + lifetime,
+    }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
@@ -39,7 +43,7 @@ def demo_user(subject: str) -> dict:
     return {
         "_id": subject,
         "name": "Demo visitor",
-        "email": "demo@rail-view-guardian.app",
+        "email": "demo@sikka.invalid",
         "role": "demo",
         "created_at": None,
     }
@@ -59,22 +63,25 @@ def get_current_user(
 
     settings = request.app.state.settings
     try:
-        payload = jwt.decode(credentials.credentials, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["exp", "sub"]},
+        )
     except jwt.PyJWTError:
         raise unauthorized from None
 
-    subject = str(payload.get("sub", ""))
+    subject = payload["sub"]
     if payload.get("role") == "demo" and subject.startswith(DEMO_PREFIX):
         if not settings.demo_enabled:
             raise unauthorized
         return demo_user(subject)
 
-    # Look the account up on every request so deleted users and role changes apply immediately.
-    try:
-        user = request.app.state.db.users.find_one({"_id": ObjectId(subject)})
-    except InvalidId:
-        user = None
-    if user is None:
+    # Look the account up on every request, so deleting it takes effect immediately. A new password
+    # or role raises token_version, which ends every session opened before the change.
+    user = get_db(request).users.find_one({"_id": object_id(subject)})
+    if user is None or payload.get("ver", 0) != user.get("token_version", 0):
         raise unauthorized
     return user
 
