@@ -34,6 +34,7 @@ def analysis_json(*detections: dict, verdict: str = "damage", **changes) -> dict
         "railConfidence": None,
         "railBox": None,
         "rotated": False,
+        "photoProblems": [],
         "imageSize": [640, 640],
         "timingsMs": {"queue": 0.0, "rail": 2.0, "defects": 80.0, "total": 90.0},
         "expiresAt": "2026-12-22T12:00:00Z",

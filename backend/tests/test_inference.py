@@ -110,6 +110,20 @@ def test_which_view_of_the_photo_is_used(mode, looks_like_rail, finds_rail, used
         assert result.detections[0].box == result.rail_box
 
 
+def test_the_quality_is_that_of_the_view_that_was_used():
+    """A bright sky above a dark rail does not make the rail easier to see."""
+    photo = Image.new("RGB", (200, 100), (230, 230, 230))
+    photo.paste((20, 20, 20), (0, 25, 200, 75))
+    pipeline = InspectionPipeline(_Rails(True), _Defects({CROP}), SETTINGS)
+    assert pipeline.analyze(photo, "auto").photo_problems == ["dark"]
+    assert pipeline.analyze(photo, "never").photo_problems == []
+
+
+def test_a_photo_without_a_rail_is_judged_whole():
+    result = InspectionPipeline(_Rails(True), _Defects(set()), SETTINGS).analyze(Image.new("RGB", (200, 100)))
+    assert (result.rail_detection, result.photo_problems) == ("no_rail", ["dark"])
+
+
 class _Session:
     """Captures the tensor YoloOnnx sends to ONNX Runtime."""
 
@@ -169,6 +183,7 @@ def test_the_models_still_give_the_published_results(models, sample):
     expected = InspectionResult.model_validate(sample["result"])
 
     assert (result.rail_detection, result.rotated) == (expected.rail_detection, expected.rotated)
+    assert result.photo_problems == expected.photo_problems == []
     assert (result.rail_box is None) == (expected.rail_box is None)
     if expected.rail_box:
         assert iou(result.rail_box, expected.rail_box) > 0.98

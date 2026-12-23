@@ -12,6 +12,7 @@ from pydantic.alias_generators import to_camel
 
 from app.db import as_utc
 from app.defect_classes import CLASS_INFO, ClassKind, Severity, choose_primary, verdict_for
+from app.inference.quality import PhotoProblem
 
 Role = Literal["admin", "technician", "demo"]
 StaffRole = Literal["admin", "technician"]
@@ -148,6 +149,8 @@ class InspectionResult(ApiModel):
     rail_box: Box | None
     # True when the rail crop was turned 90 degrees clockwise before the defect model saw it.
     rotated: bool
+    # Why the result may be wrong: the model invents or misses damage in photos like this.
+    photo_problems: list[PhotoProblem]
     image_size: tuple[int, int]
     timings_ms: TimingsOut
 
@@ -268,6 +271,7 @@ class DefectDetail(DefectSummary):
     rail_box: Box | None
     rail_detection: RailDetection
     rotated: bool
+    photo_problems: list[PhotoProblem]
     detections: list[DetectionOut]
     description: str
     scheduled_for: datetime | None
@@ -411,6 +415,8 @@ def _inspection_fields(doc: dict) -> dict:
         "rail_confidence": doc["rail_confidence"],
         "rail_box": tuple(doc["rail_box"]) if doc["rail_box"] else None,
         "rotated": doc["rotated"],
+        # Photos inspected before this was checked do not say.
+        "photo_problems": doc.get("photo_problems", []),
         "image_size": tuple(doc["image_size"]),
         "timings_ms": doc["timings_ms"],
     }
@@ -472,6 +478,7 @@ def defect_detail(doc: dict, *, can_edit: bool) -> DefectDetail:
         rail_box=tuple(doc["rail_box"]) if doc["rail_box"] else None,
         rail_detection=doc["rail_detection"],
         rotated=doc["rotated"],
+        photo_problems=doc.get("photo_problems", []),
         detections=[detection_out(d) for d in doc["detections"]],
         description=doc["description"],
         scheduled_for=as_utc(doc.get("scheduled_for")),

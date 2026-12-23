@@ -348,6 +348,8 @@ export interface components {
             ];
             /** Photoid */
             photoId: string;
+            /** Photoproblems */
+            photoProblems: ("noisy" | "blurred" | "dark" | "overexposed")[];
             primary: components["schemas"]["DetectionOut"] | null;
             /** Railbox */
             railBox: [
@@ -471,6 +473,8 @@ export interface components {
             notes: components["schemas"]["NoteOut"][];
             /** Photoid */
             photoId: string;
+            /** Photoproblems */
+            photoProblems: ("noisy" | "blurred" | "dark" | "overexposed")[];
             /** Phototakenat */
             photoTakenAt: string | null;
             /** Railbox */

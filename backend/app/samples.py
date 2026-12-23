@@ -164,6 +164,7 @@ def build_samples(
             "rail_detection": result.rail_detection,
             "rail_box": list(result.rail_box) if result.rail_box else None,
             "rotated": result.rotated,
+            "photo_problems": result.photo_problems,
             "image_size": list(result.image_size),
             "photo_id": photo_id,
             "thumbnail_id": thumbnail_id,

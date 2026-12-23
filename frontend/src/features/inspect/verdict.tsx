@@ -1,5 +1,7 @@
 import type { Ref } from "react";
+import { InlineNotice } from "@/components/inline-notice";
 import { SeverityMark } from "@/components/severity-mark";
+import { photoWarning } from "@/content/photo-problems";
 import { ui } from "@/content/ui";
 import { strings } from "@/features/inspect/strings";
 import type { InspectionResult } from "@/lib/api/types";
@@ -22,14 +24,18 @@ const classCopy = (label: string) =>
 
 /** What was found, in words. The heading takes the focus when a result arrives, which also announces it. */
 export function Verdict({ result, focus, onFocusChange, headingRef }: VerdictProps) {
-  const { verdict, primary, detections } = result;
+  const { verdict, primary, detections, photoProblems } = result;
   const copy = ui.verdict[verdict];
   // The text about joints already says what a joint is.
   const about = verdict === "damage" && primary ? classCopy(primary.label) : undefined;
   const shown = primary ?? detections[0];
   const isUnsure = shown !== undefined && shown.confidence < UNSURE_UNDER;
   const name = primary?.displayName ?? "";
-  const title = typeof copy.title === "string" ? copy.title : isUnsure ? strings.unsure.title(name) : copy.title(name);
+  const warning = photoWarning(photoProblems);
+  // "Needs repair" is too much to say about a guess, or about damage in a photo where the model invents some.
+  const maybeNoDamage = verdict === "damage" && photoProblems.includes("noisy");
+  const isGuess = isUnsure || maybeNoDamage;
+  const title = typeof copy.title === "string" ? copy.title : isGuess ? strings.unsure.title(name) : copy.title(name);
   const doubt = isUnsure && verdict !== "nothing_found" && strings.unsure[verdict];
 
   return (
@@ -52,9 +58,14 @@ export function Verdict({ result, focus, onFocusChange, headingRef }: VerdictPro
           </p>
         )}
       </div>
-      <p className="max-w-[60ch] lg:text-lg">
-        {/* "Needs repair" is too much to say about a guess. "The model can miss damage" is always true. */}
-        {doubt} {(!doubt || verdict === "healthy") && copy.body}
+      {warning && (
+        <InlineNotice>
+          {warning} {strings.betterPhoto}
+        </InlineNotice>
+      )}
+      <p className="max-w-[60ch] empty:hidden lg:text-lg">
+        {/* "The model can miss damage" is always true. */}
+        {[doubt, (verdict === "healthy" || !(doubt || maybeNoDamage)) && copy.body].filter(Boolean).join(" ")}
       </p>
       {about && (
         <p className="max-w-[60ch] text-muted-foreground">

@@ -46,6 +46,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -105,6 +106,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -164,6 +166,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -223,6 +226,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -282,6 +286,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -341,6 +346,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -388,6 +394,7 @@
       "railConfidence": null,
       "railBox": null,
       "rotated": false,
+      "photoProblems": [],
       "imageSize": [
         640,
         640
@@ -452,6 +459,7 @@
         0.39062
       ],
       "rotated": true,
+      "photoProblems": [],
       "imageSize": [
         640,
         640

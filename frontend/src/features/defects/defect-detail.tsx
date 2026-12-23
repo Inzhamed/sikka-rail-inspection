@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useSession } from "@/app/services";
 import { DetectionFigure } from "@/components/detection-figure";
 import { ErrorNotice } from "@/components/error-notice";
+import { InlineNotice } from "@/components/inline-notice";
 import { QueryState } from "@/components/query-state";
 import { SeverityLabel } from "@/components/severity-mark";
 import { StatusSteps, StatusTrack } from "@/components/status-track";
@@ -23,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { correct } from "@/content/correct";
+import { photoWarning } from "@/content/photo-problems";
 import { ui } from "@/content/ui";
 import { CorrectPlace } from "@/features/defects/correct-place";
 import { DefectWorkflow } from "@/features/defects/defect-workflow";
@@ -89,6 +91,7 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
   }, []);
   const copy = ui.classes[defect.type as keyof typeof ui.classes];
   const words = wordsFor(defect.kind);
+  const warning = photoWarning(defect.photoProblems);
 
   return (
     <article aria-label={defect.displayName}>
@@ -115,6 +118,7 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
           {copy && "caveat" in copy && `${copy.caveat} `}
           {defect.confidence === null ? correct.missed.noScore : `${ui.inspect.score(defect.confidence)}.`}
         </p>
+        {warning && <InlineNotice className="bg-muted">{warning}</InlineNotice>}
       </Section>
 
       <Section title={words.defect.repair} aside={STATUS[defect.status].label}>

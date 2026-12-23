@@ -169,6 +169,7 @@ export const landing = {
       "It draws loose boxes around squats.",
       "It sometimes calls a squat cluster healthy. Large, faint damage is its hardest case, and dropped most in the stricter test.",
       "Most of its false alarms are extra squat boxes, on marks nobody labelled.",
+      "It invents damage in grainy photos, and misses it in blurred, very dark or overexposed ones. A warning appears with most of these results.",
       "It learned from a few photo sources, and each one mostly shows one kind of finding. Expect lower scores on other photos.",
       "Nobody has labelled a set of colour field photos, so its accuracy on them is unknown.",
       "The dataset does not define the squat cluster label. The name is our reading of its photos.",

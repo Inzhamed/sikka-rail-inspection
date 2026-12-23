@@ -36,6 +36,7 @@ class FakePipeline:
 
     def __init__(self) -> None:
         self.detections = [("Squats", 0.91, (0.1, 0.1, 0.4, 0.4))]
+        self.photo_problems: list[str] = []
         self.calls: list[str] = []
         self.sizes: list[tuple[int, int]] = []
         self.may_finish = threading.Event()
@@ -55,6 +56,7 @@ class FakePipeline:
             rail_confidence=0.8,
             rail_box=(0.0, 0.25, 1.0, 0.75),
             rotated=True,
+            photo_problems=self.photo_problems,
             rail_ms=1.0,
             defects_ms=2.0,
         )

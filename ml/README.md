@@ -233,6 +233,28 @@ classes, so they show whether a rail is recognised, not whether the damage is ri
 pictures without a rail is small. The design was chosen while looking at these same pictures, so
 expect somewhat worse on new ones.
 
+**7. A poor photo needs a warning.** Nothing in the result shows that the photo was poor.
+`backend/app/inference/quality.py` measures grain, sharpness, the brightest part and plain white areas in
+the view the defect model saw. The verdicts and the warnings on the same 184 photos
+(`results/app-verdicts.json`):
+
+| Copy | Wrong verdicts | Of these, with a warning | Photos with a warning |
+|---|---|---|---|
+| Original | 1 | 0 | 0 |
+| Dark | 4 | 0 | 0 |
+| Strongly compressed | 4 | 1 | 17 |
+| Slightly blurred | 11 | 10 | 142 |
+| Very blurred | 109 | 96 | 163 |
+| Very dark | 153 | 153 | 184 |
+| Overexposed | 23 | 21 | 177 |
+| Very overexposed | 52 | 52 | 182 |
+| Noisy | 53 | 52 | 181 |
+
+The limits were chosen on training and validation photos, where about 0.1% of 1,654 good photos would get
+a warning. The last step, the sharpness limit from 0.30 to 0.31, was made on the eight sample photos, and
+seven of them are test photos. The altered copies are synthetic, so real poor photos may give other
+numbers. A tilted photo gets no warning: 8 of 184 are wrong at 15 degrees.
+
 ## Error analysis
 
 ![Confusion matrices at the served threshold](../docs/model/confusion-matrix.png)

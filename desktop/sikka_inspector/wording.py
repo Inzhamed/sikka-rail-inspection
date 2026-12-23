@@ -11,6 +11,7 @@ from sikka_inspector.api import (
     Defect,
     Detection,
     NotSikka,
+    PhotoProblem,
     ServerTooSlow,
     ServerUnreachable,
     Severity,
@@ -60,7 +61,34 @@ def result_text(analysis: Analysis) -> ResultText:
         ),
         "nothing_found": ("No rail surface recognised", "Take the photo from above, closer to the rail head."),
     }[analysis.verdict]
+    if warning := photo_warning(analysis.photo_problems):
+        advice = f"{warning} Take a better one if you can."
+        # "Found" and "needs repair" are too much to say about damage in a photo where the model invents some.
+        if analysis.verdict == "damage" and "noisy" in analysis.photo_problems:
+            title, body = f"Possible {name.lower()}", advice
+        else:
+            body = f"{advice} {body}"
     return ResultText(title, body, f"{_rail(analysis)} {_timing(analysis)}")
+
+
+_PROBLEMS: dict[PhotoProblem, str] = {
+    "noisy": "grainy",
+    "blurred": "blurred",
+    "dark": "very dark",
+    "overexposed": "overexposed",
+}
+
+
+def photo_warning(problems: tuple[PhotoProblem, ...]) -> str:
+    """What is wrong with a photo and what that does to the result, or nothing."""
+    if not problems:
+        return ""
+    text = f"The photo is {' and '.join(_PROBLEMS[problem] for problem in problems)}."
+    if "noisy" in problems:
+        text += " In grainy photos the model often sees damage that is not there."
+    if set(problems) - {"noisy"}:
+        text += " The model can miss damage in it."
+    return text
 
 
 def _rail(analysis: Analysis) -> str:

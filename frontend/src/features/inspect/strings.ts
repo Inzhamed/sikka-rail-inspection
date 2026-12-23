@@ -18,6 +18,8 @@ export const strings = {
     healthy: "The model is unsure, so look at the photo yourself.",
   },
 
+  betterPhoto: "Take a better one if you can.",
+
   /** Said next to the photo when the rail was not cropped in the usual way. */
   cropUsed: (mode: keyof typeof ui.inspect.cropOptions) => {
     const { name, help } = ui.inspect.cropOptions[mode];

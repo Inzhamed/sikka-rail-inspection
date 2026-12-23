@@ -37,6 +37,19 @@
             "title": "Photoid",
             "type": "string"
           },
+          "photoProblems": {
+            "items": {
+              "enum": [
+                "noisy",
+                "blurred",
+                "dark",
+                "overexposed"
+              ],
+              "type": "string"
+            },
+            "title": "Photoproblems",
+            "type": "array"
+          },
           "primary": {
             "anyOf": [
               {
@@ -133,6 +146,7 @@
           "railConfidence",
           "railBox",
           "rotated",
+          "photoProblems",
           "imageSize",
           "timingsMs",
           "id",
@@ -401,6 +415,19 @@
             "title": "Photoid",
             "type": "string"
           },
+          "photoProblems": {
+            "items": {
+              "enum": [
+                "noisy",
+                "blurred",
+                "dark",
+                "overexposed"
+              ],
+              "type": "string"
+            },
+            "title": "Photoproblems",
+            "type": "array"
+          },
           "photoTakenAt": {
             "anyOf": [
               {
@@ -549,6 +576,7 @@
           "railBox",
           "railDetection",
           "rotated",
+          "photoProblems",
           "detections",
           "description",
           "scheduledFor",

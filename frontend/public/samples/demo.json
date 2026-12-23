@@ -33,6 +33,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Squats",
@@ -102,6 +103,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Joint",
@@ -165,6 +167,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "SSquats",
@@ -228,6 +231,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Squats",
@@ -305,6 +309,7 @@
       ],
       "railDetection": "cropped",
       "rotated": true,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Joint",
@@ -368,6 +373,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "SSquats",
@@ -440,6 +446,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Squats",
@@ -527,6 +534,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Joint",
@@ -599,6 +607,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Squats",
@@ -662,6 +671,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "SSquats",
@@ -743,6 +753,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Joint",
@@ -824,6 +835,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "SSquats",
@@ -896,6 +908,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Squats",
@@ -997,6 +1010,7 @@
       ],
       "railDetection": "cropped",
       "rotated": true,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Joint",
@@ -1078,6 +1092,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "SSquats",
@@ -1168,6 +1183,7 @@
       "railBox": null,
       "railDetection": "skipped",
       "rotated": false,
+      "photoProblems": [],
       "detections": [
         {
           "label": "Squats",

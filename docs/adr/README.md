@@ -12,3 +12,4 @@
 10. [Let people correct the model, and keep both answers](0010-people-correct-the-model.md)
 11. [Every change says who made it, and keeps what was there](0011-every-change-is-in-the-history.md)
 12. [Keep an unsaved inspection in memory, and read the photo in the browser](0012-unsaved-inspections-and-photo-data.md)
+13. [Warn when a photo is too poor to trust the result](0013-warn-about-poor-photos.md)

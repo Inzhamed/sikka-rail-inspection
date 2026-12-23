@@ -497,6 +497,16 @@ def test_the_date_of_a_photo_is_optional(client, db, tech_headers):
     assert client.get(f"/api/defects/{defect_id}", headers=tech_headers).json()["photoTakenAt"] is None
 
 
+def test_a_defect_remembers_that_its_photo_was_poor(client, db, pipeline, tech_headers):
+    pipeline.photo_problems = ["noisy", "dark"]
+    assert upload(client, tech_headers).json()["photoProblems"] == ["noisy", "dark"]
+    saved = save_defect(client, tech_headers)
+    assert saved["photoProblems"] == ["noisy", "dark"]
+    # Like a record from before photos were checked.
+    db.defects.update_one({"_id": object_id(saved["id"])}, {"$unset": {"photo_problems": ""}})
+    assert client.get(f"/api/defects/{saved['id']}", headers=tech_headers).json()["photoProblems"] == []
+
+
 @pytest.mark.parametrize("days, accepted", [(-1, True), (0.5, True), (2, False), (-40 * 365, False)])
 def test_a_photo_is_not_from_the_future_or_from_a_clock_that_was_never_set(client, db, tech_headers, days, accepted):
     analysis = upload(client, tech_headers).json()

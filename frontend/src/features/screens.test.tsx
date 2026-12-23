@@ -336,6 +336,15 @@ describe("working on a defect", () => {
     expect(screen.getByRole("img", { name: "Rail photo. Squat." })).toHaveAccessibleDescription("");
   });
 
+  it("says that the photo was poor, for whoever plans the repair", async () => {
+    answerWith(defectDetail({ photoProblems: ["noisy", "overexposed"] }));
+    as(demoUser, "/map?defect=defect-a");
+    const detail = await screen.findByRole("article", { name: "Squat" });
+    expect(
+      within(detail).getByText(/^The photo is grainy and overexposed\. .* The model can miss damage/),
+    ).toBeVisible();
+  });
+
   it("does not offer an admin to delete a sample record", async () => {
     answerWith(sample);
     as(admin, "/map?defect=defect-s");

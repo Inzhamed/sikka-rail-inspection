@@ -2,7 +2,8 @@
 
 ``evaluate_backend_runner.py`` scores the boxes of the defect model alone. This one scores the verdict
 a person reads (damage, joint, healthy or nothing found) in automatic mode, and shows how much of it
-survives a colour camera, a dark photo or a shaky hand.
+survives a colour camera, a dark photo or a shaky hand. It also counts how many of the wrong answers
+come with a warning about the photo.
 
 Example:
     python evaluate_app.py --data ../../PFC2/data
@@ -55,7 +56,9 @@ ALTERATIONS: dict[str, Callable[[Image.Image], Image.Image]] = {
     "slightly blurred": lambda image: image.filter(ImageFilter.GaussianBlur(image.width / 320)),
     "very blurred": lambda image: image.filter(ImageFilter.GaussianBlur(image.width / 110)),
     "dark": lambda image: ImageEnhance.Brightness(image).enhance(0.4),
+    "very dark": lambda image: ImageEnhance.Brightness(image).enhance(0.2),
     "overexposed": lambda image: ImageEnhance.Brightness(image).enhance(1.8),
+    "very overexposed": lambda image: ImageEnhance.Brightness(image).enhance(2.2),
     "noisy": noisy,
     "strongly compressed": compressed,
 }
@@ -79,16 +82,16 @@ def main() -> None:
     photos = [Image.open(path).convert("RGB") for path in paths]
     truth = [expected_verdict(path) for path in paths]
 
-    def answer(photo: Image.Image, alter: Callable[[Image.Image], Image.Image]) -> tuple[str, str]:
+    def answer(photo: Image.Image, alter: Callable[[Image.Image], Image.Image]) -> tuple[str, str, bool]:
         result = pipeline.analyze(alter(photo))
         found = [{"label": d.label, "confidence": d.confidence} for d in result.detections]
-        return verdict_for(found), result.rail_detection
+        return verdict_for(found), result.rail_detection, bool(result.photo_problems)
 
     report = {}
     with ThreadPoolExecutor(5) as pool:
         for name, alter in ALTERATIONS.items():
             answers = list(pool.map(lambda photo, alter=alter: answer(photo, alter), photos))
-            pairs = Counter((right, given) for right, (given, _) in zip(truth, answers, strict=True))
+            pairs = Counter((right, given) for right, (given, *_) in zip(truth, answers, strict=True))
             damaged = sum(count for (right, _), count in pairs.items() if right == "damage")
             report[name] = {
                 "photos": len(photos),
@@ -97,7 +100,11 @@ def main() -> None:
                 "damage_found": pairs["damage", "damage"],
                 "damage_called_healthy": pairs["damage", "healthy"],
                 "false_damage": sum(c for (right, given), c in pairs.items() if given == "damage" != right),
-                "not_recognised_as_rail": sum(used == "no_rail" for _, used in answers),
+                "not_recognised_as_rail": sum(used == "no_rail" for _, used, _ in answers),
+                "warned": sum(warned for *_, warned in answers),
+                "wrong_and_warned": sum(
+                    warned and given != right for right, (given, _, warned) in zip(truth, answers, strict=True)
+                ),
             }
             print(f"{name:22}", *(f"{key} {value}" for key, value in report[name].items()), sep="  ", flush=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n")

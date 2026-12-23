@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Literal
 from PIL import Image, ImageOps
 
 from app.inference.geometry import FractionBox, crop_to_photo, expand, to_fractions
+from app.inference.quality import PhotoProblem, find_problems
 from app.inference.yolo_onnx import Detection, YoloOnnx
 
 if TYPE_CHECKING:  # ml/ uses this module without the backend's packages
@@ -35,6 +36,7 @@ class AnalysisResult:
     rail_confidence: float | None
     rail_box: FractionBox | None
     rotated: bool
+    photo_problems: list[PhotoProblem]
     rail_ms: float
     defects_ms: float
 
@@ -46,6 +48,7 @@ class AnalysisResult:
             "rail_confidence": self.rail_confidence,
             "rail_box": list(self.rail_box) if self.rail_box else None,
             "rotated": self.rotated,
+            "photo_problems": self.photo_problems,
         }
 
 
@@ -57,6 +60,7 @@ class View:
     crop_box: tuple[int, int, int, int] | None
     rotated: bool
     is_rail_surface: bool
+    picture: Image.Image
 
 
 class InspectionPipeline:
@@ -101,7 +105,9 @@ class InspectionPipeline:
             view = self._look(photo, crop_box) if rail or view is None else view
             rail_detection = "cropped" if rail else "not_found"
             if rail_crop == "auto" and not (rail and view.is_rail_surface):
-                view, rail, rail_detection = View([], None, False, False), None, "no_rail"
+                # A blurred or dark photo is one of the reasons for not recognising the rail in it.
+                whole, _ = upright_grayscale(photo)
+                view, rail, rail_detection = View([], None, False, False, whole), None, "no_rail"
 
         return AnalysisResult(
             detections=[
@@ -116,6 +122,7 @@ class InspectionPipeline:
             rail_confidence=round(rail.confidence, 4) if rail else None,
             rail_box=to_fractions(view.crop_box, photo.size) if rail else None,
             rotated=view.rotated,
+            photo_problems=find_problems(view.picture),
             rail_ms=round(rail_ms, 1),
             defects_ms=round((time.perf_counter() - started) * 1000 - rail_ms, 1),
         )
@@ -129,7 +136,7 @@ class InspectionPipeline:
             iou=self.settings.nms_iou,
             border=self.settings.defect_border_px,
         )
-        return View(found, crop_box, rotated, is_rail_surface)
+        return View(found, crop_box, rotated, is_rail_surface, picture)
 
 
 def upright_grayscale(picture: Image.Image) -> tuple[Image.Image, bool]:

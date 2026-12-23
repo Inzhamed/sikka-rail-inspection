@@ -19,6 +19,7 @@ DEFAULT_SERVER = "http://localhost:8000/api"
 
 Severity = Literal["low", "medium", "high", "critical"]
 Verdict = Literal["damage", "joint", "healthy", "nothing_found"]
+PhotoProblem = Literal["noisy", "blurred", "dark", "overexposed"]
 Box = tuple[float, float, float, float]
 T = TypeVar("T")
 
@@ -97,6 +98,7 @@ class Analysis:
     rail_detection: Literal["cropped", "not_found", "skipped", "no_rail"]
     rail_box: Box | None
     rotated: bool
+    photo_problems: tuple[PhotoProblem, ...]
     queue_ms: float
     total_ms: float
 
@@ -112,6 +114,7 @@ class Analysis:
             rail_detection=data["railDetection"],
             rail_box=tuple(data["railBox"]) if data["railBox"] else None,
             rotated=data["rotated"],
+            photo_problems=tuple(data.get("photoProblems", ())),  # an older server does not check
             queue_ms=data["timingsMs"]["queue"],
             total_ms=data["timingsMs"]["total"],
         )

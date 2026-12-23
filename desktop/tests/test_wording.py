@@ -23,6 +23,22 @@ def test_a_photo_that_was_not_inspected_says_why_and_what_to_do():
     assert "set the rail crop to Always" in how
 
 
+def test_a_poor_photo_is_said_before_anything_else():
+    grainy = text_for(SQUAT, photoProblems=["noisy"])
+    assert grainy.title == "Possible squat"
+    assert grainy.body.startswith("The photo is grainy. In grainy photos the model often sees damage")
+    assert "needs repair" not in grainy.body
+    dark = text_for(HEALTHY, verdict="healthy", photoProblems=["blurred", "dark"]).body
+    assert dark.startswith("The photo is blurred and very dark. The model can miss damage in it.")
+    assert "nothing to save" in dark
+
+
+def test_an_older_server_does_not_check_the_photo():
+    answer = analysis_json(SQUAT)
+    del answer["photoProblems"]
+    assert "needs repair" in result_text(Analysis.from_json(answer)).body
+
+
 def test_time_in_the_queue_is_told_apart():
     timings = {"queue": 2400.0, "rail": 0, "defects": 0, "total": 2500.0}
     assert "100 ms on the server, after 2.4 s behind other photos" in text_for(SQUAT, timingsMs=timings).how

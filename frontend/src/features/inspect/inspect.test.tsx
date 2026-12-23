@@ -210,6 +210,36 @@ describe("the way a rail is cropped", () => {
   });
 });
 
+describe("a poor photo", () => {
+  it("may show damage that is not there, so it is not sent to repair", async () => {
+    server.use(answer({ photoProblems: ["noisy"] }));
+    const { container } = open("/inspect");
+    await choose(photo());
+    await verdict("Possible squat");
+    expect(screen.getByText(/^The photo is grainy\. In grainy photos the model often sees damage/)).toBeVisible();
+    expect(screen.queryByText(/needs repair/i)).not.toBeInTheDocument();
+    // A warning is not a refusal.
+    expect(screen.getByRole("button", { name: "Save defect" })).toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("may hide damage, also when it is called healthy", async () => {
+    server.use(answer({ verdict: "healthy", primary: null, detections: [], photoProblems: ["blurred", "dark"] }));
+    open("/inspect");
+    await choose(photo());
+    await verdict("No damage found in this photo");
+    expect(screen.getByText(/^The photo is blurred and very dark\. The model can miss damage in it\./)).toBeVisible();
+  });
+
+  it("says nothing about a good one", async () => {
+    server.use(answer({}));
+    open("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    expect(screen.queryByText(/^The photo is /)).not.toBeInTheDocument();
+  });
+});
+
 describe("an unsure result", () => {
   const joint = { ...detections.joint, confidence: 0.49 };
   const cluster = { ...detections.cluster, confidence: 0.38 };

@@ -219,6 +219,7 @@ def create_defect(
             key: analysis[key]
             for key in ("detections", "rail_detection", "rail_box", "rotated", "image_size", "photo_id", "thumbnail_id")
         },
+        "photo_problems": analysis.get("photo_problems", []),
         "description": body.description,
         "assigned_to": None,
         "scheduled_for": None,
