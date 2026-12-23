@@ -37,6 +37,14 @@ flowchart LR
 The API contract is `backend/app/schemas.py`. `openapi.json` is generated from it, and the website's types from that. CI
 fails when either is out of date.
 
+## Who does what
+
+![Use case diagram: what visitors, demo visitors, technicians and administrators can do](diagrams/use-cases.png)
+
+The diagram is drawn by `diagrams/use_cases.py`; [the SVG](diagrams/use-cases.svg) stays sharp at any size. The rules
+behind it are in `backend/app/security.py` and `visibility.py`. Training the models is not in it, because it happens in
+`ml/` and not in the running system.
+
 ## Data
 
 | Collection | Holds | Expires |
