@@ -143,8 +143,8 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
 
       <Facts defect={defect} />
 
-      {/* The server keeps the sample records, even from an admin. */}
-      {user?.role === "admin" && defect.source !== "seed" && (
+      {/* An admin, or the demo visitor who saved it. Nobody can delete a sample record. */}
+      {defect.canEdit && user?.role !== "technician" && (
         <Section>
           <DeleteDefect defect={defect} onDeleted={onClose} />
         </Section>

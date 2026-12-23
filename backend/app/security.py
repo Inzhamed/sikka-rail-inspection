@@ -100,4 +100,6 @@ def require_roles(*roles: str) -> Callable[[dict], dict]:
 
 AdminUser = Annotated[dict, Depends(require_roles("admin"))]
 StaffUser = Annotated[dict, Depends(require_roles("admin", "technician"))]
+# Staff records are deleted by admins only. A demo visitor can delete what they saved themselves.
+DeletingUser = Annotated[dict, Depends(require_roles("admin", "demo"))]
 InspectorUser = Annotated[dict, Depends(require_roles("admin", "technician", "demo"))]

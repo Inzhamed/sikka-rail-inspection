@@ -5,6 +5,9 @@ export const reportWords = {
   defect: "Finding",
   chooseDefect: "Choose an open finding",
   nothingToReport: "A report is about a finding you saved. Inspect a photo and save what it finds first.",
+  allClosed:
+    "Everything you can report on is resolved or a false alarm. To report more work on one of them, reopen it first.",
+  seeDefects: "See the defects",
   reportTitle: "Title",
   defaultTitle: (defect: string, place: string) => `${defect} repair, ${place}`,
   workDone: "Work done",

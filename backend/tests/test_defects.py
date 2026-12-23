@@ -518,7 +518,7 @@ def test_a_photo_is_not_from_the_future_or_from_a_clock_that_was_never_set(clien
     assert db.defects.count_documents({}) == int(accepted)
 
 
-def test_only_admins_delete_defects_and_everything_linked_goes(client, db, tech_headers, admin_headers):
+def test_only_admins_delete_staff_defects_and_everything_linked_goes(client, db, tech_headers, admin_headers):
     defect = save_defect(client, tech_headers)
     client.post(
         "/api/reports",

@@ -22,7 +22,7 @@ from app.schemas import (
     defect_detail,
     defect_summary,
 )
-from app.security import AdminUser, CurrentUser, InspectorUser
+from app.security import CurrentUser, DeletingUser, InspectorUser
 from app.visibility import can_edit, visible_to
 
 router = APIRouter(prefix="/defects", tags=["defects"])
@@ -315,8 +315,8 @@ def add_note(defect_id: str, body: NoteCreate, user: InspectorUser, db: Db) -> D
 
 
 @router.delete("/{defect_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_defect(defect_id: str, admin: AdminUser, db: Db) -> Response:
-    defect = find_editable_defect(db, defect_id, admin)
+def delete_defect(defect_id: str, user: DeletingUser, db: Db) -> Response:
+    defect = find_editable_defect(db, defect_id, user)
     # The defect goes before its photos and after its reports: if this stops halfway, it can be repeated.
     db.reports.delete_many({"defect_id": str(defect["_id"])})
     db.defects.delete_one({"_id": defect["_id"]})

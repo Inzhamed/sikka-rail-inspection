@@ -42,12 +42,11 @@ class SampleRecord:
     steps: tuple[tuple[str, float], ...] = ()
     team: str | None = None
     planned_in: float | None = None  # days after midnight today
-    severity: str | None = None  # when a person changed the one given by the class
     note: str | None = None
 
 
 RECORDS = (
-    SampleRecord("squats-1", 36.73603, 3.11777, 0.4, severity="critical", note="Raised to critical."),
+    SampleRecord("squats-1", 36.73603, 3.11777, 0.4, note="Raised to critical."),
     SampleRecord("joint-1", 36.46598, 2.75557, 1.3),
     SampleRecord("ssquats-1", 35.62538, -0.5903, 2.35),
     SampleRecord("squats-2", 36.33126, 6.66067, 3.6, (("scheduled", 2.5),), "Sample team C", 2.4),
@@ -60,7 +59,6 @@ RECORDS = (
         6.55,
         (("scheduled", 5.6), ("in-progress", 0.6)),
         "Sample team C",
-        severity="critical",
         note="Speed limit in place until the repair.",
     ),
     SampleRecord("joint-2", 36.19438, 1.3894, 8.4, (("scheduled", 6.3),), "Sample team A", 6.3),
@@ -118,6 +116,11 @@ RECORDS = (
 )
 
 
+# Raised by a person, with the class's own severity still in the history. By photo, because the same damage
+# cannot be critical in one record and less than that in another.
+RAISED = {"squats-1": "critical"}
+
+
 def load_manifest() -> dict[str, dict]:
     entries = json.loads((SAMPLES_DIR / "manifest.json").read_text(encoding="utf-8"))
     return {entry["id"]: entry for entry in entries}
@@ -144,11 +147,25 @@ def build_samples(
         result = InspectionResult.model_validate(manifest[record.photo]["result"])
         photo_id, thumbnail_id = image_ids[record.photo]
         status = record.steps[-1][0] if record.steps else "pending"
+        severity = RAISED.get(record.photo, result.primary.severity)
+        history = [{"status": "pending", "changed_by": AUTHOR["name"], "changed_at": at(record.found)}]
+        if severity != result.primary.severity:
+            history.append(
+                {
+                    "event": "severity",
+                    "status": "pending",
+                    "previous_value": result.primary.severity,
+                    "new_value": severity,
+                    "changed_by": AUTHOR["name"],
+                    "changed_at": at(record.found - 0.1),
+                }
+            )
+        history += [{"status": s, "changed_by": record.team, "changed_at": at(days)} for s, days in record.steps]
         resolved_at = at(record.steps[-1][1]) if status == "resolved" else None
         defect = {
             "_id": _record_id("defect", number),
             "type": result.primary.label,
-            "severity": record.severity or result.primary.severity,
+            "severity": severity,
             "status": status,
             "confidence": result.primary.confidence,
             "location": {
@@ -181,10 +198,7 @@ def build_samples(
             ]
             if record.note
             else [],
-            "history": [
-                {"status": "pending", "changed_by": AUTHOR["name"], "changed_at": at(record.found)},
-                *({"status": s, "changed_by": record.team, "changed_at": at(days)} for s, days in record.steps),
-            ],
+            "history": history,
         }
         defects.append(defect)
 

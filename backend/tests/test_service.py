@@ -4,6 +4,7 @@ import json
 import logging
 import subprocess
 import sys
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,9 +86,10 @@ def test_the_server_starts_without_its_database_and_recovers(settings, db, pipel
         assert "Retry-After" in login.headers
 
         reachable = True
-        for _ in range(100):
-            if (ready := client.get("/api/ready")).status_code == 200:
-                break
+        # By time and not by number of requests: creating the indexes is slower on a busy computer.
+        give_up = time.monotonic() + 20
+        while (ready := client.get("/api/ready")).status_code != 200 and time.monotonic() < give_up:
+            time.sleep(0.02)
         assert ready.json() == {"ready": True, "database": True, "models": True}
 
 

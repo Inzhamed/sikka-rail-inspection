@@ -49,7 +49,7 @@ The version of `@playwright/test` is fixed, because every version brings its own
 | `own-photo` | Two files that cannot work, then a colour photo, then saving it |
 | `poor-photo` | A grainy photo gets a warning, a good one does not, and the warning stays with the saved defect |
 | `unsaved` | A photo from a phone fills in its place and date, and is still there after the back button, with what was typed. Then it is saved, or discarded |
-| `isolation` | A second visitor does not see the first one's record, in the list or by its address |
+| `isolation` | A second visitor does not see the first one's record, in the list or by its address, and the first one can delete it |
 | `staff` | Users, deleting a defect, a new password that ends the session |
 | `addresses` | Shared links, links to the old site, the back button and the place it returns to, filters in the address, the theme before the first paint |
 | `resilience` | Blocked storage, two tabs, a lost connection, a setting that must not outlive its photo |

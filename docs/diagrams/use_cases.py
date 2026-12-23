@@ -155,7 +155,7 @@ shapes.append(
     f'fill="{PAPER}" stroke="{SLATE}" stroke-width="1.3"/>'
 )
 for number, line in enumerate(
-    ["Demo visitors see the sample", "records and their own, and", "change only their own.", "", "Nobody can change a sample."]
+    ["Demo visitors see the sample", "records and their own, and", "change or delete only their own.", "", "Nobody can change a sample."]
 ):
     shapes.append(text(left + 16, top + 34 + number * 22, line, 16, INK, anchor="start"))
 
@@ -189,6 +189,12 @@ associate(322, visitor_y - 6, "about", "demo", "signin")
 associate(322, user_y - 6, "signout", "inspect", "map", "search", "view", "urgent", "follow", "report", "read")
 associate(322, own_y - 6, "profile", "password")
 associate(322, admin_y - 6, "users", "delete")
+# From the demo visitor around the outside, so that it does not cross the lines of the others.
+delete_x, delete_y, delete_rx = cases["delete"]
+lines.append(
+    f'<path d="M95 {user_y + 120:.1f}V{admin_y + 92:.1f}H428L{delete_x - delete_rx:.1f} {delete_y:.1f}" fill="none" '
+    f'stroke="{INK}" stroke-width="1.5"/>'
+)
 associate(1730, (auto[0] + auto[1]) / 2 - 6, "renew", "expire")
 associate(1730, map_y, "map", "place")
 is_a(125, user_y - 6, 258, user_y - 6)

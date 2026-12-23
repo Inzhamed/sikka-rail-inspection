@@ -84,10 +84,10 @@ One filter, `visible_to(user)` in `app/visibility.py`, is used by every defect a
 
 | | Sample records | Own demo records | Other visitors' records | Staff records |
 |---|---|---|---|---|
-| Demo visitor | read | read, change | hidden (404) | hidden (404) |
+| Demo visitor | read | read, change, delete | hidden (404) | hidden (404) |
 | Technician, admin | read | | hidden (404) | read, change |
 
-Only admins delete defects, and nobody can change or delete a sample record. Demo records expire after `DEMO_TTL_HOURS`, and so does the session that
+Only admins delete staff records, and nobody can change or delete a sample record. Demo records expire after `DEMO_TTL_HOURS`, and so does the session that
 created them. Photos are served without a login, by a random 128-bit id.
 
 ## Configuration
@@ -154,7 +154,7 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 | `GET /api/defects`, `GET /api/defects/{id}` | signed in | Filter by `status`, `severity`, `type`; page with `limit`, `offset` |
 | `PATCH /api/defects/{id}` | signed in | Status, severity, team, planned date, place, description |
 | `POST /api/defects/{id}/notes` | signed in | Add a note |
-| `DELETE /api/defects/{id}` | admin | Delete a defect with its photos and reports |
+| `DELETE /api/defects/{id}` | admin, demo (own records) | Delete a defect with its photos and reports |
 | `GET /api/reports`, `POST /api/reports` | signed in | Intervention reports, newest 500; can mark the defect resolved |
 | `PATCH /api/reports/{id}` | signed in | Correct a report. What it said before is kept in `corrections` |
 | `/api/users` | admin | Manage accounts. The last admin cannot be demoted or deleted |

@@ -67,6 +67,15 @@
           "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-21T14:24:00Z"
+        },
+        {
+          "event": "severity",
+          "status": "pending",
+          "previousLocation": null,
+          "previousValue": "high",
+          "newValue": "critical",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-21T16:48:00Z"
         }
       ],
       "expiresAt": null
@@ -482,6 +491,15 @@
           "changedAt": "2026-12-15T10:48:00Z"
         },
         {
+          "event": "severity",
+          "status": "pending",
+          "previousLocation": null,
+          "previousValue": "high",
+          "newValue": "critical",
+          "changedBy": "Sample data",
+          "changedAt": "2026-12-15T13:12:00Z"
+        },
+        {
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
@@ -881,7 +899,7 @@
       "type": "Squats",
       "displayName": "Squat",
       "kind": "damage",
-      "severity": "high",
+      "severity": "critical",
       "status": "resolved",
       "foundBy": "model",
       "confidence": 0.7431,
@@ -942,6 +960,15 @@
           "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-27T10:48:00Z"
+        },
+        {
+          "event": "severity",
+          "status": "pending",
+          "previousLocation": null,
+          "previousValue": "high",
+          "newValue": "critical",
+          "changedBy": "Sample data",
+          "changedAt": "2026-11-27T13:12:00Z"
         },
         {
           "event": "status",

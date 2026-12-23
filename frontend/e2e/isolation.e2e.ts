@@ -1,5 +1,14 @@
 import { ui } from "../src/content/ui";
-import { defectDetail, expect, openDemo, openFromMenu, sampleRecords, saveFinding, test } from "./support/fixtures";
+import {
+  defectDetail,
+  expect,
+  openDemo,
+  openFromMenu,
+  sampleRecords,
+  saveFinding,
+  test,
+  toast,
+} from "./support/fixtures";
 
 test("a visitor cannot see what another one saved, in the list or by its address", async ({
   page,
@@ -30,5 +39,13 @@ test("a visitor cannot see what another one saved, in the list or by its address
 
   // And it is still there for the visitor who saved it.
   await page.goto(address);
-  await expect(defectDetail(page, "Squat")).toBeVisible();
+  const own = defectDetail(page, "Squat");
+  await expect(own).toBeVisible();
+
+  // Until they delete it, which takes nothing else with it.
+  await own.getByRole("button", { name: ui.defect.delete }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: ui.confirm.deleteDefect.confirm }).click();
+  await expect(toast(page, ui.toast.defectDeleted)).toBeVisible();
+  await openFromMenu(page, ui.nav.defects);
+  await expect(page.getByText(ui.defects.count(all, all))).toBeVisible();
 });

@@ -34,7 +34,11 @@ def test_sample_records_tell_a_consistent_story():
         assert defect["severity"] in (info["severity"], "critical")
         assert [defect["location"]["lat"], defect["location"]["lng"]] in POINTS
 
-        steps = [entry["status"] for entry in defect["history"]]
+        raised = [e for e in defect["history"] if e.get("event") == "severity"]
+        assert [(e["previous_value"], e["new_value"]) for e in raised] == (
+            [(info["severity"], defect["severity"])] if defect["severity"] != info["severity"] else []
+        ), "a severity that is not the one of the class says who changed it"
+        steps = [entry["status"] for entry in defect["history"] if entry not in raised]
         assert steps[0] == "pending" and steps[-1] == defect["status"]
         assert all(new in TRANSITIONS[old] for old, new in zip(steps, steps[1:], strict=False))
         times = [entry["changed_at"] for entry in defect["history"]]
@@ -47,6 +51,13 @@ def test_sample_records_tell_a_consistent_story():
         texts = [defect["description"], *(n["text"] for n in defect["notes"]), *([report["title"]] if report else [])]
         assert all(text.startswith("Sample ") for text in texts)
     assert not reports_by_defect
+
+
+def test_the_same_photo_has_the_same_severity_everywhere():
+    severities = {}
+    for defect in built()[0]:
+        severities.setdefault(defect["photo_id"], set()).add(defect["severity"])
+    assert all(len(found) == 1 for found in severities.values()), severities
 
 
 @pytest.mark.skipif(not PUBLIC_DIR.is_dir(), reason="the frontend folder is not here")

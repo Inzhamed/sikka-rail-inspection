@@ -92,6 +92,19 @@ def test_admins_cannot_delete_a_demo_record_they_cannot_see(client, people, admi
     assert client.delete(f"/api/defects/{people['alice']['defect']}", headers=admin_headers).status_code == 404
 
 
+def test_visitors_delete_their_own_records_and_no_others(client, db, people):
+    alice, sample = people["alice"], db.defects.find_one({"source": "seed"})
+    for defect_id, status in ((people["bob"]["defect"], 404), (people["staff"]["defect"], 404), (sample["_id"], 403)):
+        assert client.delete(f"/api/defects/{defect_id}", headers=alice["headers"]).status_code == status
+    before = {name: db[name].count_documents({}) for name in ("defects", "reports", "images")}
+
+    assert client.delete(f"/api/defects/{alice['defect']}", headers=alice["headers"]).status_code == 204
+    # Their photo, its thumbnail and their report go too, and nothing else.
+    after = {name: db[name].count_documents({}) for name in before}
+    assert after == {"defects": before["defects"] - 1, "reports": before["reports"] - 1, "images": before["images"] - 2}
+    assert client.get(f"/api/defects/{alice['defect']}", headers=alice["headers"]).status_code == 404
+
+
 def test_expired_records_vanish_before_the_database_removes_them(client, db, people):
     alice = people["alice"]
     detail = client.get(f"/api/defects/{alice['defect']}", headers=alice["headers"]).json()

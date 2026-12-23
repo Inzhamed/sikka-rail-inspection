@@ -352,6 +352,30 @@ describe("working on a defect", () => {
     expect(screen.queryByRole("button", { name: "Delete defect" })).not.toBeInTheDocument();
   });
 
+  it("lets a demo visitor delete what they saved, but not a technician", async () => {
+    let deleted = false;
+    server.use(
+      http.delete(url("/defects/defect-a"), () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    answerWith(defectDetail());
+    const { unmount } = as(technician, "/map?defect=defect-a");
+    await screen.findByRole("article", { name: "Squat" });
+    expect(screen.queryByRole("button", { name: "Delete defect" })).not.toBeInTheDocument();
+    unmount();
+
+    as(demoUser, "/map?defect=defect-a");
+    await userEvent.click(await screen.findByRole("button", { name: "Delete defect" }));
+    const question = await screen.findByRole("alertdialog");
+    expect(question).toHaveTextContent("This can't be undone.");
+    expect(deleted).toBe(false);
+    await userEvent.click(within(question).getByRole("button", { name: "Delete defect" }));
+    expect(await screen.findByText("Defect deleted")).toBeVisible();
+    expect(deleted).toBe(true);
+  });
+
   it("draws the photo with the severity people chose", async () => {
     answerWith(defectDetail({ severity: "critical" }));
     as(demoUser, "/map?defect=defect-a");
@@ -452,6 +476,14 @@ describe("reports", () => {
     as(demoUser, "/reports");
     expect(await screen.findByRole("link", { name: "Inspect a rail photo" })).toHaveAttribute("href", "/inspect");
     expect(screen.queryByRole("button", { name: "File report" })).not.toBeInTheDocument();
+  });
+
+  it("says that everything is closed, and not that nothing was saved", async () => {
+    answerWith(defectDetail({ status: "resolved" }), defectDetail({ id: "defect-f", status: "false-alarm" }), sample);
+    as(demoUser, "/reports");
+    expect(await screen.findByText(/^Everything you can report on is resolved or a false alarm/)).toBeVisible();
+    expect(screen.queryByText(/Inspect a photo and save what it finds first/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the defects" })).toHaveAttribute("href", "/defects");
   });
 
   it("says what is missing instead of refusing silently", async () => {

@@ -214,7 +214,7 @@ export const landing = {
       {
         question: "What happens to my photo?",
         answer:
-          "If you don't save it, it is deleted after an hour. If you save it, it is deleted after a day. Other visitors can't see it. If the photo says where and when it was taken, the form fills that in, and you can change it before you save. Please leave out people and private places.",
+          "If you don't save it, it is deleted after an hour. If you save it, it is deleted after a day, or as soon as you delete it yourself. Other visitors can't see it. If the photo says where and when it was taken, the form fills that in, and you can change it before you save. Please leave out people and private places.",
       },
       {
         question: "Can it replace an inspection?",

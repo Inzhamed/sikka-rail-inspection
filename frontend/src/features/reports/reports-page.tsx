@@ -65,6 +65,8 @@ const canReportOn = (defect: DefectSummary) => defect.canEdit && isOpen(defect);
 
 function NewReport() {
   const defects = useDefects();
+  // Only looked at when nothing is open.
+  const allClosed = defects.data?.items.some(({ canEdit }) => canEdit);
   return (
     <section className="space-y-4 px-4 py-5 md:px-6">
       <h2 className="text-xl font-semibold">{reportWords.newReport}</h2>
@@ -74,8 +76,13 @@ function NewReport() {
         isEmpty={({ items }) => !items.some(canReportOn)}
         empty={
           <div className="max-w-md space-y-4">
-            <p className="text-muted-foreground">{reportWords.nothingToReport}</p>
-            <ButtonLink to="/inspect">{ui.inspect.action}</ButtonLink>
+            <p className="text-muted-foreground">{allClosed ? reportWords.allClosed : reportWords.nothingToReport}</p>
+            <div className="flex flex-wrap gap-3">
+              {allClosed && <ButtonLink to="/defects">{reportWords.seeDefects}</ButtonLink>}
+              <ButtonLink to="/inspect" variant={allClosed ? "outline" : "default"}>
+                {ui.inspect.action}
+              </ButtonLink>
+            </div>
           </div>
         }
       >
