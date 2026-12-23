@@ -43,6 +43,7 @@ export function ReportSheet({ report }: { report: Report }) {
     [ui.defect.place, defect && <span className="block first-letter:uppercase">{placeName(defect.location)}</span>],
     [ui.defect.location, defect && lineName(defect.location)],
     [ui.defect.coordinates, defect && `${defect.location.lat.toFixed(5)}, ${defect.location.lng.toFixed(5)}`],
+    [ui.defect.photoTaken, defect?.photoTakenAt && formatDate(defect.photoTakenAt)],
     [ui.defect.found, defect && formatDate(defect.detectedAt)],
     [reportWords.technician, report.technician],
     [reportWords.timeSpent, report.timeRequired],

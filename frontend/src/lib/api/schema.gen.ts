@@ -413,6 +413,8 @@ export interface components {
             location: components["schemas"]["LocationIn"];
             /** Missedtype */
             missedType?: ("Squats" | "SSquats") | null;
+            /** Phototakenat */
+            photoTakenAt?: string | null;
             /**
              * Source
              * @default web
@@ -469,6 +471,8 @@ export interface components {
             notes: components["schemas"]["NoteOut"][];
             /** Photoid */
             photoId: string;
+            /** Phototakenat */
+            photoTakenAt: string | null;
             /** Railbox */
             railBox: [
                 number,
@@ -564,6 +568,8 @@ export interface components {
              */
             kind: "damage" | "joint" | "healthy";
             location: components["schemas"]["Location"];
+            /** Phototakenat */
+            photoTakenAt: string | null;
             /** Resolvedat */
             resolvedAt: string | null;
             /**

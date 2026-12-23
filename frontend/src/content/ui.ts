@@ -236,6 +236,7 @@ export const ui = {
     location: "Line",
     coordinates: "Coordinates",
     found: "Found",
+    photoTaken: "Photo taken",
     planned: "Planned for",
     team: "Team",
     teamPlaceholder: "No team yet",

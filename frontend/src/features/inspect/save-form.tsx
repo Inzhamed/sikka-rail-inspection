@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { format } from "date-fns";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { ErrorNotice } from "@/components/error-notice";
 import { InlineNotice } from "@/components/inline-notice";
 import { PlaceFields } from "@/components/place-fields";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePlace } from "@/components/use-place";
@@ -12,7 +14,9 @@ import { correct } from "@/content/correct";
 import { ui } from "@/content/ui";
 import { useSaveFinding } from "@/features/inspect/queries";
 import { slowUpload } from "@/features/inspect/slow-upload";
+import { OLDEST_PHOTO, type PhotoOrigin } from "@/features/inspect/photo-origin";
 import { strings } from "@/features/inspect/strings";
+import { useUnsaved, type FormState, type PhotoKey } from "@/features/inspect/unsaved";
 import { ApiError } from "@/lib/api/error";
 import type { Analysis, DefectLocation, MissedType, Severity } from "@/lib/api/types";
 import type { Sample } from "@/lib/stored";
@@ -23,7 +27,11 @@ const MISSED: [MissedType, Severity][] = [
   ["SSquats", "medium"],
 ];
 
+/** Date and time here, as the browser's own field writes them. */
+const toField = (moment: string | number) => format(new Date(moment), "yyyy-MM-dd'T'HH:mm");
+
 interface SaveFormProps {
+  photo: PhotoKey;
   /** What to save. It changes when the same photo is inspected again, and what was typed stays. */
   finding: Analysis | Sample;
   isJoint: boolean;
@@ -33,20 +41,37 @@ interface SaveFormProps {
   severity: Severity | null;
   /** A made-up place, for test photos. */
   place?: DefectLocation;
+  /** What the photo itself says. Not for test photos, which say nothing. */
+  origin?: PhotoOrigin;
   onInspectAgain: () => void;
   isInspecting: boolean;
 }
 
 /** Where the photo was taken and a note, then save. For damage the model missed, also what it is. */
 export function SaveForm(props: SaveFormProps) {
-  const { finding, isMissed, severity, place: initialPlace, onInspectAgain, isInspecting } = props;
+  const { finding, isMissed, severity, place: samplePlace, origin, photo, onInspectAgain, isInspecting } = props;
   const isJoint = props.isJoint && !isMissed;
   const navigate = useNavigate();
   const save = useSaveFinding();
   const id = useId();
-  const place = usePlace(initialPlace);
-  const [description, setDescription] = useState("");
-  const [missedType, setMissedType] = useState<MissedType | null>(null);
+  const unsaved = useUnsaved();
+  /** What was typed before the page was left. */
+  const [left] = useState(() => {
+    const last = unsaved.read();
+    return last?.photo === photo ? last.form : undefined;
+  });
+  const place = usePlace(samplePlace ?? origin?.place ?? undefined, left?.place);
+  const [description, setDescription] = useState(left?.description ?? "");
+  const [missedType, setMissedType] = useState<MissedType | null>(left?.missedType ?? null);
+  const dateFromPhoto = origin?.takenAt ? toField(origin.takenAt) : "";
+  const [takenAt, setTakenAt] = useState(left?.takenAt ?? dateFromPhoto);
+  const isDateFromPhoto = takenAt !== "" && takenAt === dateFromPhoto;
+  const [showDateWrong, setShowDateWrong] = useState(false);
+  const dateField = useRef<HTMLInputElement>(null);
+  const isPlaceFromPhoto =
+    origin?.place != null &&
+    place.values.lat === String(origin.place.lat) &&
+    place.values.lng === String(origin.place.lng);
   const [showTypeMissing, setShowTypeMissing] = useState(false);
   const firstType = useRef<HTMLInputElement>(null);
   const typeHeading = useRef<HTMLHeadingElement>(null);
@@ -54,6 +79,21 @@ export function SaveForm(props: SaveFormProps) {
   useEffect(() => {
     if (isMissed) typeHeading.current?.focus();
   }, [isMissed]);
+
+  const typed: FormState = { place: place.values, takenAt, description, missedType };
+  const text = JSON.stringify(typed);
+  const [untouched] = useState(text);
+  const isTouched = left !== undefined || text !== untouched;
+  useEffect(() => {
+    if (isTouched) unsaved.keep(photo, { form: JSON.parse(text) as FormState });
+  }, [isTouched, text, photo, unsaved]);
+  // Nothing outlives the tab, so the browser asks before it closes on something that was typed.
+  useEffect(() => {
+    if (!isTouched) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [isTouched]);
 
   const submit = () => {
     if (isMissed && !missedType) {
@@ -63,8 +103,23 @@ export function SaveForm(props: SaveFormProps) {
     }
     const location = place.read();
     if (!location) return;
+    // Half a date reads as empty. It is not saved as if there was none.
+    const moment = takenAt ? Date.parse(takenAt) : null;
+    const isImpossible = moment !== null && !(moment >= OLDEST_PHOTO && moment <= Date.now());
+    if (isImpossible || dateField.current?.validity.badInput) {
+      setShowDateWrong(true);
+      dateField.current?.focus();
+      return;
+    }
     save.mutate(
-      { finding, location, description: description.trim(), missedType: isMissed ? missedType : null },
+      {
+        photo,
+        finding,
+        location,
+        description: description.trim(),
+        missedType: isMissed ? missedType : null,
+        photoTakenAt: moment === null ? null : new Date(moment).toISOString(),
+      },
       {
         onSuccess: (defect) => {
           toast(isJoint ? ui.toast.jointSaved : ui.toast.defectSaved);
@@ -127,10 +182,45 @@ export function SaveForm(props: SaveFormProps) {
           {ui.inspect.where}
         </h2>
         <p className="mt-1 text-muted-foreground">
-          {initialPlace ? ui.inspect.locationFromSample : ui.inspect.locationHint}
+          {samplePlace
+            ? ui.inspect.locationFromSample
+            : isPlaceFromPhoto
+              ? strings.placeFromPhoto
+              : ui.inspect.locationHint}
         </p>
       </div>
-      <PlaceFields place={place} mark={isMissed ? missedSeverity : (severity ?? "low")} />
+      <PlaceFields place={place} mark={isMissed ? missedSeverity : (severity ?? "low")} isClose={isPlaceFromPhoto} />
+      {origin && (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-taken`}>{`${ui.defect.photoTaken} (${ui.common.optional})`}</Label>
+          <Input
+            ref={dateField}
+            id={`${id}-taken`}
+            type="datetime-local"
+            // Not a controlled value: a date that is half typed reads as empty, and would be emptied.
+            defaultValue={takenAt}
+            max={toField(Date.now())}
+            aria-invalid={showDateWrong || undefined}
+            aria-describedby={showDateWrong || isDateFromPhoto ? `${id}-taken-hint` : undefined}
+            className={showDateWrong ? "border-2 border-foreground" : undefined}
+            onChange={({ target }) => {
+              setShowDateWrong(false);
+              setTakenAt(target.value);
+            }}
+          />
+          {showDateWrong ? (
+            <p id={`${id}-taken-hint`} role="alert" className="font-semibold">
+              {strings.dateWrong}
+            </p>
+          ) : (
+            isDateFromPhoto && (
+              <p id={`${id}-taken-hint`} className="text-sm text-muted-foreground">
+                {strings.dateFromPhoto}
+              </p>
+            )
+          )}
+        </div>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-note`}>{`${ui.inspect.note} (${ui.common.optional})`}</Label>
         <Textarea

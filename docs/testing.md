@@ -47,6 +47,7 @@ The version of `@playwright/test` is fixed, because every version brings its own
 | `corrections` | Damage the model missed, a wrong place, a false alarm, a date in the past and a wrong report, each put right by a person, and what the history says about it |
 | `two-people` | Two technicians with the same defect open: the slower one is told, and undoes nothing |
 | `own-photo` | Two files that cannot work, then a colour photo, then saving it |
+| `unsaved` | A photo from a phone fills in its place and date, and is still there after the back button, with what was typed. Then it is saved, or discarded |
 | `isolation` | A second visitor does not see the first one's record, in the list or by its address |
 | `staff` | Users, deleting a defect, a new password that ends the session |
 | `addresses` | Shared links, links to the old site, the back button and the place it returns to, filters in the address, the theme before the first paint |

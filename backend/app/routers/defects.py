@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -40,6 +40,9 @@ MAX_NOTES = 200
 MAX_DEMO_NOTES = 10
 MAX_HISTORY = 200
 MAX_DEMO_HISTORY = 50
+
+# A camera whose clock was never set starts in 1970, 1980 or 2000.
+OLDEST_PHOTO = datetime(2001, 1, 1, tzinfo=UTC)
 
 CONFLICT = {409: {"model": ErrorOut, "description": "Not possible in the defect's current state"}}
 
@@ -87,6 +90,13 @@ def refuse_past_date(defect: dict, planned: datetime | None) -> None:
     # Yesterday here can still be today for someone further west.
     if day_of(planned) < utcnow().date() - timedelta(days=1):
         raise HTTPException(status_code=422, detail="scheduledFor: A repair cannot be planned for a day in the past")
+
+
+def refuse_impossible_photo_date(taken: datetime | None) -> None:
+    """The clock of the camera was wrong, or a year was mistyped."""
+    # A day of tolerance: cameras seldom say their time zone, and clocks differ.
+    if taken and not OLDEST_PHOTO <= taken <= utcnow() + timedelta(days=1):
+        raise HTTPException(status_code=422, detail="photoTakenAt: This can't be when the photo was taken")
 
 
 def day_of(moment: datetime | None) -> date | None:
@@ -169,6 +179,7 @@ def create_defect(
     body: DefectCreate, user: InspectorUser, db: Db, settings: AppSettings, response: Response
 ) -> DefectDetail:
     """Save the result of an analysis as a defect at a given location. Safe to repeat."""
+    refuse_impossible_photo_date(body.photo_taken_at)
     # The analysis is looked up first. Saving writes the defect before it removes the analysis, so an
     # analysis that has just disappeared always has its defect by the time of the second lookup.
     analysis = db.analyses.find_one({"_id": body.analysis_id, "user_id": str(user["_id"]), **not_expired()})
@@ -212,6 +223,7 @@ def create_defect(
         "assigned_to": None,
         "scheduled_for": None,
         "detected_at": now,
+        "photo_taken_at": body.photo_taken_at,
         "resolved_at": None,
         "created_by": {"id": str(user["_id"]), "name": user["name"]},
         "source": body.source,

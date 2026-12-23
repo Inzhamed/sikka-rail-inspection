@@ -33,6 +33,7 @@ export function defectsToCsv(defects: DefectSummary[]): string {
     ["near", (d) => nearestCity(d.location).city.name],
     ["near_km", (d) => Math.round(nearestCity(d.location).km)],
     ["found_at", (d) => d.detectedAt],
+    ["photo_taken_at", (d) => d.photoTakenAt],
     ["resolved_at", (d) => d.resolvedAt],
     ["team", (d) => d.assignedTo],
     ["source", (d) => d.source],

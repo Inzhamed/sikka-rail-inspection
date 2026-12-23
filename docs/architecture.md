@@ -74,7 +74,7 @@ the busiest hour, 40% trying 1.5 photos each. That is about 120 inspections an h
 - Passwords are hashed with bcrypt; changing one ends every session of the account.
 - Every read and write of a defect or report goes through one visibility filter.
 - The token, the quota and the queue are checked before an upload is read.
-- Uploads are checked for size, format, pixel count and number of JPEG scans before decoding. Only their pixels are stored, so GPS data, comments and other metadata are gone.
+- Uploads are checked for size, format, pixel count and number of JPEG scans before decoding. Only their pixels are stored, so GPS data, comments and other metadata are gone. The browser reads the place and date before that, shows them in the form, and saves what the person leaves there: see decision 12.
 - Rate limits per visitor, plus one daily limit for all demo visitors together.
 - The server refuses to start with a missing or short signing key.
 - Photos are served by an unguessable 128-bit link, without a login. That is a choice: see decision 4.

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createServerMonitor, NOT_ASKED, type ServerMonitor, type ServerState } from "@/app/server-monitor";
 import { createSessionStore, NOBODY, type SessionState, type SessionStore } from "@/app/session-store";
+import { forgetUnsaved } from "@/features/inspect/unsaved";
 import { configureClient } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import { ApiError, isTransient } from "@/lib/api/error";
@@ -45,7 +46,12 @@ export function createServices(): Services {
   const session = createSessionStore({
     api,
     server,
-    onIdentityChange: () => void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== STATIC_KEY }),
+    onIdentityChange: () => {
+      // Whoever has to sign in again finds their unsaved inspection as it was. Nobody else does.
+      const { user, ended } = session.get();
+      if (!user && ended !== "expired") forgetUnsaved(queryClient);
+      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== STATIC_KEY });
+    },
   });
   configureClient({
     getToken: () => session.get().token,

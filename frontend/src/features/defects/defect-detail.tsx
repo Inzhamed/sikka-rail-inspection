@@ -246,6 +246,7 @@ function Facts({ defect }: { defect: DefectDetail }) {
     // These two are fields in the workflow for people who can change them.
     [ui.defect.team, !defect.canEdit && defect.assignedTo],
     [ui.defect.planned, !defect.canEdit && defect.scheduledFor && formatDate(defect.scheduledFor)],
+    [ui.defect.photoTaken, defect.photoTakenAt && formatDateTime(defect.photoTakenAt)],
     [ui.defect.found, formatDateTime(defect.detectedAt)],
     [ui.defect.addedBy, defect.createdBy],
     [ui.defect.location, lineName(defect.location)],

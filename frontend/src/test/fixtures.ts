@@ -112,6 +112,7 @@ export function defectDetail(overrides: Partial<DefectDetail> = {}): DefectDetai
     location: { lat: 36.19, lng: 5.41, trackId: "Line 1", kmMarker: 280.1 },
     thumbnailId: "static:squats-1.jpg",
     detectedAt: "2026-12-20T08:00:00Z",
+    photoTakenAt: null,
     resolvedAt: null,
     assignedTo: null,
     createdBy: "Demo visitor",

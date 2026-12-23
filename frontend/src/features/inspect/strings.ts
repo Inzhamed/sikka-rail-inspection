@@ -29,6 +29,14 @@ export const strings = {
   cropAutomatic: "Inspect with automatic crop",
   cropNext: "Choose another one and inspect again. It applies to this photo only.",
 
+  /** The page was left and opened again. */
+  stillHere: "Your last photo is still here. It is not saved.",
+  discard: "Discard it",
+
+  placeFromPhoto: "This place comes from the photo. Check it on the map, and move it if it is wrong.",
+  dateFromPhoto: "From the photo. Correct it if the camera's clock was wrong.",
+  dateWrong: "Choose a date and time that are not in the future, or leave it empty.",
+
   uploadTooSlow: "The upload took too long. Your photo is still here.",
 
   jointNotePlaceholder: "What should the next inspector look at?",

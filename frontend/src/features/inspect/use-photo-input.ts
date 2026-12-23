@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMeta } from "@/app/use-meta";
 import { ui } from "@/content/ui";
+import { readPhotoOrigin, UNKNOWN_ORIGIN } from "@/features/inspect/photo-origin";
 import { NotAPhoto, preparePhoto, type PreparedPhoto } from "@/features/inspect/prepare-photo";
 
 export const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
@@ -39,13 +40,17 @@ export function usePhotoInput(onPhoto: (photo: PreparedPhoto) => void): PhotoInp
     setProblem(null);
     setPreparing(true);
     // Something else than a broken file went wrong, such as too little memory: let the server try the original.
-    const photo = await preparePhoto(file).catch((error) => (error instanceof NotAPhoto ? null : { file, size: null }));
+    const [photo, origin] = await Promise.all([
+      preparePhoto(file).catch((error) => (error instanceof NotAPhoto ? null : { file, size: null })),
+      // From the original: a photo that was made smaller no longer says where and when it was taken.
+      readPhotoOrigin(file).catch(() => UNKNOWN_ORIGIN),
+    ]);
     if (turn !== latest.current) return;
     setPreparing(false);
     if (!photo) return setProblem(ui.errors.photo.notAPhoto);
     // After it was made smaller: a photo of 14 MB from a phone is usually fine.
     if (photo.file.size > maxUploadMb * 1024 * 1024) return setProblem(ui.errors.photo.tooLarge(maxUploadMb));
-    onPhoto(photo);
+    onPhoto({ ...photo, origin });
   };
 
   const handler = useRef(accept);

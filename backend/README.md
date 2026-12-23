@@ -168,6 +168,10 @@ false-alarm, which goes back to pending. Anything else is a 409.
 The history of a defect says who changed its status, place, severity, team and planned date, with the value
 before and after. A repair can't be planned for a day in the past.
 
+`detectedAt` is when a defect was saved. `photoTakenAt` is when its photo was taken. The client sends it, because
+the server drops the metadata of a photo, and it is null when nobody knows. A date in the future or before 2001 is
+a 422.
+
 A correction of a report sends `seenCorrections`, the number of corrections on the person's screen. When there
 are more by then, it is a 409 and nothing is overwritten.
 

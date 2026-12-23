@@ -17,10 +17,16 @@ interface PlaceFieldsProps {
   place: ReturnType<typeof usePlace>;
   /** What was found there: its mark is the pin, as on every other map. */
   mark: Severity;
+  /** Start close enough to see the track. */
+  isClose?: boolean;
 }
 
 /** Where a photo was taken, by map, by the device or by typing. */
-export function PlaceFields({ place: { container, values, set, errors, showErrors }, mark }: PlaceFieldsProps) {
+export function PlaceFields({
+  place: { container, values, set, errors, showErrors },
+  mark,
+  isClose,
+}: PlaceFieldsProps) {
   const id = useId();
   const position = !errors.lat && !errors.lng ? { lat: toNumber(values.lat)!, lng: toNumber(values.lng)! } : null;
   const isMissing = !values.lat.trim() && !values.lng.trim();
@@ -60,6 +66,7 @@ export function PlaceFields({ place: { container, values, set, errors, showError
           <LocationPicker
             value={position}
             mark={mark}
+            isClose={isClose}
             onChange={(next) => set({ lat: next.lat.toFixed(5), lng: next.lng.toFixed(5) })}
           />
         </Suspense>

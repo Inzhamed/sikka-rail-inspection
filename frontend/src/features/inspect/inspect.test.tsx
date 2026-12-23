@@ -1,12 +1,13 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import { MAX_SIDE, smallerSize } from "@/features/inspect/prepare-photo";
 import { snapToNetwork } from "@/lib/snap";
-import type { Analysis, DefectCreate } from "@/lib/api/types";
-import { analysis, defectA, demoUser, detections } from "@/test/fixtures";
+import type { Analysis, DefectCreate, User } from "@/lib/api/types";
+import { analysis, defectA, demoUser, detections, technician } from "@/test/fixtures";
+import { withExif, type CameraData } from "@/test/exif";
 import { rememberSession, renderApp } from "@/test/render";
 import { asleep, failure, server, url } from "@/test/server";
 
@@ -411,6 +412,255 @@ describe("saving", () => {
     expect(screen.getByLabelText("Latitude")).toHaveValue("36.19");
     // The button in the notice must not submit the form it is in.
     expect(saves).toBe(1);
+  });
+});
+
+describe("an inspection that is not saved", () => {
+  const go = (name: string) => userEvent.click(screen.getAllByRole("link", { name })[0]);
+  const leaveAndReturn = async () => {
+    await go("Reports");
+    await screen.findByRole("heading", { level: 1, name: "Reports" });
+    await go("Inspect");
+  };
+  const healthy = answer({
+    verdict: "healthy",
+    primary: null,
+    detections: [{ ...detections.squat, kind: "healthy" }],
+  });
+
+  it("is still there after leaving the page, with what was typed", async () => {
+    let sent = 0;
+    server.use(
+      http.post(url("/analyses"), () => {
+        sent++;
+        return HttpResponse.json(analysis, { status: 201 });
+      }),
+    );
+    const { container } = open("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    expect(screen.queryByText(/still here/)).not.toBeInTheDocument();
+    await type("Latitude", "36.19");
+    await type("Line (optional)", "Line 1");
+    await type("Note (optional)", "Near the bridge");
+
+    await leaveAndReturn();
+    expect(await verdict("Squat found")).toBeVisible();
+    expect(screen.getByText("Your last photo is still here. It is not saved.")).toBeVisible();
+    expect(screen.getByLabelText("Latitude")).toHaveValue("36.19");
+    expect(screen.getByLabelText("Line (optional)")).toHaveValue("Line 1");
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Near the bridge");
+    expect(sent).toBe(1);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("keeps the damage that a person reported", async () => {
+    server.use(healthy);
+    open("/inspect");
+    await choose(photo());
+    await userEvent.click(await screen.findByRole("button", { name: "Report missed damage" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Squat cluster/ }));
+    await leaveAndReturn();
+    expect(await screen.findByRole("radio", { name: /^Squat cluster/ })).toBeChecked();
+  });
+
+  it("waits for a result that was still on its way, without sending the photo again", async () => {
+    let sent = 0;
+    let respond = () => {};
+    const ready = new Promise<void>((resolve) => (respond = resolve));
+    server.use(
+      http.post(url("/analyses"), async () => {
+        sent++;
+        await ready;
+        return HttpResponse.json(analysis, { status: 201 });
+      }),
+    );
+    open("/inspect");
+    await choose(photo());
+    await screen.findAllByText("Inspecting the photo");
+    await leaveAndReturn();
+    expect((await screen.findAllByText("Inspecting the photo"))[0]).toBeInTheDocument();
+    respond();
+    expect(await verdict("Squat found")).toBeVisible();
+    expect(sent).toBe(1);
+  });
+
+  it("can be tried again when it failed", async () => {
+    server.use(http.post(url("/analyses"), () => failure(408, "The upload was too slow"), { once: true }));
+    open("/inspect");
+    await choose(photo());
+    await screen.findByRole("alert");
+    await leaveAndReturn();
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await verdict("Squat found")).toBeVisible();
+  });
+
+  it("can be discarded", async () => {
+    open("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    await leaveAndReturn();
+    await userEvent.click(await screen.findByRole("button", { name: "Discard it" }));
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+    await leaveAndReturn();
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+  });
+
+  it("is gone once it is saved", async () => {
+    server.use(http.post(url("/defects"), () => HttpResponse.json(defectA, { status: 201 })));
+    open("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    await type("Latitude", "36.19");
+    await type("Longitude", "5.41");
+    await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
+    await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent("/map?defect=defect-a"));
+    await go("Inspect");
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+  });
+
+  it("is only kept for a test photo when something was done with it", async () => {
+    open("/inspect?sample=joint-1");
+    await verdict("Rail joint found");
+    await leaveAndReturn();
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Inspect the test photo: Rail joint" })[0]);
+    await verdict("Rail joint found");
+    await type("Note (optional)", "Loose bolt");
+    await leaveAndReturn();
+    expect(await verdict("Rail joint found")).toBeVisible();
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Loose bolt");
+    // Another photo is another form.
+    await userEvent.click(screen.getAllByRole("button", { name: "Inspect the test photo: Squat" })[0]);
+    await verdict("Squat found");
+    expect(screen.queryByText(/still here/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("");
+  });
+
+  it("is not shown to the next person", async () => {
+    const { services } = open("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    act(() => services.session.signOut());
+    act(() => services.session.startDemo());
+    await userEvent.click((await screen.findAllByRole("button", { name: "Use your own photo" }))[0]);
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+    expect(screen.queryByText(/still here/)).not.toBeInTheDocument();
+  });
+
+  it("waits for someone whose session ended, and for nobody else", async () => {
+    const signIn = async (user: User) => {
+      server.use(
+        http.post(url("/auth/login"), () => HttpResponse.json({ accessToken: "new", tokenType: "bearer", user })),
+        http.get(url("/auth/me"), () => HttpResponse.json(user)),
+      );
+      await type("Email", "tech@example.test");
+      await type("Password", "a test password");
+      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    };
+    server.use(http.get(url("/auth/me"), () => HttpResponse.json(technician)));
+    rememberSession(technician);
+    const { services } = renderApp("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    const expire = () => act(async () => void (await services.session.onUnauthorized(services.session.get().token!)));
+
+    await expire();
+    await screen.findByLabelText("Password");
+    await signIn(technician);
+    expect(await verdict("Squat found")).toBeVisible();
+
+    await expire();
+    await screen.findByLabelText("Password");
+    await signIn({ ...technician, id: "user-9" });
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+  });
+
+  it("makes the browser ask before the tab is closed, once something was typed", async () => {
+    const isAsked = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    open("/inspect?sample=joint-1");
+    await verdict("Rail joint found");
+    expect(isAsked()).toBe(false);
+    await type("Note (optional)", "Loose bolt");
+    expect(isAsked()).toBe(true);
+  });
+});
+
+describe("the place and date of a photo", () => {
+  const taken = { lat: 36.19123, lng: -0.64321, takenAt: "2026:12:20 14:05:09", offset: "+01:00" };
+  const fromCamera = (origin: CameraData) => new File([withExif(origin)], "rail.jpg", { type: "image/jpeg" });
+  const save = async () => {
+    const bodies: DefectCreate[] = [];
+    server.use(
+      http.post(url("/defects"), async ({ request }) => {
+        bodies.push((await request.json()) as DefectCreate);
+        return HttpResponse.json(defectA, { status: 201 });
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
+    return bodies;
+  };
+  const dateField = () => screen.getByLabelText<HTMLInputElement>("Photo taken (optional)");
+
+  it("fill in the form, and are saved with the defect", async () => {
+    const { container } = open("/inspect");
+    await choose(fromCamera(taken));
+    await verdict("Squat found");
+    expect(screen.getByLabelText("Latitude")).toHaveValue("36.19123");
+    expect(screen.getByLabelText("Longitude")).toHaveValue("-0.64321");
+    expect(screen.getByText(/This place comes from the photo/)).toBeVisible();
+    expect(new Date(dateField().value).toISOString()).toBe("2026-12-20T13:05:00.000Z");
+    expect(dateField()).toHaveAccessibleDescription(/^From the photo/);
+    expect(await axe(container)).toHaveNoViolations();
+
+    const bodies = await save();
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      location: { lat: 36.19123, lng: -0.64321 },
+      photoTakenAt: "2026-12-20T13:05:00.000Z",
+    });
+  });
+
+  it("can be corrected, and then no longer say they come from the photo", async () => {
+    open("/inspect");
+    await choose(fromCamera(taken));
+    await verdict("Squat found");
+    await type("Latitude", "36.2");
+    expect(screen.queryByText(/This place comes from the photo/)).not.toBeInTheDocument();
+    fireEvent.change(dateField(), { target: { value: "" } });
+    expect(screen.queryByText(/^From the photo/)).not.toBeInTheDocument();
+    const bodies = await save();
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ location: { lat: 36.2, lng: -0.64321 }, photoTakenAt: null });
+  });
+
+  it("are typed when the photo does not say", async () => {
+    open("/inspect");
+    await choose(photo());
+    await verdict("Squat found");
+    expect(screen.getByLabelText("Latitude")).toHaveValue("");
+    expect(dateField()).toHaveValue("");
+    expect(screen.getByText(/^Tap the map where you took the photo/)).toBeVisible();
+    await type("Latitude", "36.19");
+    await type("Longitude", "5.41");
+
+    fireEvent.change(dateField(), { target: { value: "2099-01-01T10:00" } });
+    let bodies = await save();
+    expect(await screen.findByRole("alert")).toHaveTextContent("not in the future");
+    expect(dateField()).toHaveFocus();
+    expect(bodies).toHaveLength(0);
+
+    fireEvent.change(dateField(), { target: { value: "2026-12-01T10:00" } });
+    bodies = await save();
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].photoTakenAt).toBe(new Date("2026-12-01T10:00").toISOString());
+  });
+
+  it("are not asked for a test photo, whose place is made up", async () => {
+    open("/inspect?sample=joint-1");
+    await verdict("Rail joint found");
+    expect(screen.queryByLabelText("Photo taken (optional)")).not.toBeInTheDocument();
   });
 });
 

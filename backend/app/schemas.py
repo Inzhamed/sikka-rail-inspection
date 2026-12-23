@@ -183,6 +183,8 @@ class DefectCreate(ApiModel):
     source: Literal["web", "desktop"] = "web"
     # Damage the person sees and the model did not mark. Not for a photo in which the model did find damage.
     missed_type: MissedType | None = None
+    # From the photo's own data, or typed. The stored photo has no metadata, so only the person's client can tell.
+    photo_taken_at: UtcDatetime | None = None
 
 
 class DefectSeen(ApiModel):
@@ -244,7 +246,9 @@ class DefectSummary(ApiModel):
     confidence: float | None
     location: Location
     thumbnail_id: str
+    # When it was saved here. The photo can be older, and is not always known to be.
     detected_at: datetime
+    photo_taken_at: datetime | None
     resolved_at: datetime | None
     assigned_to: str | None
     created_by: str
@@ -446,6 +450,7 @@ def _summary_fields(doc: dict, can_edit: bool) -> dict:
         "location": location_out(location),
         "thumbnail_id": doc["thumbnail_id"],
         "detected_at": as_utc(doc["detected_at"]),
+        "photo_taken_at": as_utc(doc.get("photo_taken_at")),
         "resolved_at": as_utc(doc.get("resolved_at")),
         "assigned_to": doc.get("assigned_to"),
         "created_by": doc["created_by"]["name"],

@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
-from app.db import utcnow
+from app.db import object_id, utcnow
 from tests.conftest import LOCATION, demo_headers, image_bytes, needs_mongo, save_defect, upload
 
 
@@ -481,6 +481,31 @@ def test_dates_that_do_not_fit_the_calendar_are_rejected(client, tech_headers):
     assert response.status_code == 422
     planned = client.patch(url, headers=tech_headers, json={"scheduledFor": "2099-01-05T10:00:00+01:00"}).json()
     assert datetime.fromisoformat(planned["scheduledFor"]) == datetime.fromisoformat("2099-01-05T09:00:00Z")
+
+
+def test_a_defect_keeps_when_its_photo_was_taken_apart_from_when_it_was_saved(client, tech_headers):
+    saved = save_defect(client, tech_headers, photoTakenAt="2026-01-05T14:30:00+01:00")
+    assert saved["photoTakenAt"] == "2026-01-05T13:30:00Z"
+    assert saved["detectedAt"] > saved["photoTakenAt"], "an old photo is still new here"
+    assert client.get("/api/defects", headers=tech_headers).json()["items"][0]["photoTakenAt"] == saved["photoTakenAt"]
+
+
+def test_the_date_of_a_photo_is_optional(client, db, tech_headers):
+    defect_id = save_defect(client, tech_headers)["id"]
+    # Like a record from before photos had a date.
+    db.defects.update_one({"_id": object_id(defect_id)}, {"$unset": {"photo_taken_at": ""}})
+    assert client.get(f"/api/defects/{defect_id}", headers=tech_headers).json()["photoTakenAt"] is None
+
+
+@pytest.mark.parametrize("days, accepted", [(-1, True), (0.5, True), (2, False), (-40 * 365, False)])
+def test_a_photo_is_not_from_the_future_or_from_a_clock_that_was_never_set(client, db, tech_headers, days, accepted):
+    analysis = upload(client, tech_headers).json()
+    taken = (utcnow() + timedelta(days=days)).isoformat()
+    body = {"analysisId": analysis["id"], "location": LOCATION, "photoTakenAt": taken}
+    response = client.post("/api/defects", headers=tech_headers, json=body)
+    assert response.status_code == (201 if accepted else 422)
+    # Refused before anything is written, so it can be put right and saved.
+    assert db.defects.count_documents({}) == int(accepted)
 
 
 def test_only_admins_delete_defects_and_everything_linked_goes(client, db, tech_headers, admin_headers):

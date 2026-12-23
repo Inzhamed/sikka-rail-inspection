@@ -76,7 +76,7 @@ flowchart LR
    part of the track, so the app shows it as "Monitor", not as damage.
 3. **Draw it where it is.** The API returns boxes as fractions of the original photo, so any client can
    draw them at any size.
-4. **Follow the repair.** Place the finding on the map, schedule the work, add notes, file a report.
+4. **Follow the repair.** Place the finding on the map (a photo that says where and when it was taken fills that in), schedule the work, add notes, file a report.
 5. **Correct it.** Move a wrong place, mark a false alarm, report damage the model missed, or correct a report. The history keeps who changed what.
 
 ## Results

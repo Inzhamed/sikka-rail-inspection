@@ -15,6 +15,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { severityMarkSvg } from "@/lib/severity";
 import { snapToNetwork, type LatLng } from "@/lib/snap";
 
+/** Streets and tracks with their names. */
+const CLOSE_ZOOM = 14;
 const PIN_SIZE = 26;
 const pin = (mark: Severity) =>
   L.divIcon({
@@ -57,11 +59,13 @@ interface LocationPickerProps {
   value: LatLng | null;
   /** What was found there. */
   mark: Severity;
+  /** Start close enough to see the track. */
+  isClose?: boolean;
   onChange: (position: LatLng) => void;
 }
 
 /** The map and the device's own position. Typing the coordinates is up to the form, and works without either. */
-export function LocationPicker({ value, mark, onChange }: LocationPickerProps) {
+export function LocationPicker({ value, mark, isClose = false, onChange }: LocationPickerProps) {
   const icon = useMemo(() => pin(mark), [mark]);
   const [message, setMessage] = useState<string | null>(null);
   const [isLocating, setLocating] = useState(false);
@@ -89,7 +93,7 @@ export function LocationPicker({ value, mark, onChange }: LocationPickerProps) {
       <div className="map-frame aspect-[5/3]" role="region" aria-label={ui.inspect.where}>
         <MapContainer
           center={value ?? DEFAULT_CENTER}
-          zoom={DEFAULT_ZOOM}
+          zoom={isClose ? CLOSE_ZOOM : DEFAULT_ZOOM}
           className="size-full"
           // The page has to scroll past the map. The buttons and two fingers still zoom.
           scrollWheelZoom={false}

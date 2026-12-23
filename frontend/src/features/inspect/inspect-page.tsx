@@ -13,14 +13,15 @@ import { HowDecided } from "@/features/inspect/how-decided";
 import { PhotoButtons } from "@/features/inspect/photo-buttons";
 import { PhotoView, type View } from "@/features/inspect/photo-view";
 import type { PreparedPhoto } from "@/features/inspect/prepare-photo";
-import { useAnalyze, useSamples, type Photo } from "@/features/inspect/queries";
+import { keyOf, useAnalyze, useSamples, type LiveResult, type Photo } from "@/features/inspect/queries";
 import { SaveForm } from "@/features/inspect/save-form";
 import { slowUpload } from "@/features/inspect/slow-upload";
 import { strings } from "@/features/inspect/strings";
+import { useUnsaved, type PhotoKey } from "@/features/inspect/unsaved";
 import { usePhotoInput } from "@/features/inspect/use-photo-input";
 import { KnownClasses, Verdict } from "@/features/inspect/verdict";
 import { ApiError } from "@/lib/api/error";
-import type { Analysis, InspectionResult, RailCropMode } from "@/lib/api/types";
+import type { InspectionResult, RailCropMode } from "@/lib/api/types";
 import { sampleUrl } from "@/lib/images";
 import { framesFromSamples } from "@/lib/strip-frames";
 import { useElapsed } from "@/lib/use-seconds";
@@ -36,28 +37,39 @@ const UNKNOWN_SIZE = [4, 3] as const;
 export default function InspectPage() {
   const samples = useSamples();
   const [params, setParams] = useSearchParams();
-  const [upload, setUpload] = useState<PreparedPhoto | null>(null);
+  const unsaved = useUnsaved();
+  /** What was left here before, until another photo is chosen. A test photo in the address goes first. */
+  const [restored, setRestored] = useState(() => {
+    const left = unsaved.read();
+    const asked = params.get("sample");
+    return left && (asked === null || asked === left.photo) ? left : null;
+  });
+  const before = restored?.page;
+  const [upload, setUpload] = useState<PreparedPhoto | null>(before?.upload ?? null);
   /** A choice made for one photo. Every other photo is cropped automatically. */
-  const [cropChoice, setCropChoice] = useState<{ photo: Photo; mode: RailCropMode } | null>(null);
-  const [view, setView] = useState<View>("photo");
+  const [cropChoice, setCropChoice] = useState<{ photo: PhotoKey; mode: RailCropMode } | null>(
+    restored && before ? { photo: restored.photo, mode: before.railCrop } : null,
+  );
+  const [view, setView] = useState<View>(before?.view ?? "photo");
   /** Which finding the close-up shows. Null: the main one. */
-  const [chosenFocus, setFocus] = useState<number | null>(null);
+  const [chosenFocus, setFocus] = useState<number | null>(before?.focus ?? null);
   /** The photo in which someone sees damage that the model missed. */
-  const [missedIn, setMissedIn] = useState<Photo | null>(null);
+  const [missedIn, setMissedIn] = useState<PhotoKey | null>(restored && before?.isMissed ? restored.photo : null);
   const analysis = useAnalyze();
   /** The last result, to keep on screen while the same photo is inspected again. */
-  const [previous, setPrevious] = useState<LiveResult | null>(null);
+  const [previous, setPrevious] = useState<LiveResult | null>(before?.result ?? null);
   const uploadUrl = useObjectUrl(upload?.file ?? null);
 
   // A sample lives in the address (?sample=squats-1), so the landing page can link to one.
-  const sampleId = params.get("sample");
+  const sampleId = params.get("sample") ?? (typeof restored?.photo === "string" ? restored.photo : null);
   const sample = upload ? null : (samples.data?.find(({ id }) => id === sampleId) ?? null);
   const photo = upload?.file ?? sample;
+  const key = photo && keyOf(photo);
   const src = upload ? uploadUrl : sample && sampleUrl(sample.photo);
 
   // What is on screen stays until there is something newer: a stored result, a result from before, a filled-in form.
   const latest = analysis.data ? { ...analysis.variables, analysis: analysis.data } : previous;
-  const live = latest?.photo === photo ? latest : null;
+  const live = latest && keyOf(latest.photo) === key ? latest : null;
   const result: InspectionResult | null = live?.analysis ?? sample?.result ?? null;
   const isStored = result !== null && live === null;
 
@@ -68,29 +80,48 @@ export default function InspectPage() {
   // Where no rail was recognised, the first thing to try is to look anyway.
   const canReportMissed =
     result !== null && result.verdict !== "damage" && result.railDetection !== "no_rail" && !analysis.isPending;
-  const isMissed = canReportMissed && missedIn === photo;
+  const isMissed = canReportMissed && missedIn === key;
 
-  const railCrop = cropChoice?.photo === photo ? cropChoice.mode : "auto";
+  const railCrop = cropChoice?.photo === key ? cropChoice.mode : "auto";
+
+  // It was still on its way when the page was left, or it failed: wait for the same answer.
+  const { mutate, isPending, isError, variables } = analysis;
+  const unanswered = before?.request;
+  useEffect(() => {
+    if (unanswered) mutate(unanswered);
+  }, [unanswered, mutate]);
+
+  const request = isPending || isError ? variables : null;
+  useEffect(() => {
+    // Looking at the stored result of a test photo leaves nothing behind.
+    if (!key || !(upload || live || request)) return;
+    const page = { upload, railCrop, view, focus: chosenFocus, isMissed: missedIn === key, result: live, request };
+    unsaved.keep(key, { page });
+    // `live` is a new object every time, and changes with its analysis.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unsaved, key, upload, railCrop, view, chosenFocus, missedIn, live?.analysis, request]);
 
   const inspect = (next: Photo, mode: RailCropMode) => {
     askForFocus();
     setFocus(null);
     setPrevious(live);
-    analysis.mutate({ photo: next, railCrop: mode });
+    analysis.start(next, mode);
   };
   const inspectAgain = (mode = railCrop) => {
     if (!photo) return;
-    setCropChoice({ photo, mode });
+    setCropChoice({ photo: keyOf(photo), mode });
     inspect(photo, mode);
   };
   const input = usePhotoInput((next) => {
+    setRestored(null);
     setUpload(next);
     setView("photo");
     setParams({}, { replace: true });
     window.scrollTo(0, 0);
     inspect(next.file, "auto");
   });
-  const chooseSample = (id: string) => {
+  const clear = () => {
+    setRestored(null);
     setUpload(null);
     setView("photo");
     setFocus(null);
@@ -98,8 +129,18 @@ export default function InspectPage() {
     setPrevious(null);
     setCropChoice(null);
     analysis.reset();
+  };
+  const chooseSample = (id: string) => {
+    clear();
     askForFocus();
     setParams({ sample: id }, { replace: true });
+  };
+  const discard = () => {
+    if (key) unsaved.forget(key);
+    clear();
+    setParams({}, { replace: true });
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>("h1")?.focus();
   };
 
   const strip = samples.isError ? (
@@ -130,6 +171,11 @@ export default function InspectPage() {
   return (
     <>
       <PageHeader title={ui.inspect.title} className="empty:hidden" />
+      {restored && photo && (
+        <InlineNotice action={{ label: strings.discard, onClick: discard }} className="mx-4 mt-4 md:mx-6 md:mt-6">
+          {strings.stillHere}
+        </InlineNotice>
+      )}
       {/* On a phone: verdict, photo, form. On a wide screen the photo takes the left side. */}
       <div className="grid gap-x-8 gap-y-5 p-4 md:p-6 lg:grid-cols-[minmax(0,3fr),minmax(0,2fr)] lg:grid-rows-[auto,1fr]">
         {photo && src ? (
@@ -185,7 +231,7 @@ export default function InspectPage() {
                     action={
                       isMissed ? correct.missed[result.primary ? "cancelJoint" : "cancel"] : correct.missed.action
                     }
-                    onAction={() => setMissedIn(isMissed ? null : photo)}
+                    onAction={() => setMissedIn(isMissed ? null : key)}
                   />
                 </div>
               )}
@@ -224,7 +270,7 @@ export default function InspectPage() {
                   isStored={isStored}
                   usedCrop={live?.railCrop ?? "auto"}
                   railCrop={railCrop}
-                  onRailCropChange={(mode) => setCropChoice({ photo, mode })}
+                  onRailCropChange={(mode) => setCropChoice({ photo: keyOf(photo), mode })}
                   onInspectAgain={() => inspectAgain()}
                   isInspecting={analysis.isPending}
                 />
@@ -236,11 +282,13 @@ export default function InspectPage() {
                 <SaveForm
                   // One form per photo: inspecting the same photo again keeps what was typed.
                   key={src}
+                  photo={keyOf(photo)}
                   finding={(live?.analysis ?? sample)!}
                   severity={result.primary?.severity ?? null}
                   isJoint={result.verdict === "joint"}
                   isMissed={isMissed}
                   place={sample?.location}
+                  origin={upload?.origin}
                   onInspectAgain={() => inspectAgain()}
                   isInspecting={analysis.isPending}
                 />
@@ -261,13 +309,6 @@ export default function InspectPage() {
       </div>
     </>
   );
-}
-
-/** What the server found in a photo, and how it was asked to crop it. */
-interface LiveResult {
-  photo: Photo;
-  railCrop: RailCropMode;
-  analysis: Analysis;
 }
 
 /** A sentence about the result on screen, with what to do about it. */

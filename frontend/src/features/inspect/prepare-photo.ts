@@ -1,9 +1,12 @@
+import type { PhotoOrigin } from "@/features/inspect/photo-origin";
+
 /** Longest side the server gives to the models (WORKING_SIDE in backend/app/inference/photo.py). */
 export const MAX_SIDE = 2400;
 const QUALITY = 0.92;
 
 export interface PreparedPhoto {
   file: File;
+  origin: PhotoOrigin;
   /** Width and height as shown, or null when the browser cannot tell. */
   size: [number, number] | null;
 }
@@ -23,7 +26,7 @@ export class NotAPhoto extends Error {}
  *
  * The browser turns the photo upright while drawing it. The copy has no EXIF data, so no place or camera either.
  */
-export async function preparePhoto(file: File): Promise<PreparedPhoto> {
+export async function preparePhoto(file: File): Promise<Omit<PreparedPhoto, "origin">> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();

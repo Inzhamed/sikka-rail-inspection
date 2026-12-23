@@ -248,6 +248,18 @@
             ],
             "title": "Missedtype"
           },
+          "photoTakenAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phototakenat"
+          },
           "source": {
             "default": "web",
             "enum": [
@@ -389,6 +401,18 @@
             "title": "Photoid",
             "type": "string"
           },
+          "photoTakenAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phototakenat"
+          },
           "railBox": {
             "anyOf": [
               {
@@ -513,6 +537,7 @@
           "location",
           "thumbnailId",
           "detectedAt",
+          "photoTakenAt",
           "resolvedAt",
           "assignedTo",
           "createdBy",
@@ -701,6 +726,18 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photoTakenAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phototakenat"
+          },
           "resolvedAt": {
             "anyOf": [
               {
@@ -764,6 +801,7 @@
           "location",
           "thumbnailId",
           "detectedAt",
+          "photoTakenAt",
           "resolvedAt",
           "assignedTo",
           "createdBy",

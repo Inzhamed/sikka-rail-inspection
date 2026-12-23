@@ -4,14 +4,14 @@ import { ui } from "@/content/ui";
 import type { DefectLocation } from "@/lib/api/types";
 
 export type PlaceField = "lat" | "lng" | "trackId" | "km";
-type Values = Record<PlaceField, string>;
+export type PlaceValues = Record<PlaceField, string>;
 
 /** Accepts "36,19": a comma is the decimal sign in French. */
 export const toNumber = (text: string) => (text.trim() === "" ? null : Number(text.trim().replace(",", ".")));
 const isWithin = (value: number | null, min: number, max: number) => value !== null && value >= min && value <= max;
 
 /** What is wrong, by field. Empty when it can be saved. */
-function findErrors({ lat, lng, km }: Values): Partial<Record<PlaceField, string>> {
+function findErrors({ lat, lng, km }: PlaceValues): Partial<Record<PlaceField, string>> {
   const errors: Partial<Record<PlaceField, string>> = {};
   if (!isWithin(toNumber(lat), -90, 90)) errors.lat = ui.inspect.latitudeInvalid;
   if (!isWithin(toNumber(lng), -180, 180)) errors.lng = ui.inspect.longitudeInvalid;
@@ -19,15 +19,17 @@ function findErrors({ lat, lng, km }: Values): Partial<Record<PlaceField, string
   return errors;
 }
 
-/** What is typed in a <PlaceFields>, for the form around it. */
-export function usePlace(initial?: DefectLocation) {
+/** What is typed in a <PlaceFields>, for the form around it. `typed` is what was in it before, and goes first. */
+export function usePlace(initial?: Partial<DefectLocation>, typed?: PlaceValues) {
   const container = useRef<HTMLDivElement>(null);
-  const [values, setValues] = useState<Values>({
-    lat: initial?.lat.toString() ?? "",
-    lng: initial?.lng.toString() ?? "",
-    trackId: initial?.trackId ?? "",
-    km: initial?.kmMarker?.toString() ?? "",
-  });
+  const [values, setValues] = useState<PlaceValues>(
+    typed ?? {
+      lat: initial?.lat?.toString() ?? "",
+      lng: initial?.lng?.toString() ?? "",
+      trackId: initial?.trackId ?? "",
+      km: initial?.kmMarker?.toString() ?? "",
+    },
+  );
   /** Errors appear after the first try to save, then follow the typing. */
   const [showErrors, setShowErrors] = useState(false);
   const errors = findErrors(values);
@@ -46,6 +48,6 @@ export function usePlace(initial?: DefectLocation) {
     container.current?.querySelector<HTMLInputElement>(`[name="${wrong}"]`)?.focus();
     return null;
   };
-  const set = (changes: Partial<Values>) => setValues((current) => ({ ...current, ...changes }));
+  const set = (changes: Partial<PlaceValues>) => setValues((current) => ({ ...current, ...changes }));
   return { container, values, set, errors, showErrors, read };
 }
