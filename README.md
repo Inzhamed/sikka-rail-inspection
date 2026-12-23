@@ -77,7 +77,7 @@ flowchart LR
 3. **Draw it where it is.** The API returns boxes as fractions of the original photo, so any client can
    draw them at any size.
 4. **Follow the repair.** Place the finding on the map (a photo that says where and when it was taken fills that in), schedule the work, add notes, file a report.
-5. **Correct it.** Move a wrong place, mark a false alarm, report damage the model missed, or correct a report. The history keeps who changed what.
+5. **Correct it.** Move a wrong place, mark a false alarm, report damage the model missed, or correct a report. One photo can give several records, each with its own repair. The history keeps who changed what.
 
 ## Results
 

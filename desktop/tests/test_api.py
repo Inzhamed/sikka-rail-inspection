@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import httpx
@@ -161,6 +162,9 @@ def test_save_defect(server, client):
     assert first == second
     assert first.place == place
     assert b'"source":"desktop"' in server.requests[0].content
+    assert json.loads(server.requests[0].content)["detections"] == [], "the server picks the main one"
+    client.save_defect("a1", place, findings=(0, 2))
+    assert json.loads(server.requests[-1].content)["detections"] == [0, 2]
 
 
 def test_default_client_needs_no_session():

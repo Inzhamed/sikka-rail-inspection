@@ -87,7 +87,9 @@ export interface paths {
         put?: never;
         /**
          * Create Defect
-         * @description Save the result of an analysis as a defect at a given location. Safe to repeat.
+         * @description Save findings of an analysis at a given location, each as a defect of its own. Safe to repeat.
+         *
+         *     Answers with the most urgent one. The others are in its ``samePhoto``.
          */
         post: operations["create_defect_api_defects_post"];
         delete?: never;
@@ -412,9 +414,17 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Detections
+             * @default []
+             */
+            detections: number[];
             location: components["schemas"]["LocationIn"];
-            /** Missedtype */
-            missedType?: ("Squats" | "SSquats") | null;
+            /**
+             * Missed
+             * @default []
+             */
+            missed: ("Squats" | "SSquats")[];
             /** Phototakenat */
             photoTakenAt?: string | null;
             /**
@@ -441,6 +451,8 @@ export interface components {
              * Format: date-time
              */
             detectedAt: string;
+            /** Detectionindex */
+            detectionIndex: number | null;
             /** Detections */
             detections: components["schemas"]["DetectionOut"][];
             /** Displayname */
@@ -493,6 +505,8 @@ export interface components {
             resolvedAt: string | null;
             /** Rotated */
             rotated: boolean;
+            /** Samephoto */
+            samePhoto: components["schemas"]["SamePhoto"][];
             /** Scheduledfor */
             scheduledFor: string | null;
             /**
@@ -864,6 +878,26 @@ export interface components {
             title?: string | null;
         };
         /**
+         * SamePhoto
+         * @description Another defect that was saved from the same photo.
+         */
+        SamePhoto: {
+            /** Displayname */
+            displayName: string;
+            /** Id */
+            id: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "critical";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm";
+        };
+        /**
          * TimingsOut
          * @description Milliseconds spent on the server.
          */
@@ -1180,7 +1214,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description This analysis was already saved */
+            /** @description These findings were already saved */
             200: {
                 headers: {
                     [name: string]: unknown;

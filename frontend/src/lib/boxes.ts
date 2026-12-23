@@ -28,6 +28,15 @@ export function closeUpRegion(box: Box, [photoWidth, photoHeight]: readonly [num
   return { x: place((x1 + x2) / 2, width), y: place((y1 + y2) / 2, height), width, height };
 }
 
+/** How much of the smaller box lies in the other one, from 0 to 1. */
+export function overlap(a: Box, b: Box): number {
+  const width = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  const height = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  if (width <= 0 || height <= 0) return 0;
+  const area = ([x1, y1, x2, y2]: Box) => (x2 - x1) * (y2 - y1);
+  return (width * height) / Math.min(area(a), area(b));
+}
+
 interface Crop {
   /** Width and height of the whole photo. */
   imageSize: readonly [number, number];

@@ -27,6 +27,17 @@ const choose = async (file: File) =>
 const verdict = (name: string) => screen.findByRole("heading", { level: 2, name });
 const answer = (changes: Partial<Analysis>) =>
   http.post(url("/analyses"), () => HttpResponse.json({ ...analysis, ...changes }, { status: 201 }));
+/** Collects what is sent to be saved. */
+const answerSave = () => {
+  const saved: DefectCreate[] = [];
+  server.use(
+    http.post(url("/defects"), async ({ request }) => {
+      saved.push((await request.json()) as DefectCreate);
+      return HttpResponse.json(defectA, { status: 201 });
+    }),
+  );
+  return saved;
+};
 const type = async (label: string, text: string) => {
   const field = screen.getByLabelText(label);
   await userEvent.clear(field);
@@ -105,7 +116,11 @@ describe("damage the model missed", () => {
   it("can be reported for a photo called healthy", async () => {
     let saved: DefectCreate | null = null;
     server.use(
-      answer({ verdict: "healthy", primary: null, detections: [{ ...detections.squat, kind: "healthy" }] }),
+      answer({
+        verdict: "healthy",
+        primary: null,
+        detections: [{ ...detections.squat, kind: "healthy", severity: null }],
+      }),
       http.post(url("/defects"), async ({ request }) => {
         saved = (await request.json()) as DefectCreate;
         return HttpResponse.json(defectA, { status: 201 });
@@ -122,29 +137,111 @@ describe("damage the model missed", () => {
     // It has to be said what it is: guessing would put a wrong name on the map.
     await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose what you see.");
-    expect(screen.getByRole("radio", { name: /small depression/ })).toHaveFocus();
+    expect(screen.getByRole("checkbox", { name: /small depression/ })).toHaveFocus();
     expect(saved).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
 
-    await userEvent.click(screen.getByRole("radio", { name: /^Squat cluster/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Squat cluster/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
-    await waitFor(() => expect(saved).toMatchObject({ analysisId: "analysis-1", missedType: "SSquats" }));
+    await waitFor(() => expect(saved).toMatchObject({ analysisId: "analysis-1", detections: [], missed: ["SSquats"] }));
   });
 
-  it("can take the place of a joint, and back again", async () => {
+  it("is saved beside a joint, or instead of it", async () => {
     open("/inspect?sample=joint-1");
     await screen.findByRole("button", { name: "Save joint" });
     await userEvent.click(await report());
+    expect(screen.getByRole("heading", { name: "What else do you see?" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("checkbox", { name: /small depression/ }));
+    expect(screen.getByRole("button", { name: "Save 2 findings" })).toBeVisible();
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Rail joint/ }));
     expect(screen.getByRole("button", { name: "Save defect" })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Save the joint instead" }));
-    expect(screen.getByRole("button", { name: "Save joint" })).toBeVisible();
-    expect(screen.queryByRole("radio", { name: /^Squat/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Nothing was missed" }));
+    // The joint was taken out by hand, so it does not come back on its own.
+    expect(screen.queryByRole("checkbox", { name: /small depression/ })).not.toBeInTheDocument();
   });
 
-  it("is not asked about when damage was found", async () => {
+  it("can be reported beside damage the model found", async () => {
+    const saved = answerSave();
     open("/inspect?sample=squats-1");
     await verdict("Squat found");
-    expect(screen.queryByRole("button", { name: "Report missed damage" })).not.toBeInTheDocument();
+    await userEvent.click(await report());
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Squat cluster/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save 2 defects" }));
+    await waitFor(() => expect(saved).toMatchObject([{ detections: [0], missed: ["SSquats"] }]));
+    expect(await screen.findByText("2 defects saved")).toBeVisible();
+  });
+});
+
+describe("a photo with several findings", () => {
+  const second = { ...detections.squat, box: [0.6, 0.7, 0.8, 0.9], confidence: 0.4 } as const;
+  const several = answer({
+    detections: [detections.cluster, detections.squat, { ...second, box: [...second.box] }],
+    primary: detections.squat,
+  });
+  const box = (index: number) => screen.getAllByRole("checkbox")[index];
+
+  it("saves the main one unless others are chosen, and says when two are on one spot", async () => {
+    server.use(several);
+    const saved = answerSave();
+    const { container } = open("/inspect");
+    await choose(photo());
+    await screen.findByRole("group", { name: "Which ones do you want to save?" });
+    expect(screen.getAllByRole("checkbox").map((item) => (item as HTMLInputElement).checked)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    // The cluster lies around the squat. The third is somewhere else.
+    expect(screen.getAllByText(/It may be the same thing/)).toHaveLength(1);
+    expect(box(0)).toHaveAccessibleName(/It may be the same thing/);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await userEvent.click(box(2));
+    await type("Latitude", "36.2");
+    await type("Longitude", "5.4");
+    expect(screen.getByText("Each one gets its own record, with this place and this note.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Save 2 defects" }));
+    await waitFor(() => expect(saved).toMatchObject([{ detections: [1, 2], missed: [] }]));
+    await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent("/map?defect=defect-a"));
+  });
+
+  it("asks for at least one", async () => {
+    server.use(several);
+    const saved = answerSave();
+    open("/inspect");
+    await choose(photo());
+    await screen.findByRole("group", { name: "Which ones do you want to save?" });
+    await userEvent.click(box(1));
+    await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose at least one to save.");
+    expect(box(0)).toHaveFocus();
+    expect(saved).toEqual([]);
+  });
+
+  it("keeps the choice when the same photo has to be inspected again", async () => {
+    server.use(
+      several,
+      http.post(url("/defects"), () => failure(404)),
+    );
+    open("/inspect");
+    await choose(photo());
+    await screen.findByRole("group", { name: "Which ones do you want to save?" });
+    await userEvent.click(box(2));
+    await type("Latitude", "36.2");
+    await type("Longitude", "5.4");
+    await userEvent.click(screen.getByRole("button", { name: "Save 2 defects" }));
+    const notice = await screen.findByRole("alert");
+    server.use(
+      http.post(url("/analyses"), () =>
+        HttpResponse.json(
+          { ...analysis, id: "analysis-2", detections: [detections.cluster, detections.squat, second] },
+          { status: 201 },
+        ),
+      ),
+    );
+    await userEvent.click(within(notice).getByRole("button", { name: "Inspect again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save 2 defects" })).toBeEnabled());
   });
 });
 
@@ -455,7 +552,7 @@ describe("an inspection that is not saved", () => {
   const healthy = answer({
     verdict: "healthy",
     primary: null,
-    detections: [{ ...detections.squat, kind: "healthy" }],
+    detections: [{ ...detections.squat, kind: "healthy", severity: null }],
   });
 
   it("is still there after leaving the page, with what was typed", async () => {
@@ -489,9 +586,9 @@ describe("an inspection that is not saved", () => {
     open("/inspect");
     await choose(photo());
     await userEvent.click(await screen.findByRole("button", { name: "Report missed damage" }));
-    await userEvent.click(screen.getByRole("radio", { name: /^Squat cluster/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Squat cluster/ }));
     await leaveAndReturn();
-    expect(await screen.findByRole("radio", { name: /^Squat cluster/ })).toBeChecked();
+    expect(await screen.findByRole("checkbox", { name: /^Squat cluster/ })).toBeChecked();
   });
 
   it("waits for a result that was still on its way, without sending the photo again", async () => {

@@ -32,12 +32,19 @@ export const correct = {
   missed: {
     question: "Do you see damage that the model missed?",
     action: "Report missed damage",
-    cancel: "I don't see damage",
-    /** Back from reporting damage to saving the joint that was found. */
-    cancelJoint: "Save the joint instead",
+    cancel: "Nothing was missed",
     type: "What do you see?",
+    /** Next to what the model found. */
+    typeToo: "What else do you see?",
     typeMissing: "Choose what you see.",
     /** In the place of the model's score. */
     noScore: "Reported by a person. The model did not find it.",
+  },
+
+  /** Several records can come from one photo. */
+  samePhoto: {
+    title: "Also in this photo",
+    deleteKeepsPhoto:
+      "Its reports are deleted too. The photo stays, because other records use it. This can't be undone.",
   },
 };

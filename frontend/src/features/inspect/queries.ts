@@ -53,27 +53,37 @@ export function useAnalyze() {
 }
 
 interface SaveFinding {
-  photo: PhotoKey;
   /** A live analysis, or a sample whose stored result is on screen: that one is inspected first, then saved. */
   finding: Analysis | Sample;
   location: DefectLocation;
   description: string;
+  /** Which of the detections to save. Each becomes a defect. */
+  detections: number[];
   /** Damage that a person sees and the model did not find. */
-  missedType: MissedType | null;
+  missed: MissedType[];
   photoTakenAt: string | null;
 }
 
-/** Save a finding as a defect. Safe to repeat: the server returns the defect it already made from the analysis. */
+/** The photo is only used here, to forget what was typed about it once it is saved. */
+type SaveRequest = SaveFinding & { photo: PhotoKey };
+
+/**
+ * Save findings, each as a defect. The answer is the most urgent one.
+ * Safe to repeat: what the server already made from this photo is not made again.
+ */
 export function useSaveFinding() {
   const queryClient = useQueryClient();
   const ensureReady = useEnsureReady();
   const run = useRunAnalysis();
   const unsaved = useUnsaved();
   return useMutation({
-    mutationFn: async ({ finding, location, description, missedType, photoTakenAt }: SaveFinding) => {
+    mutationFn: async ({ finding, location, description, detections, missed, photoTakenAt }: SaveRequest) => {
       await ensureReady();
       const { id: analysisId } = "photoId" in finding ? finding : await run(finding, "auto");
-      return api.createDefect({ analysisId, location, description, missedType, photoTakenAt, source: "web" });
+      return api.createDefect({
+        ...{ analysisId, location, description, detections, missed, photoTakenAt },
+        source: "web",
+      });
     },
     // Also when the page was left while it was being saved.
     onSuccess: (defect, { photo }) => {

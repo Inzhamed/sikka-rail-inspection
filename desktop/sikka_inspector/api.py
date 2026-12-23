@@ -6,7 +6,7 @@ The contract is backend/app/schemas.py. Boxes are fractions (0 to 1) of the upri
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -132,6 +132,8 @@ class Defect:
     source: str
     is_demo: bool
     place: Place
+    # How many records this photo gave, this one included.
+    from_photo: int = 1
 
     @classmethod
     def from_json(cls, data: dict) -> Defect:
@@ -143,6 +145,7 @@ class Defect:
             source=data["source"],
             is_demo=data["isDemo"],
             place=Place(location["lat"], location["lng"], location["trackId"], location["kmMarker"]),
+            from_photo=1 + len(data.get("samePhoto", ())),  # an older server saves one for each photo
         )
 
 
@@ -246,13 +249,17 @@ class SikkaClient:
         response = self._request("POST", "/analyses", files=files, data={"railCrop": rail_crop}, timeout=SLOW)
         return _read(Analysis.from_json, response)
 
-    def save_defect(self, analysis_id: str, place: Place, note: str = "") -> Defect:
-        """Safe to repeat: the server returns the defect it already made from this analysis."""
+    def save_defect(self, analysis_id: str, place: Place, note: str = "", findings: Sequence[int] = ()) -> Defect:
+        """Save findings by their position in the analysis, or the main one. The answer is the most urgent one.
+
+        Safe to repeat: what the server already made from this analysis is not made again.
+        """
         body = {
             "analysisId": analysis_id,
             "location": {"lat": place.lat, "lng": place.lng, "trackId": place.track, "kmMarker": place.km},
             "description": note,
             "source": "desktop",
+            "detections": list(findings),
         }
         return _read(Defect.from_json, self._request("POST", "/defects", json=body))
 

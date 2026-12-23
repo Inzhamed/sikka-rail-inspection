@@ -49,6 +49,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [
@@ -128,6 +130,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -192,6 +196,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -256,6 +262,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": "2026-12-24T09:36:00Z",
       "notes": [],
@@ -334,6 +342,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -398,6 +408,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": "2026-12-26T07:12:00Z",
       "notes": [],
@@ -471,6 +483,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [
@@ -568,6 +582,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": "2026-12-28T07:12:00Z",
       "notes": [],
@@ -641,6 +657,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -705,6 +723,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -787,6 +807,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -869,6 +891,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": "2026-12-23T08:24:00Z",
       "notes": [],
@@ -942,6 +966,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [
@@ -1053,6 +1079,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -1135,6 +1163,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],
@@ -1226,6 +1256,8 @@
           ]
         }
       ],
+      "detectionIndex": 0,
+      "samePhoto": [],
       "description": "Sample record. The photo and the model's result are real; the place, dates and follow-up are simulated.",
       "scheduledFor": null,
       "notes": [],

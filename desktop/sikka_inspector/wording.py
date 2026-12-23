@@ -132,6 +132,14 @@ def describe_position(box: Box) -> str:
     return "the centre" if (vertical, horizontal) == ("middle", "centre") else f"the {vertical} {horizontal}"
 
 
+def same_spot(box: Box, other: Box) -> bool:
+    """True when half of the smaller box lies in the other one: often two names for one thing."""
+    width = min(box[2], other[2]) - max(box[0], other[0])
+    height = min(box[3], other[3]) - max(box[1], other[1])
+    smaller = min((x2 - x1) * (y2 - y1) for x1, y1, x2, y2 in (box, other))
+    return width > 0 and height > 0 and width * height >= smaller / 2
+
+
 def describe_findings(analysis: Analysis) -> str:
     return " ".join(f"{finding_text(d)}, in {describe_position(d.box)}." for d in analysis.detections)
 
@@ -139,6 +147,8 @@ def describe_findings(analysis: Analysis) -> str:
 def saved_text(defect: Defect) -> str:
     """Repeats the place the server stored, which is the first one if the finding was already saved."""
     noun = "Joint" if defect.kind == "joint" else "Defect"
+    if defect.from_photo > 1:
+        noun = plural(defect.from_photo, "finding")
     place = f"{defect.place.lat:.5f}, {defect.place.lng:.5f}"
     if defect.place.track:
         place += f", line {defect.place.track}"

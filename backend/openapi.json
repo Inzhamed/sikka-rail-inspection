@@ -244,23 +244,31 @@
             "title": "Description",
             "type": "string"
           },
+          "detections": {
+            "default": [],
+            "items": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Detections",
+            "type": "array"
+          },
           "location": {
             "$ref": "#/components/schemas/LocationIn"
           },
-          "missedType": {
-            "anyOf": [
-              {
-                "enum": [
-                  "Squats",
-                  "SSquats"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Missedtype"
+          "missed": {
+            "default": [],
+            "items": {
+              "enum": [
+                "Squats",
+                "SSquats"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Missed",
+            "type": "array"
           },
           "photoTakenAt": {
             "anyOf": [
@@ -331,6 +339,17 @@
             "format": "date-time",
             "title": "Detectedat",
             "type": "string"
+          },
+          "detectionIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detectionindex"
           },
           "detections": {
             "items": {
@@ -501,6 +520,13 @@
             "title": "Rotated",
             "type": "boolean"
           },
+          "samePhoto": {
+            "items": {
+              "$ref": "#/components/schemas/SamePhoto"
+            },
+            "title": "Samephoto",
+            "type": "array"
+          },
           "scheduledFor": {
             "anyOf": [
               {
@@ -578,6 +604,8 @@
           "rotated",
           "photoProblems",
           "detections",
+          "detectionIndex",
+          "samePhoto",
           "description",
           "scheduledFor",
           "notes",
@@ -1681,6 +1709,48 @@
         "title": "ReportUpdate",
         "type": "object"
       },
+      "SamePhoto": {
+        "description": "Another defect that was saved from the same photo.",
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "scheduled",
+              "in-progress",
+              "resolved",
+              "false-alarm"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "severity",
+          "status"
+        ],
+        "title": "SamePhoto",
+        "type": "object"
+      },
       "TimingsOut": {
         "description": "Milliseconds spent on the server.",
         "properties": {
@@ -2248,7 +2318,7 @@
         ]
       },
       "post": {
-        "description": "Save the result of an analysis as a defect at a given location. Safe to repeat.",
+        "description": "Save findings of an analysis at a given location, each as a defect of its own. Safe to repeat.\n\nAnswers with the most urgent one. The others are in its ``samePhoto``.",
         "operationId": "create_defect_api_defects_post",
         "requestBody": {
           "content": {
@@ -2269,7 +2339,7 @@
                 }
               }
             },
-            "description": "This analysis was already saved"
+            "description": "These findings were already saved"
           },
           "201": {
             "content": {

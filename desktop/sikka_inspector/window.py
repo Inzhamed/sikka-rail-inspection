@@ -10,6 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -34,7 +35,7 @@ from sikka_inspector.photo_file import PhotoError, open_photo
 from sikka_inspector.photo_view import PhotoView
 from sikka_inspector.place import MAX_NOTE, parse_pair, read_place
 from sikka_inspector.theme import SvgBox, severity_svg
-from sikka_inspector.wording import finding_text, job_text, result_text, saved_text
+from sikka_inspector.wording import finding_text, job_text, plural, result_text, same_spot, saved_text
 
 CROP_MODES = [("Automatic", "auto"), ("Always", "always"), ("Never", "never")]
 # Lines the form up with the result, which has a 2 px focus border around its 8 px margin.
@@ -84,6 +85,80 @@ class ResultPanel(QFrame):
             layout.addWidget(SvgBox(QSize(16, 16), severity_svg(detection.severity)))
         layout.addWidget(_label(text=finding_text(detection)), stretch=1)
         return row
+
+
+class Choice(QWidget):
+    """Which findings to save. Only there when the photo has more than one."""
+
+    def __init__(self, changed: Callable[[], None]) -> None:
+        super().__init__()
+        self._changed = changed
+        self._detections: tuple[Detection, ...] = ()
+        self._main = 0
+        self.boxes: dict[int, QCheckBox] = {}
+        self._rows = QVBoxLayout()
+        self._rows.setSpacing(4)
+        self._problem = _label("problem")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(SIDE_MARGIN, 0, SIDE_MARGIN, 0)
+        layout.setSpacing(8)
+        layout.addWidget(_label("section", "Which ones do you want to save?"))
+        layout.addLayout(self._rows)
+        layout.addWidget(self._problem)
+        self._problem.hide()
+
+    @property
+    def is_needed(self) -> bool:
+        return len(self.boxes) > 1
+
+    def clear(self) -> None:
+        self._detections = ()
+
+    def show_analysis(self, analysis: Analysis) -> None:
+        # The same photo inspected again, for example because its result was too old to save.
+        if analysis.detections == self._detections:
+            return
+        self._detections = analysis.detections
+        self._main = analysis.detections.index(analysis.primary) if analysis.primary else 0
+        while row := self._rows.takeAt(0):
+            row.widget().deleteLater()
+        self.boxes = {}
+        for index, detection in enumerate(analysis.detections):
+            if detection.severity is None:  # healthy rail
+                continue
+            box = QCheckBox(finding_text(detection))
+            box.setChecked(index == self._main)
+            box.toggled.connect(self._toggled)
+            self.boxes[index] = box
+            self._rows.addWidget(box)
+            others = [other for place, other in enumerate(analysis.detections) if place != index and other.severity]
+            if index != self._main and any(same_spot(detection.box, other.box) for other in others):
+                hint = "On the same spot as another one. It may be the same thing."
+                box.setAccessibleDescription(hint)
+                same = _label("quiet", hint)
+                same.setContentsMargins(24, 0, 0, 0)
+                self._rows.addWidget(same)
+        self._set_problem("")
+
+    def chosen(self) -> list[int]:
+        """Positions in the analysis."""
+        return [index for index, box in self.boxes.items() if box.isChecked()]
+
+    def read(self) -> list[int] | None:
+        """What to save, or None after saying that something has to be chosen."""
+        if chosen := self.chosen():
+            return chosen
+        self._set_problem("Choose at least one to save.")
+        next(iter(self.boxes.values())).setFocus()
+        return None
+
+    def _toggled(self) -> None:
+        self._set_problem("")
+        self._changed()
+
+    def _set_problem(self, text: str) -> None:
+        self._problem.setText(text)
+        self._problem.setVisible(bool(text))
 
 
 class Field(QWidget):
@@ -215,6 +290,7 @@ class MainWindow(QMainWindow):
         self.message = _label()
         self.photo = PhotoView()
         self.result = ResultPanel()
+        self.choice = Choice(lambda: self._refresh())
         self.form = PlaceForm()
         self.save_button = QPushButton("&Save defect")
         self.save_button.setObjectName("primary")
@@ -252,6 +328,7 @@ class MainWindow(QMainWindow):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(16)
         column.addWidget(self.result)
+        column.addWidget(self.choice)
         column.addWidget(self.form)
         save_row = QHBoxLayout()
         save_row.setContentsMargins(SIDE_MARGIN, 0, SIDE_MARGIN, 0)
@@ -299,12 +376,15 @@ class MainWindow(QMainWindow):
         self.photo.show_photo(picture, photo.name)
         # The next photo was taken somewhere else, so the location starts empty again.
         self.form.clear()
+        self.choice.clear()
         self.inspector.open(photo)
         self.inspect_button.setFocus()
 
     def _save(self) -> None:
-        if self.inspector.can_save and (entered := self.form.read()):
-            self.inspector.save(*entered)
+        if not self.inspector.can_save:
+            return
+        if (findings := self.choice.read()) and (entered := self.form.read()):
+            self.inspector.save(*entered, findings)
 
     def _may_leave(self, title: str) -> bool:
         if not self.inspector.is_saving:
@@ -344,12 +424,16 @@ class MainWindow(QMainWindow):
     def _refresh(self) -> None:
         inspector, analysis = self.inspector, self.inspector.analysis
         finding = analysis is not None and analysis.can_be_saved
+        if finding:
+            self.choice.show_analysis(analysis)
+        self.choice.setVisible(finding and self.choice.is_needed)
+        self.choice.setEnabled(inspector.can_save)
         self.result.setVisible(analysis is not None)
         self.form.setVisible(finding)
         self.form.setEnabled(inspector.can_save)
         self.save_button.setVisible(finding)
         self.save_button.setEnabled(inspector.can_save)
-        self.save_button.setText("&Save joint" if finding and analysis.verdict == "joint" else "&Save defect")
+        self.save_button.setText(self._save_label() if finding else "&Save defect")
         self.inspect_button.setEnabled(inspector.can_inspect)
         self.inspect_button.setText("&Inspect again" if analysis else "&Inspect photo")
         self._show_message()
@@ -372,6 +456,13 @@ class MainWindow(QMainWindow):
         if inspector.jobs.waiting is Waiting.FOR_SIGN_IN and not self._asking:
             self._asking = True
             QTimer.singleShot(0, self._ask_to_sign_in)
+
+    def _save_label(self) -> str:
+        chosen = self.choice.chosen()
+        if len(chosen) > 1:
+            return f"&Save {plural(len(chosen), 'finding')}"
+        kinds = {self.inspector.analysis.detections[index].kind for index in chosen}
+        return "&Save joint" if kinds == {"joint"} else "&Save defect"
 
     def _show_message(self) -> None:
         inspector = self.inspector

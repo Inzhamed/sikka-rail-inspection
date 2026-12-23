@@ -211,5 +211,10 @@ def _stylesheet(theme: Theme) -> str:
     QLineEdit:disabled, QPlainTextEdit:disabled {{
         background: transparent; color: {theme.muted_foreground}; border-color: {theme.border};
     }}
+    QCheckBox {{ spacing: 8px; }}
+    QCheckBox::indicator {{ width: 16px; height: 16px; }}
+    QCheckBox::indicator:unchecked {{
+        width: 14px; height: 14px; background: {theme.card}; border: 1px solid {theme.control};
+    }}
     QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
     """

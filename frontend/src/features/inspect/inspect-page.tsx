@@ -53,7 +53,7 @@ export default function InspectPage() {
   const [view, setView] = useState<View>(before?.view ?? "photo");
   /** Which finding the close-up shows. Null: the main one. */
   const [chosenFocus, setFocus] = useState<number | null>(before?.focus ?? null);
-  /** The photo in which someone sees damage that the model missed. */
+  /** The photo in which someone sees damage that the model missed, beside what it found or instead of it. */
   const [missedIn, setMissedIn] = useState<PhotoKey | null>(restored && before?.isMissed ? restored.photo : null);
   const analysis = useAnalyze();
   /** The last result, to keep on screen while the same photo is inspected again. */
@@ -78,8 +78,7 @@ export default function InspectPage() {
   const { headingRef, askForFocus } = useResultFocus(result, analysis.isPending);
 
   // Where no rail was recognised, the first thing to try is to look anyway.
-  const canReportMissed =
-    result !== null && result.verdict !== "damage" && result.railDetection !== "no_rail" && !analysis.isPending;
+  const canReportMissed = result !== null && result.railDetection !== "no_rail" && !analysis.isPending;
   const isMissed = canReportMissed && missedIn === key;
 
   const railCrop = cropChoice?.photo === key ? cropChoice.mode : "auto";
@@ -228,9 +227,7 @@ export default function InspectPage() {
                 <div className="mt-4">
                   <PhotoNote
                     text={correct.missed.question}
-                    action={
-                      isMissed ? correct.missed[result.primary ? "cancelJoint" : "cancel"] : correct.missed.action
-                    }
+                    action={isMissed ? correct.missed.cancel : correct.missed.action}
                     onAction={() => setMissedIn(isMissed ? null : key)}
                   />
                 </div>
@@ -284,8 +281,8 @@ export default function InspectPage() {
                   key={src}
                   photo={keyOf(photo)}
                   finding={(live?.analysis ?? sample)!}
-                  severity={result.primary?.severity ?? null}
-                  isJoint={result.verdict === "joint"}
+                  result={result}
+                  main={primaryIndex(result)}
                   isMissed={isMissed}
                   place={sample?.location}
                   origin={upload?.origin}

@@ -21,5 +21,5 @@ A finding could not be corrected. A wrong place stayed wrong, a detection that w
 ## Consequences
 
 - The CSV export shows the model's mistakes: `status` is `false-alarm`, or `found_by` is `person`. They are the photos to label first. Nothing is retrained by itself.
-- A second damage in a photo where the model found one can only go in a note.
+- A second damage in a photo where the model found one could only go in a note, until [0014](0014-several-records-from-one-photo.md).
 - The desktop tool does not have these three yet.

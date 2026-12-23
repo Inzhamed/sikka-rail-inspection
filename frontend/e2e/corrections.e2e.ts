@@ -22,7 +22,7 @@ test("a person corrects the model, the place, and themselves", async ({ page }) 
     await expect(page.getByRole("heading", { name: ui.verdict.healthy.title })).toBeVisible();
     await page.getByRole("button", { name: correct.missed.action }).click();
     await expect(page.getByRole("heading", { name: correct.missed.type })).toBeInViewport();
-    await page.getByRole("radio", { name: new RegExp(ui.classes.Squats.explanation.slice(0, 20)) }).check();
+    await page.getByRole("checkbox", { name: new RegExp(ui.classes.Squats.explanation.slice(0, 20)) }).check();
     await expectAccessible(page);
     if (!(await page.getByLabel(ui.inspect.latitude).inputValue())) {
       await page.getByLabel(ui.inspect.latitude).fill("36.19");

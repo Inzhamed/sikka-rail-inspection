@@ -127,6 +127,8 @@ export function defectDetail(overrides: Partial<DefectDetail> = {}): DefectDetai
     rotated: false,
     photoProblems: [],
     detections: [squat],
+    detectionIndex: 0,
+    samePhoto: [],
     description: "",
     scheduledFor: null,
     notes: [],

@@ -4,6 +4,7 @@
 ``openapi.json``, so a change here is a change for every client.
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -184,8 +185,11 @@ class DefectCreate(ApiModel):
     location: LocationIn
     description: Trimmed = Field("", max_length=2000)
     source: Literal["web", "desktop"] = "web"
-    # Damage the person sees and the model did not mark. Not for a photo in which the model did find damage.
-    missed_type: MissedType | None = None
+    # Which findings of the analysis to save, by their position in its ``detections``. Each becomes a defect.
+    # With nothing here and nothing in ``missed``, the main finding is saved.
+    detections: list[Annotated[int, Field(ge=0)]] = Field([], max_length=20)
+    # Damage the person sees and the model did not mark. It has no box, so two of a type could not be told apart.
+    missed: list[MissedType] = Field([], max_length=2)
     # From the photo's own data, or typed. The stored photo has no metadata, so only the person's client can tell.
     photo_taken_at: UtcDatetime | None = None
 
@@ -265,6 +269,15 @@ class DefectPage(ApiModel):
     total: int
 
 
+class SamePhoto(ApiModel):
+    """Another defect that was saved from the same photo."""
+
+    id: str
+    display_name: str
+    severity: Severity
+    status: RepairStatus
+
+
 class DefectDetail(DefectSummary):
     photo_id: str
     image_size: tuple[int, int]
@@ -273,6 +286,9 @@ class DefectDetail(DefectSummary):
     rotated: bool
     photo_problems: list[PhotoProblem]
     detections: list[DetectionOut]
+    # Which of the detections this defect is. Null when a person reported it: the model has no box for it.
+    detection_index: int | None
+    same_photo: list[SamePhoto]
     description: str
     scheduled_for: datetime | None
     notes: list[NoteOut]
@@ -470,7 +486,16 @@ def defect_summary(doc: dict, *, can_edit: bool) -> DefectSummary:
     return DefectSummary(**_summary_fields(doc, can_edit))
 
 
-def defect_detail(doc: dict, *, can_edit: bool) -> DefectDetail:
+def _detection_index(doc: dict) -> int | None:
+    if "detection_index" in doc:
+        return doc["detection_index"]
+    # Sample records, and defects from before a photo could give several: the one with the same type and score.
+    found = [(d["label"], d["confidence"]) for d in doc["detections"]]
+    this = (doc["type"], doc["confidence"])
+    return found.index(this) if this in found else None
+
+
+def defect_detail(doc: dict, *, can_edit: bool, same_photo: Iterable[dict] = ()) -> DefectDetail:
     return DefectDetail(
         **_summary_fields(doc, can_edit),
         photo_id=doc["photo_id"],
@@ -480,6 +505,16 @@ def defect_detail(doc: dict, *, can_edit: bool) -> DefectDetail:
         rotated=doc["rotated"],
         photo_problems=doc.get("photo_problems", []),
         detections=[detection_out(d) for d in doc["detections"]],
+        detection_index=_detection_index(doc),
+        same_photo=[
+            SamePhoto(
+                id=str(other["_id"]),
+                display_name=CLASS_INFO[other["type"]]["display"],
+                severity=other["severity"],
+                status=other["status"],
+            )
+            for other in same_photo
+        ],
         description=doc["description"],
         scheduled_for=as_utc(doc.get("scheduled_for")),
         notes=[NoteOut(text=n["text"], author=n["author"], created_at=as_utc(n["created_at"])) for n in doc["notes"]],

@@ -28,7 +28,9 @@ export interface FormState {
   place: PlaceValues;
   takenAt: string;
   description: string;
-  missedType: MissedType | null;
+  missed: MissedType[];
+  /** Which findings to save, by position. `of` names the result: another inspection can find other things. */
+  chosen: { of: string; indexes: number[] } | null;
 }
 
 interface Unsaved {

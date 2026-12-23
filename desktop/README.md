@@ -33,6 +33,7 @@ Sign in with an account, or open the demo if the server allows it. The default s
   and an answer to an earlier request is dropped.
 - **No guessed location.** Latitude and longitude start empty for every photo and are required. Pasting
   "36.75, 3.06" fills both; decimal commas work too.
+- **Several findings.** When the model found more than one, people choose which to save. Each becomes a record of its own.
 - **Only findings are saved, once.** Repeating a save returns the record the server already has. Healthy
   rail and empty results cannot be saved.
 - **Boxes are drawn here,** from fractions of the upright photo. EXIF orientation is applied like on the

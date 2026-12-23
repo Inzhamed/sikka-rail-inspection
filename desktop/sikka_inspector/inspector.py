@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from sikka_inspector.api import Analysis, ApiError, Defect, Photo, Place, SikkaClient
 from sikka_inspector.jobs import Job, JobRunner, Kind, Run
@@ -45,7 +45,7 @@ class Inspector:
 
     @property
     def can_save(self) -> bool:
-        """Healthy rail and empty results are not findings, and a finding is saved once."""
+        """Healthy rail and empty results are not findings, and a photo is saved once."""
         return (
             self.analysis is not None and self.analysis.can_be_saved and self.defect is None and self.jobs.job is None
         )
@@ -55,12 +55,18 @@ class Inspector:
         """Also true while the save waits for the server or for a new sign-in."""
         return self.jobs.job is not None and self.jobs.job.kind is Kind.SAVE
 
-    def save(self, place: Place, note: str = "") -> None:
+    def save(self, place: Place, note: str = "", findings: Sequence[int] = ()) -> None:
         if not self.can_save:
             return
         analysis_id = self.analysis.id
+        findings = tuple(findings)
         self.jobs.start(
-            Job(Kind.SAVE, lambda: self.client.save_defect(analysis_id, place, note), self._saved, self._save_failed)
+            Job(
+                Kind.SAVE,
+                lambda: self.client.save_defect(analysis_id, place, note, findings),
+                self._saved,
+                self._save_failed,
+            )
         )
 
     def _saved(self, defect: Defect) -> None:

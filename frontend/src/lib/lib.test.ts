@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { ApiError, errorMessage } from "@/lib/api/error";
-import { closeUpRegion, describePosition, placeLabels, turnClockwise } from "@/lib/boxes";
+import { closeUpRegion, describePosition, overlap, placeLabels, turnClockwise } from "@/lib/boxes";
 import { defectsToCsv, toCsv } from "@/lib/csv";
 import { daysSince, shiftDates } from "@/lib/dates";
 import { EMPTY_FILTERS, byUrgency, filterDefects, photoFindings } from "@/lib/defects";
@@ -154,7 +154,7 @@ describe("defects", () => {
 
   it("draws the finding with the severity people gave the defect, and leaves the others", () => {
     const { squat, joint } = detections;
-    const defect = defectDetail({ severity: "critical", detections: [joint, squat] });
+    const defect = defectDetail({ severity: "critical", detections: [joint, squat], detectionIndex: 1 });
     const shown = photoFindings(defect);
     expect(shown.focus).toBe(1);
     expect(shown.detections.map(({ severity }) => severity)).toEqual(["low", "critical"]);
@@ -162,6 +162,12 @@ describe("defects", () => {
 });
 
 describe("boxes", () => {
+  it("knows how much of the smaller of two boxes lies in the other", () => {
+    expect(overlap([0, 0, 1, 1], [0.2, 0.2, 0.4, 0.4])).toBeCloseTo(1);
+    expect(overlap([0, 0, 0.2, 0.2], [0.1, 0, 0.5, 0.2])).toBeCloseTo(0.5);
+    expect(overlap([0, 0, 0.2, 0.2], [0.2, 0, 0.4, 0.2])).toBe(0);
+  });
+
   it("turns a box with its photo", () => {
     // Top left corner of the photo ends up top right.
     expect(turnClockwise([0, 0, 0.1, 0.2])).toEqual([0.8, 0, 1, 0.1]);

@@ -13,3 +13,4 @@
 11. [Every change says who made it, and keeps what was there](0011-every-change-is-in-the-history.md)
 12. [Keep an unsaved inspection in memory, and read the photo in the browser](0012-unsaved-inspections-and-photo-data.md)
 13. [Warn when a photo is too poor to trust the result](0013-warn-about-poor-photos.md)
+14. [One photo can give several records](0014-several-records-from-one-photo.md)

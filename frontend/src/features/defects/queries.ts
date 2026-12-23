@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useResource, type Resource } from "@/app/resource";
 import { api } from "@/lib/api/endpoints";
 import { isConflict } from "@/lib/api/error";
@@ -39,6 +39,10 @@ export const useDefect = (id: string | null): Resource<DefectDetail> =>
     enabled: id !== null,
   });
 
+/** The other defects from the same photo say what this one is like. Asks for them again when they are opened. */
+const forgetSamePhoto = (queryClient: QueryClient, defect: DefectDetail | undefined) =>
+  defect?.samePhoto.forEach(({ id }) => void queryClient.invalidateQueries({ queryKey: queryKeys.defect(id) }));
+
 /** Puts the server's latest version of a defect into every cached view. */
 function useCacheDefect() {
   const queryClient = useQueryClient();
@@ -50,6 +54,7 @@ function useCacheDefect() {
       { queryKey: queryKeys.defectLists },
       (page) => page && { ...page, items: page.items.map((item) => (item.id === detail.id ? detail : item)) },
     );
+    forgetSamePhoto(queryClient, detail);
     // Totals and filtered pages may have changed too.
     void queryClient.invalidateQueries({ queryKey: queryKeys.defectLists });
   };
@@ -94,6 +99,7 @@ export function useDeleteDefect() {
         const items = page?.items.filter((item) => item.id !== id);
         return page && items && { items, total: page.total - (page.items.length - items.length) };
       });
+      forgetSamePhoto(queryClient, queryClient.getQueryData(queryKeys.defect(id)));
       void queryClient.invalidateQueries({ queryKey: queryKeys.defectLists });
       void queryClient.invalidateQueries({ queryKey: queryKeys.reports });
     },

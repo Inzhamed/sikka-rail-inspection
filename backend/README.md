@@ -150,7 +150,7 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 | `POST /api/auth/login`, `POST /api/auth/demo` | public | Open a session |
 | `GET /api/auth/me` | signed in | Current user |
 | `POST /api/analyses` | signed in | Inspect a photo: `image`, and optionally `railCrop` = `auto`, `always` or `never` |
-| `POST /api/defects` | signed in | Save an analysis with its location. `missedType` reports damage the model missed. Repeating it returns the same defect |
+| `POST /api/defects` | signed in | Save findings of an analysis with their location, each as a defect. Repeating it returns the same defects |
 | `GET /api/defects`, `GET /api/defects/{id}` | signed in | Filter by `status`, `severity`, `type`; page with `limit`, `offset` |
 | `PATCH /api/defects/{id}` | signed in | Status, severity, team, planned date, place, description |
 | `POST /api/defects/{id}/notes` | signed in | Add a note |
@@ -175,9 +175,12 @@ a 422.
 A correction of a report sends `seenCorrections`, the number of corrections on the person's screen. When there
 are more by then, it is a 409 and nothing is overwritten.
 
-A `location` in a `PATCH` replaces the whole place, and the old one stays in the history. A defect saved
-with `missedType` has `foundBy: "person"` and no `confidence`. It is refused when the model did find
-damage in the photo.
+A `location` in a `PATCH` replaces the whole place, and the old one stays in the history.
+
+`POST /api/defects` takes `detections`, the positions of the findings to save, and `missed`, the types of
+damage the model did not find. With neither, it saves the main finding. The answer is the most urgent
+defect, and its `samePhoto` lists the others. A defect from `missed` has `foundBy: "person"`, no
+`confidence` and no `detectionIndex`. The photo is deleted with the last defect that uses it.
 
 A `PATCH` can carry `seen`, the values that were on the person's screen, for example
 `{"status": "scheduled", "seen": {"status": "pending"}}`. If a colleague has changed that value in the

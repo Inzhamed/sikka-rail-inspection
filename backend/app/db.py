@@ -16,9 +16,11 @@ def connect(settings: Settings) -> Database:
 def ensure_indexes(db: Database) -> None:
     db.users.create_index([("email", ASCENDING)], unique=True)
     db.defects.create_index([("detected_at", DESCENDING)])
-    # One analysis can only ever become one defect, even when "Save" is sent twice.
+    # A finding of an analysis can only ever become one defect, even when "Save" is sent twice.
+    if "analysis_id_1" in db.defects.index_information():  # from when a photo could give one defect only
+        db.defects.drop_index("analysis_id_1")
     db.defects.create_index(
-        [("analysis_id", ASCENDING)],
+        [("analysis_id", ASCENDING), ("detection_index", ASCENDING), ("type", ASCENDING)],
         unique=True,
         partialFilterExpression={"analysis_id": {"$exists": True}},
     )

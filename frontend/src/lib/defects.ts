@@ -45,12 +45,13 @@ export const byUrgency = (a: DefectSummary, b: DefectSummary): number =>
  * The findings of a defect's photo, and which of them the defect is about. That one is drawn with the severity of the
  * defect: people can change it, and the photo must not go on showing what the model thought.
  */
-export function photoFindings({ detections, type, confidence, severity, foundBy }: DefectDetail) {
+export function photoFindings({ detections, detectionIndex, severity }: DefectDetail) {
   // The model has no box for damage it missed. The one of a healthy rail covers the photo and marks nothing.
-  if (foundBy === "person") return { focus: 0, detections: detections.filter(({ kind }) => kind !== "healthy") };
-  const exact = detections.findIndex((found) => found.label === type && found.confidence === confidence);
-  const focus = Math.max(exact === -1 ? detections.findIndex((found) => found.label === type) : exact, 0);
-  return { focus, detections: detections.map((found, index) => (index === focus ? { ...found, severity } : found)) };
+  if (detectionIndex === null) return { focus: 0, detections: detections.filter(({ kind }) => kind !== "healthy") };
+  return {
+    focus: detectionIndex,
+    detections: detections.map((found, index) => (index === detectionIndex ? { ...found, severity } : found)),
+  };
 }
 
 export const percent = (share: number): string => `${Math.round(share * 100)}%`;

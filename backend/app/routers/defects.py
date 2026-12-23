@@ -6,7 +6,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.db import as_utc, not_expired, object_id, utcnow
-from app.defect_classes import CLASS_INFO, Severity, choose_primary, verdict_for
+from app.defect_classes import SEVERITY_ORDER, Severity, choose_primary, severity_for
 from app.deps import AppSettings, Db
 from app.images import delete_images, set_image_expiry
 from app.schemas import (
@@ -140,8 +140,12 @@ def just_changed() -> HTTPException:
     )
 
 
-def detail_out(user: dict, defect: dict) -> DefectDetail:
-    return defect_detail(defect, can_edit=can_edit(user, defect))
+def detail_out(db: Db, user: dict, defect: dict) -> DefectDetail:
+    # Sample records reuse a photo for several places, but were not saved from one inspection.
+    analysis_id = defect.get("analysis_id")
+    others = {"analysis_id": analysis_id, "_id": {"$ne": defect["_id"]}, **visible_to(user)}
+    same_photo = db.defects.find(others).sort("_id", 1) if analysis_id else ()
+    return defect_detail(defect, can_edit=can_edit(user, defect), same_photo=same_photo)
 
 
 @router.get("", response_model=DefectPage)
@@ -166,60 +170,76 @@ def list_defects(
 
 @router.get("/{defect_id}", response_model=DefectDetail)
 def get_defect(defect_id: str, user: CurrentUser, db: Db) -> DefectDetail:
-    return detail_out(user, find_defect(db, defect_id, user))
+    return detail_out(db, user, find_defect(db, defect_id, user))
+
+
+def findings_to_save(detections: list[dict], body: DefectCreate) -> list[dict]:
+    """What the new defects are about, the most urgent first. The first one is the answer to the request."""
+    wanted = dict.fromkeys(body.detections)  # each once, in case one is named twice
+    if not wanted and not body.missed and (primary := choose_primary(detections)):
+        wanted = {detections.index(primary): None}
+    if any(index >= len(detections) for index in wanted):
+        raise HTTPException(status_code=422, detail="detections: This analysis has no such finding")
+    found = [
+        {
+            "detection_index": index,
+            "type": detections[index]["label"],
+            "found_by": "model",
+            "confidence": detections[index]["confidence"],
+        }
+        for index in wanted
+    ]
+    if any(severity_for(finding["type"]) is None for finding in found) or not (found or body.missed):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Nothing was found in this photo, so there is nothing to save",
+        )
+    found += [
+        {"detection_index": None, "type": label, "found_by": "person", "confidence": None}
+        for label in dict.fromkeys(body.missed)
+    ]
+    return sorted(found, key=lambda f: (SEVERITY_ORDER[severity_for(f["type"])], f["confidence"] or 0), reverse=True)
 
 
 @router.post(
     "",
     response_model=DefectDetail,
     status_code=status.HTTP_201_CREATED,
-    responses={200: {"model": DefectDetail, "description": "This analysis was already saved"}, **CONFLICT},
+    responses={200: {"model": DefectDetail, "description": "These findings were already saved"}, **CONFLICT},
 )
 def create_defect(
     body: DefectCreate, user: InspectorUser, db: Db, settings: AppSettings, response: Response
 ) -> DefectDetail:
-    """Save the result of an analysis as a defect at a given location. Safe to repeat."""
+    """Save findings of an analysis at a given location, each as a defect of its own. Safe to repeat.
+
+    Answers with the most urgent one. The others are in its ``samePhoto``.
+    """
     refuse_impossible_photo_date(body.photo_taken_at)
-    # The analysis is looked up first. Saving writes the defect before it removes the analysis, so an
-    # analysis that has just disappeared always has its defect by the time of the second lookup.
+    # The analysis is looked up first. Saving writes the defects before it removes the analysis, so an
+    # analysis that has just disappeared always has its defects by the time of the second lookup.
     analysis = db.analyses.find_one({"_id": body.analysis_id, "user_id": str(user["_id"]), **not_expired()})
-    already_saved = {"analysis_id": body.analysis_id, "created_by.id": str(user["_id"]), **not_expired()}
-    if existing := db.defects.find_one(already_saved):
-        response.status_code = status.HTTP_200_OK
-        return detail_out(user, existing)
-    if analysis is None:
+    of_this_photo = {"analysis_id": body.analysis_id, "created_by.id": str(user["_id"]), **not_expired()}
+    saved = {key_of(defect) for defect in db.defects.find(of_this_photo)}
+    # A defect keeps everything about its photo, so another finding can still be saved after the first.
+    photo = analysis or db.defects.find_one(of_this_photo)
+    if photo is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="This analysis has expired, please inspect the photo again"
         )
-    primary = choose_primary(analysis["detections"])
-    if body.missed_type:
-        if verdict_for(analysis["detections"]) == "damage":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="The model did find damage in this photo, please save that"
-            )
-        primary = {"label": body.missed_type, "confidence": None}
-    if primary is None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Nothing was found in this photo, so there is nothing to save",
-        )
+    findings = findings_to_save(photo["detections"], body)
 
     now = utcnow()
     is_demo = user["role"] == "demo"
     expires_at = now + timedelta(hours=settings.demo_ttl_hours) if is_demo else None
-    document = {
-        "analysis_id": analysis["_id"],
-        "type": primary["label"],
-        "severity": CLASS_INFO[primary["label"]]["severity"],
+    shared = {
+        "analysis_id": body.analysis_id,
         "status": "pending",
-        "found_by": "person" if body.missed_type else "model",
-        "confidence": primary["confidence"],
         "location": body.location.model_dump(),
         **{
-            key: analysis[key]
+            key: photo[key]
             for key in ("detections", "rail_detection", "rail_box", "rotated", "image_size", "photo_id", "thumbnail_id")
         },
-        "photo_problems": analysis.get("photo_problems", []),
+        "photo_problems": photo.get("photo_problems", []),
         "description": body.description,
         "assigned_to": None,
         "scheduled_for": None,
@@ -231,20 +251,36 @@ def create_defect(
         "is_demo": is_demo,
         "notes": [],
         "history": [{"status": "pending", "changed_by": user["name"], "changed_at": now}],
+        **({"expires_at": expires_at} if expires_at else {}),
     }
-    if expires_at is not None:
-        document["expires_at"] = expires_at
+    documents = [
+        {**shared, **finding, "severity": severity_for(finding["type"])}
+        for finding in findings
+        if key_of(finding) not in saved
+    ]
 
-    # In this order, stopping at any point loses nothing: the photos outlive the analysis before the
-    # defect needs them, and the analysis is still there to retry with until the defect exists.
-    set_image_expiry(db, [analysis["photo_id"], analysis["thumbnail_id"]], expires_at)
-    try:
-        document["_id"] = db.defects.insert_one(document).inserted_id
-    except DuplicateKeyError:  # the same request arrived twice at the same moment
+    # In this order, stopping at any point loses nothing: the photos outlive the analysis before a defect
+    # needs them, and the analysis is still there to retry with until every defect exists.
+    if documents:
+        set_image_expiry(db, [photo["photo_id"], photo["thumbnail_id"]], expires_at)
+    created = 0
+    for document in documents:
+        try:
+            db.defects.insert_one(document)
+            created += 1
+        except DuplicateKeyError:  # the same request arrived twice at the same moment
+            pass
+    if analysis:
+        db.analyses.delete_one({"_id": analysis["_id"]})
+    if not created:
         response.status_code = status.HTTP_200_OK
-        return detail_out(user, db.defects.find_one(already_saved))
-    db.analyses.delete_one({"_id": analysis["_id"]})
-    return detail_out(user, document)
+    first = {key: findings[0][key] for key in ("detection_index", "type")}
+    return detail_out(db, user, db.defects.find_one({**of_this_photo, **first}))
+
+
+def key_of(finding: dict) -> tuple[int | None, str]:
+    """Tells the findings of one photo apart. The unique index of the defects is on the same two fields."""
+    return finding.get("detection_index"), finding["type"]
 
 
 @router.patch("/{defect_id}", response_model=DefectDetail, responses=CONFLICT)
@@ -283,8 +319,8 @@ def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: D
         refuse_full_history(defect, user, len(entries))
         update["$push"] = {"history": {"$each": entries}}
     if not changes:
-        return detail_out(user, defect)
-    return detail_out(user, apply_update(db, defect, update, **unchanged))
+        return detail_out(db, user, defect)
+    return detail_out(db, user, apply_update(db, defect, update, **unchanged))
 
 
 def apply_update(db: Db, defect: dict, update: dict, **conditions: object) -> dict:
@@ -311,7 +347,7 @@ def add_note(defect_id: str, body: NoteCreate, user: InspectorUser, db: Db) -> D
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=f"A defect can have at most {limit} notes here"
         )
-    return detail_out(user, updated)
+    return detail_out(db, user, updated)
 
 
 @router.delete("/{defect_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -320,5 +356,7 @@ def delete_defect(defect_id: str, user: DeletingUser, db: Db) -> Response:
     # The defect goes before its photos and after its reports: if this stops halfway, it can be repeated.
     db.reports.delete_many({"defect_id": str(defect["_id"])})
     db.defects.delete_one({"_id": defect["_id"]})
-    delete_images(db, [defect["photo_id"], defect["thumbnail_id"]])
+    # Other defects can come from the same photo. The last one takes it along.
+    if db.defects.find_one({"photo_id": defect["photo_id"]}) is None:
+        delete_images(db, [defect["photo_id"], defect["thumbnail_id"]])
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -45,6 +45,7 @@ The version of `@playwright/test` is fixed, because every version brings its own
 | `repair` | From the landing page to a saved finding, a scheduled repair, a report and its printed page |
 | `sleeping-server` | Everything a visitor can do while the API is away, then the switch to live data |
 | `corrections` | Damage the model missed, a wrong place, a false alarm, a date in the past and a wrong report, each put right by a person, and what the history says about it |
+| `several` | One photo gives a squat, a joint and damage the model missed. Each opens the others, and deleting one keeps the photo |
 | `two-people` | Two technicians with the same defect open: the slower one is told, and undoes nothing |
 | `own-photo` | Two files that cannot work, then a colour photo, then saving it |
 | `poor-photo` | A grainy photo gets a warning, a good one does not, and the warning stays with the saved defect |

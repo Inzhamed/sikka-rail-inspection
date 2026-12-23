@@ -1,12 +1,13 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useSession } from "@/app/services";
 import { DetectionFigure } from "@/components/detection-figure";
 import { ErrorNotice } from "@/components/error-notice";
 import { InlineNotice } from "@/components/inline-notice";
 import { QueryState } from "@/components/query-state";
-import { SeverityLabel } from "@/components/severity-mark";
+import { SeverityLabel, SeverityMark } from "@/components/severity-mark";
 import { StatusSteps, StatusTrack } from "@/components/status-track";
 import {
   AlertDialog,
@@ -121,6 +122,8 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
         {warning && <InlineNotice className="bg-muted">{warning}</InlineNotice>}
       </Section>
 
+      <SamePhoto defect={defect} />
+
       <Section title={words.defect.repair} aside={STATUS[defect.status].label}>
         <StatusSteps status={defect.status} />
         {defect.canEdit ? <DefectWorkflow defect={defect} /> : <SampleNotice />}
@@ -150,6 +153,32 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
         </Section>
       )}
     </article>
+  );
+}
+
+/** Each finding of a photo has its own record, so its own severity, repair and reports. */
+function SamePhoto({ defect: { samePhoto } }: { defect: DefectDetail }) {
+  const [params] = useSearchParams();
+  if (!samePhoto.length) return null;
+  const linkTo = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set("defect", id);
+    return `/map?${next}`;
+  };
+  return (
+    <Section title={correct.samePhoto.title}>
+      <ul className="-mx-2">
+        {samePhoto.map(({ id, displayName, severity, status }) => (
+          <li key={id}>
+            <Link to={linkTo(id)} className="flex min-h-11 items-center gap-2 px-2 hover:bg-accent md:min-h-10">
+              <SeverityMark mark={severity} size={14} />
+              <span className="font-semibold">{displayName}</span>
+              <span className="ml-auto text-sm text-muted-foreground">{STATUS[status].label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -342,7 +371,9 @@ function DeleteDefect({ defect, onDeleted }: { defect: DefectDetail; onDeleted: 
         <AlertDialogContent>
           <AlertDialogHeader className="text-left">
             <AlertDialogTitle>{copy.title(defect.displayName, placeName(defect.location))}</AlertDialogTitle>
-            <AlertDialogDescription>{copy.body}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {defect.samePhoto.length ? correct.samePhoto.deleteKeepsPhoto : copy.body}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>

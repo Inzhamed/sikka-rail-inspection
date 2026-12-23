@@ -39,6 +39,19 @@ export const strings = {
   dateFromPhoto: "From the photo. Correct it if the camera's clock was wrong.",
   dateWrong: "Choose a date and time that are not in the future, or leave it empty.",
 
+  /** More than one thing in a photo can be saved. */
+  save: {
+    which: "Which ones do you want to save?",
+    noneChosen: "Choose at least one to save.",
+    /** Two boxes on one spot are usually two names for one thing. */
+    sameSpot: "On the same spot as another one. It may be the same thing.",
+    shared: "Each one gets its own record, with this place and this note.",
+    several: (count: number, isAllDamage: boolean) => {
+      const what = `${count} ${isAllDamage ? "defects" : "findings"}`;
+      return { idle: `Save ${what}`, saving: `Saving ${what}`, done: `${what} saved` };
+    },
+  },
+
   uploadTooSlow: "The upload took too long. Your photo is still here.",
 
   jointNotePlaceholder: "What should the next inspector look at?",

@@ -32,8 +32,8 @@ def window(app, client, runner):
     window.close()
 
 
-def inspect(window, server, runner, *detections, verdict="damage"):
-    server.on("POST /analyses", (201, analysis_json(*detections, verdict=verdict)))
+def inspect(window, server, runner, *detections, verdict="damage", **changes):
+    server.on("POST /analyses", (201, analysis_json(*detections, verdict=verdict, **changes)))
     window.open_photo(SAMPLE)
     window.inspect_button.click()
     runner.answer()
@@ -100,6 +100,51 @@ def test_joint_is_not_called_a_defect(window, server, runner):
     texts = [label.text() for label in window.result.findChildren(QLabel)]
     assert "Rail joint found" in texts
     assert window.save_button.text() == "&Save joint"
+
+
+CLUSTER = {**SQUAT, "displayName": "Squat cluster", "severity": "medium", "box": [0.1, 0.1, 0.9, 0.9]}
+APART = {**SQUAT, "box": [0.92, 0.1, 0.99, 0.2]}
+
+
+def test_several_findings_can_be_saved(window, server, runner):
+    inspect(window, server, runner, CLUSTER, SQUAT, HEALTHY, APART, primary=SQUAT)
+    boxes = window.choice.boxes
+    assert window.choice.isVisible()
+    assert [(index, box.isChecked()) for index, box in boxes.items()] == [(0, False), (1, True), (3, False)]
+    assert "may be the same thing" in boxes[0].accessibleDescription()
+    assert boxes[3].accessibleDescription() == ""
+    boxes[3].click()
+    assert window.save_button.text() == "&Save 2 findings"
+
+    window.form.fields["lat"].edit.setText("36.75")
+    window.form.fields["lng"].edit.setText("3.06")
+    # Too old to save: the choice is still there after another inspection of the same photo.
+    server.on("POST /defects", (404, {"detail": "x"}), (201, defect_json(samePhoto=[{}])))
+    window.save_button.click()
+    runner.answer()
+    window.inspect_button.click()
+    runner.answer()
+    window.save_button.click()
+    runner.answer()
+    assert b'"detections":[1,3]' in server.calls("POST /defects")[-1].content
+    assert window.message.text().startswith("2 findings saved at 36.75000, 3.06000")
+
+
+def test_at_least_one_finding_has_to_be_chosen(window, server, runner):
+    inspect(window, server, runner, SQUAT, JOINT)
+    first, second = window.choice.boxes.values()
+    first.click()
+    window.save_button.click()
+    assert not runner.pending
+    assert window.focusWidget() is first
+    assert "Choose at least one to save." in [label.text() for label in window.choice.findChildren(QLabel)]
+    second.click()
+    assert window.save_button.text() == "&Save joint"
+
+
+def test_one_finding_is_saved_without_asking(window, server, runner):
+    inspect(window, server, runner, SQUAT, HEALTHY)
+    assert not window.choice.isVisible()
 
 
 def test_ended_session_asks_once_and_resumes(window, server, runner, client):

@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
-from app.db import object_id, utcnow
+from app.db import ensure_indexes, object_id, utcnow
 from tests.conftest import LOCATION, demo_headers, image_bytes, needs_mongo, save_defect, upload
 
 
@@ -392,21 +392,117 @@ def test_a_false_alarm_is_closed_but_not_resolved(client, tech_headers):
 )
 def test_damage_the_model_missed_can_be_reported(client, tech_headers, pipeline, found):
     pipeline.detections = found
-    defect = save_defect(client, tech_headers, missedType="SSquats")
+    defect = save_defect(client, tech_headers, missed=["SSquats"])
     assert (defect["type"], defect["displayName"], defect["severity"]) == ("SSquats", "Squat cluster", "medium")
-    assert (defect["foundBy"], defect["confidence"]) == ("person", None)
+    assert (defect["foundBy"], defect["confidence"], defect["detectionIndex"]) == ("person", None, None)
     assert [d["label"] for d in defect["detections"]] == [label for label, *_ in found], "what the model said is kept"
 
 
-def test_missed_damage_is_only_for_photos_without_found_damage(client, tech_headers, pipeline):
-    analysis = upload(client, tech_headers).json()["id"]
-    body = {"analysisId": analysis, "location": LOCATION, "missedType": "Squats"}
-    assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 409
+def test_only_damage_can_be_missed(client, db, tech_headers):
+    body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION}
     for not_damage in ("Joint", "Healthy", "Crack"):
-        wrong = client.post("/api/defects", headers=tech_headers, json={**body, "missedType": not_damage})
+        wrong = client.post("/api/defects", headers=tech_headers, json={**body, "missed": [not_damage]})
         assert wrong.status_code == 422
-    saved = client.post("/api/defects", headers=tech_headers, json={**body, "missedType": None}).json()
-    assert (saved["foundBy"], saved["confidence"]) == ("model", 0.91)
+    assert db.defects.count_documents({}) == 0
+
+
+SEVERAL = [
+    ("SSquats", 0.8, (0.1, 0.0, 0.8, 1.0)),
+    ("Squats", 0.6, (0.2, 0.1, 0.4, 0.3)),
+    ("Squats", 0.6, (0.2, 0.7, 0.4, 0.9)),  # the same score, so only its position tells it apart
+    ("Healthy", 0.3, (0, 0, 1, 1)),
+]
+
+
+def test_one_photo_gives_several_defects(client, db, tech_headers, pipeline):
+    pipeline.detections = SEVERAL
+    main = save_defect(client, tech_headers, detections=[0, 2, 1, 2], missed=["SSquats"], description="Near the bridge")
+    assert (main["type"], main["detectionIndex"]) == ("Squats", 2), "the most urgent one is the answer"
+    assert db.defects.count_documents({}) == 4, "each once"
+
+    every = [main, *(client.get(f"/api/defects/{o['id']}", headers=tech_headers).json() for o in main["samePhoto"])]
+    kinds = {(d["type"], d["detectionIndex"], d["foundBy"], d["severity"]) for d in every}
+    assert kinds == {
+        ("SSquats", 0, "model", "medium"),
+        ("Squats", 1, "model", "high"),
+        ("Squats", 2, "model", "high"),
+        ("SSquats", None, "person", "medium"),
+    }
+    for defect in every:
+        assert (defect["photoId"], defect["location"]) == (main["photoId"], main["location"])
+        assert (defect["description"], len(defect["detections"])) == ("Near the bridge", 4)
+        # Every one of them names the three others.
+        assert {defect["id"], *(other["id"] for other in defect["samePhoto"])} == {d["id"] for d in every}
+
+
+def test_defects_of_one_photo_are_repaired_one_by_one(client, tech_headers, pipeline):
+    pipeline.detections = SEVERAL
+    main = save_defect(client, tech_headers, detections=[0, 1])
+    url = f"/api/defects/{main['id']}"
+    changed = client.patch(url, headers=tech_headers, json={"status": "resolved", "severity": "low"}).json()
+    assert [(o["displayName"], o["severity"], o["status"]) for o in changed["samePhoto"]] == [
+        ("Squat cluster", "medium", "pending")
+    ]
+    other = client.get(f"/api/defects/{changed['samePhoto'][0]['id']}", headers=tech_headers).json()
+    assert (other["status"], len(other["history"])) == ("pending", 1)
+    assert [(o["severity"], o["status"]) for o in other["samePhoto"]] == [("low", "resolved")]
+
+
+def test_the_photo_stays_until_its_last_defect_is_deleted(client, db, admin_headers, pipeline):
+    pipeline.detections = SEVERAL
+    main = save_defect(client, admin_headers, detections=[0, 1])
+    other = main["samePhoto"][0]["id"]
+    assert client.delete(f"/api/defects/{main['id']}", headers=admin_headers).status_code == 204
+    assert db.images.count_documents({}) == 2
+    assert client.get(f"/api/defects/{other}", headers=admin_headers).json()["samePhoto"] == []
+    assert client.delete(f"/api/defects/{other}", headers=admin_headers).status_code == 204
+    assert db.images.count_documents({}) == 0
+
+
+def test_the_main_finding_is_saved_when_none_is_named(client, db, tech_headers, pipeline):
+    pipeline.detections = SEVERAL
+    assert save_defect(client, tech_headers)["detectionIndex"] == 1
+    assert db.defects.count_documents({}) == 1
+
+
+@pytest.mark.parametrize("choice, status", [([4], 422), ([-1], 422), ([3], 409), ([1, 3], 409)])
+def test_only_findings_of_this_photo_can_be_saved(client, db, tech_headers, pipeline, choice, status):
+    pipeline.detections = SEVERAL
+    body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION, "detections": choice}
+    assert client.post("/api/defects", headers=tech_headers, json=body).status_code == status
+    assert db.defects.count_documents({}) == 0, "all of them or none"
+
+
+def test_another_finding_can_be_saved_later(client, db, tech_headers, pipeline):
+    pipeline.detections = SEVERAL
+    body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION}
+    first = client.post("/api/defects", headers=tech_headers, json={**body, "detections": [1]}).json()
+    later = client.post("/api/defects", headers=tech_headers, json={**body, "detections": [0, 1]})
+    assert later.status_code == 201
+    assert later.json()["id"] == first["id"], "the one that was there is not made again"
+    assert [other["displayName"] for other in later.json()["samePhoto"]] == ["Squat cluster"]
+    assert db.defects.count_documents({}) == 2
+
+
+def test_saving_several_goes_on_where_it_stopped(client, db, tech_headers, pipeline, monkeypatch):
+    pipeline.detections = SEVERAL
+    body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION, "detections": [0, 1, 2]}
+    collection, calls = type(db.defects), []
+    insert = collection.insert_one
+
+    def stop_at_second(self, document, *args, **kwargs):
+        calls.append(document)
+        if len(calls) == 2:
+            raise RuntimeError("power cut")
+        return insert(self, document, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(collection, "insert_one", stop_at_second)
+        assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 500
+    assert db.defects.count_documents({}) == 1
+    assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 201
+    assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 200
+    assert db.defects.count_documents({}) == 3
 
 
 def test_saving_twice_returns_the_same_defect(client, db, tech_headers):
@@ -421,13 +517,16 @@ def test_saving_twice_returns_the_same_defect(client, db, tech_headers):
 @needs_mongo
 def test_saving_twice_at_the_same_moment_returns_the_same_defect(client, db, tech_headers):
     for _ in range(5):
-        body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION}
+        body = {"analysisId": upload(client, tech_headers).json()["id"], "location": LOCATION, "missed": ["SSquats"]}
+        body["detections"] = [0]
         with ThreadPoolExecutor(6) as pool:
             jobs = [pool.submit(client.post, "/api/defects", headers=tech_headers, json=body) for _ in range(6)]
             responses = [job.result() for job in jobs]
-        assert sorted(r.status_code for r in responses) == [200] * 5 + [201]
+        # Two requests can each make one of the two defects.
+        assert {r.status_code for r in responses} <= {200, 201}
         assert len({r.json()["id"] for r in responses}) == 1
-    assert db.defects.count_documents({}) == 5
+        assert all(len(r.json()["samePhoto"]) == 1 for r in responses)
+    assert db.defects.count_documents({}) == 10
 
 
 def test_a_crash_while_saving_loses_nothing(client, db, app, tech_headers, monkeypatch):
@@ -546,3 +645,12 @@ def test_demo_records_expire(client, db):
 @pytest.mark.parametrize(("image_id", "expected"), [("0" * 32, 404), ("not-hex", 422), ("../etc", 404)])
 def test_image_ids_are_validated(client, image_id, expected):
     assert client.get(f"/api/images/{image_id}").status_code == expected
+
+
+@needs_mongo
+def test_the_index_of_an_older_version_gives_way(client, db, tech_headers, pipeline):
+    db.defects.drop_indexes()
+    db.defects.create_index("analysis_id", unique=True)  # one defect for each photo
+    ensure_indexes(db)
+    pipeline.detections = SEVERAL
+    assert len(save_defect(client, tech_headers, detections=[0, 1, 2])["samePhoto"]) == 2

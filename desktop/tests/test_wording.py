@@ -1,6 +1,6 @@
 from conftest import HEALTHY, JOINT, SQUAT, analysis_json, defect_json
 from sikka_inspector.api import Analysis, Defect
-from sikka_inspector.wording import describe_findings, result_text, saved_text, wait
+from sikka_inspector.wording import describe_findings, result_text, same_spot, saved_text, wait
 
 
 def text_for(*detections, **changes):
@@ -53,6 +53,13 @@ def test_findings_for_people_who_cannot_see_the_photo():
 def test_saved_text_repeats_what_the_server_stored():
     assert saved_text(Defect.from_json(defect_json())) == "Defect saved at 36.75000, 3.06000, line DZ-04."
     assert saved_text(Defect.from_json(defect_json(kind="joint"))).startswith("Joint saved")
+    assert saved_text(Defect.from_json(defect_json(samePhoto=[{}, {}]))).startswith("3 findings saved at 36.75000")
+
+
+def test_two_boxes_on_one_spot():
+    assert same_spot((0, 0, 1, 1), (0.2, 0.2, 0.4, 0.4))
+    assert not same_spot((0, 0, 0.2, 0.2), (0.15, 0, 0.5, 0.2))
+    assert not same_spot((0, 0, 0.2, 0.2), (0.5, 0.5, 0.7, 0.7))
 
 
 def test_waits():

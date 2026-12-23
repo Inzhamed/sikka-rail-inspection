@@ -328,12 +328,33 @@ describe("working on a defect", () => {
 
   it("says that a person reported it, and draws no box the model did not make", async () => {
     const healthy = { ...detections.squat, label: "Healthy", displayName: "Healthy rail", kind: "healthy" as const };
-    answerWith(defectDetail({ foundBy: "person", confidence: null, detections: [healthy] }));
+    answerWith(defectDetail({ foundBy: "person", confidence: null, detections: [healthy], detectionIndex: null }));
     as(demoUser, "/map?defect=defect-a");
     expect(await screen.findByText(/Reported by a person. The model did not find it./)).toBeVisible();
     expect(screen.queryByText(/Model score/)).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Close-up" })).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Rail photo. Squat." })).toHaveAccessibleDescription("");
+  });
+
+  it("links to the other defects from the same photo, and says what deleting one keeps", async () => {
+    const other = { id: "defect-b", displayName: "Squat cluster", severity: "medium", status: "scheduled" } as const;
+    server.use(
+      http.get(url("/defects/defect-a"), () => HttpResponse.json(defectDetail({ samePhoto: [other] }))),
+      http.get(url("/defects/defect-b"), () =>
+        HttpResponse.json(defectDetail({ id: "defect-b", type: "SSquats", displayName: "Squat cluster" })),
+      ),
+    );
+    as(admin, "/map?severity=high&defect=defect-a");
+    const link = await screen.findByRole("link", { name: /^Squat cluster/ });
+    await userEvent.click(screen.getByRole("button", { name: "Delete defect" }));
+    expect(await screen.findByText(/The photo stays, because other records use it/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Keep defect" }));
+
+    // The filters of the map stay as they are.
+    await userEvent.click(link);
+    expect(await screen.findByRole("article", { name: "Squat cluster" })).toBeVisible();
+    expect(screen.getByTestId("address")).toHaveTextContent("/map?severity=high&defect=defect-b");
+    expect(screen.queryByText("Also in this photo")).not.toBeInTheDocument();
   });
 
   it("says that the photo was poor, for whoever plans the repair", async () => {
