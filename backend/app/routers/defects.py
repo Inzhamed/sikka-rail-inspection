@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -38,7 +38,8 @@ TRANSITIONS: dict[str, set[str]] = {
 # Demo limits keep a script from filling the free database; the others keep documents small.
 MAX_NOTES = 200
 MAX_DEMO_NOTES = 10
-MAX_HISTORY = 50
+MAX_HISTORY = 200
+MAX_DEMO_HISTORY = 50
 
 CONFLICT = {409: {"model": ErrorOut, "description": "Not possible in the defect's current state"}}
 
@@ -65,7 +66,7 @@ def status_change(defect: dict, new_status: str, user: dict) -> tuple[dict, dict
             status_code=status.HTTP_409_CONFLICT,
             detail=f"A defect cannot go from {defect['status']} to {new_status}",
         )
-    refuse_full_history(defect)
+    refuse_full_history(defect, user)
     now = utcnow()
     return (
         {"status": new_status, "resolved_at": now if new_status == "resolved" else None},
@@ -73,9 +74,39 @@ def status_change(defect: dict, new_status: str, user: dict) -> tuple[dict, dict
     )
 
 
-def refuse_full_history(defect: dict, new_entries: int = 1) -> None:
-    if len(defect["history"]) + new_entries > MAX_HISTORY:
+def refuse_full_history(defect: dict, user: dict, new_entries: int = 1) -> None:
+    limit = MAX_DEMO_HISTORY if user["role"] == "demo" else MAX_HISTORY
+    if len(defect["history"]) + new_entries > limit:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This defect has too many changes")
+
+
+def refuse_past_date(defect: dict, planned: datetime | None) -> None:
+    """A repair cannot be planned for a day that is over. A date that passed while it waited can stay."""
+    if planned is None or day_of(planned) == day_of(defect.get("scheduled_for")):
+        return
+    # Yesterday here can still be today for someone further west.
+    if day_of(planned) < utcnow().date() - timedelta(days=1):
+        raise HTTPException(status_code=422, detail="scheduledFor: A repair cannot be planned for a day in the past")
+
+
+def day_of(moment: datetime | None) -> date | None:
+    """The planned date is a day, whatever the time stored with it."""
+    return as_utc(moment).date() if moment else None
+
+
+def field_changes(defect: dict, changes: dict) -> list[dict]:
+    """What the history says about a new severity, team or planned date."""
+
+    def text(value: object) -> str | None:
+        return as_utc(value).isoformat() if isinstance(value, datetime) else value or None
+
+    entries = []
+    for event, field in (("severity", "severity"), ("team", "assigned_to"), ("date", "scheduled_for")):
+        old, new = defect.get(field), changes.get(field, defect.get(field))
+        if (day_of(old) == day_of(new)) if event == "date" else (old or None) == (new or None):
+            continue
+        entries.append({"event": event, "previous_value": text(old), "new_value": text(new)})
+    return entries
 
 
 def refuse_unseen_changes(defect: dict, changes: dict, seen: DefectSeen) -> None:
@@ -84,8 +115,7 @@ def refuse_unseen_changes(defect: dict, changes: dict, seen: DefectSeen) -> None
     def comparable(value: object) -> object:
         if isinstance(value, LocationIn):
             return value.model_dump()
-        # The planned date is a day, whatever the time stored with it.
-        return as_utc(value).date() if isinstance(value, datetime) else value or None
+        return day_of(value) if isinstance(value, datetime) else value or None
 
     for field in seen.model_fields_set & changes.keys():
         current = comparable(defect.get(field))
@@ -220,6 +250,7 @@ def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: D
 
     if body.seen:
         refuse_unseen_changes(defect, changes, body.seen)
+    refuse_past_date(defect, changes.get("scheduled_for"))
 
     # Written only if these are still the values that were checked.
     checked = ("severity", "assigned_to", "scheduled_for", "location")
@@ -230,18 +261,13 @@ def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: D
         status_fields, push = status_change(defect, changes["status"], user)
         changes.update(status_fields)
         entries.append(push["history"])
+    others = field_changes(defect, changes)
     if changes.get("location", defect["location"]) != defect["location"]:
-        entries.append(
-            {
-                "event": "place",
-                "status": changes.get("status", defect["status"]),
-                "previous_location": defect["location"],
-                "changed_by": user["name"],
-                "changed_at": utcnow(),
-            }
-        )
+        others.append({"event": "place", "previous_location": defect["location"]})
+    after = {"status": changes.get("status", defect["status"]), "changed_by": user["name"], "changed_at": utcnow()}
+    entries += [entry | after for entry in others]
     if entries:
-        refuse_full_history(defect, len(entries))
+        refuse_full_history(defect, user, len(entries))
         update["$push"] = {"history": {"$each": entries}}
     if not changes:
         return detail_out(user, defect)

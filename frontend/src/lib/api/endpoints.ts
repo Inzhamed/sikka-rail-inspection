@@ -12,6 +12,7 @@ import type {
   Ready,
   Report,
   ReportCreate,
+  ReportUpdate,
   TokenResponse,
   User,
   UserCreate,
@@ -49,6 +50,7 @@ export const api = {
 
   reports: (signal?: AbortSignal) => request<Report[]>("/reports", { signal }),
   createReport: (body: ReportCreate) => request<Report>("/reports", { method: "POST", body }),
+  correctReport: (id: string, body: ReportUpdate) => request<Report>(`/reports/${id}`, { method: "PATCH", body }),
 
   users: (signal?: AbortSignal) => request<User[]>("/users", { signal }),
   createUser: (body: UserCreate) => request<User>("/users", { method: "POST", body }),

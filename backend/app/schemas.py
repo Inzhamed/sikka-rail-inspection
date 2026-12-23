@@ -218,11 +218,14 @@ class NoteOut(ApiModel):
 
 
 class HistoryEntry(ApiModel):
-    event: Literal["status", "place"]
+    event: Literal["status", "place", "severity", "team", "date"]
     # The status after this change.
     status: RepairStatus
     # Where the record was before its place was corrected.
     previous_location: Location | None
+    # Severity, team and planned date: what it was and what it became. Null is no team, or no date.
+    previous_value: str | None
+    new_value: str | None
     changed_by: str
     changed_at: datetime
 
@@ -280,6 +283,34 @@ class ReportCreate(ApiModel):
     mark_resolved: bool = True
 
 
+class ReportUpdate(ApiModel):
+    # How many corrections the person's screen showed. When there are more by now, the update is a 409.
+    seen_corrections: int = Field(ge=0)
+    title: Trimmed | None = Field(None, min_length=1, max_length=120)
+    description: Trimmed | None = Field(None, max_length=4000)
+    action: Trimmed | None = Field(None, max_length=2000)
+    materials: Trimmed | None = Field(None, max_length=2000)
+    technician: Trimmed | None = Field(None, min_length=1, max_length=80)
+    time_required: Trimmed | None = Field(None, max_length=80)
+
+
+class ReportText(ApiModel):
+    """What a correction replaced. Null is a part that was not corrected."""
+
+    title: str | None = None
+    description: str | None = None
+    action: str | None = None
+    materials: str | None = None
+    technician: str | None = None
+    time_required: str | None = None
+
+
+class CorrectionOut(ApiModel):
+    previous: ReportText
+    changed_by: str
+    changed_at: datetime
+
+
 class ReportOut(ApiModel):
     id: str
     defect_id: str
@@ -291,6 +322,8 @@ class ReportOut(ApiModel):
     time_required: str
     created_by: str
     created_at: datetime
+    corrections: list[CorrectionOut]
+    can_edit: bool
 
 
 # --- service information ---------------------------------------------------------------
@@ -391,6 +424,8 @@ def history_out(entry: dict) -> HistoryEntry:
         event=entry.get("event", "status"),
         status=entry["status"],
         previous_location=location_out(previous) if previous else None,
+        previous_value=entry.get("previous_value"),
+        new_value=entry.get("new_value"),
         changed_by=entry["changed_by"],
         changed_at=as_utc(entry["changed_at"]),
     )
@@ -441,7 +476,7 @@ def defect_detail(doc: dict, *, can_edit: bool) -> DefectDetail:
     )
 
 
-def report_out(doc: dict) -> ReportOut:
+def report_out(doc: dict, can_edit: bool) -> ReportOut:
     return ReportOut(
         id=str(doc["_id"]),
         defect_id=doc["defect_id"],
@@ -453,4 +488,13 @@ def report_out(doc: dict) -> ReportOut:
         time_required=doc.get("time_required", ""),
         created_by=doc.get("created_by", {}).get("name", "unknown"),
         created_at=as_utc(doc["created_at"]),
+        corrections=[
+            CorrectionOut(
+                previous=ReportText(**entry["previous"]),
+                changed_by=entry["changed_by"],
+                changed_at=as_utc(entry["changed_at"]),
+            )
+            for entry in doc.get("corrections", [])
+        ],
+        can_edit=can_edit,
     )

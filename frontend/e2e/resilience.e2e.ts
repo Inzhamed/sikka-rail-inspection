@@ -1,4 +1,5 @@
 import { landing } from "../src/content/landing";
+import { reportWords } from "../src/content/reports";
 import { ui } from "../src/content/ui";
 import {
   boxLabels,
@@ -75,7 +76,7 @@ test("a lost connection does not cost what was typed", async ({ page, context, p
 
   await context.setOffline(false);
   await link.click();
-  await expect(pageTitle(page, ui.reports.title)).toBeVisible();
+  await expect(pageTitle(page, reportWords.title)).toBeVisible();
 });
 
 test("the crop setting of one photo is not used for the next", async ({ page }) => {

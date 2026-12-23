@@ -156,6 +156,7 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 | `POST /api/defects/{id}/notes` | signed in | Add a note |
 | `DELETE /api/defects/{id}` | admin | Delete a defect with its photos and reports |
 | `GET /api/reports`, `POST /api/reports` | signed in | Intervention reports, newest 500; can mark the defect resolved |
+| `PATCH /api/reports/{id}` | signed in | Correct a report. What it said before is kept in `corrections` |
 | `/api/users` | admin | Manage accounts. The last admin cannot be demoted or deleted |
 | `PATCH /api/users/me`, `POST /api/users/me/password` | staff | Own profile and password |
 | `GET /api/images/{id}` | public | A photo or thumbnail |
@@ -163,6 +164,12 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 Status moves: pending to scheduled, in-progress or resolved; scheduled to pending, in-progress or
 resolved; in-progress to scheduled or resolved; resolved back to pending. Anything open can become a
 false-alarm, which goes back to pending. Anything else is a 409.
+
+The history of a defect says who changed its status, place, severity, team and planned date, with the value
+before and after. A repair can't be planned for a day in the past.
+
+A correction of a report sends `seenCorrections`, the number of corrections on the person's screen. When there
+are more by then, it is a 409 and nothing is overwritten.
 
 A `location` in a `PATCH` replaces the whole place, and the old one stays in the history. A defect saved
 with `missedType` has `foundBy: "person"` and no `confidence`. It is refused when the model did find

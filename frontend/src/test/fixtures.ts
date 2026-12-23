@@ -132,6 +132,8 @@ export function defectDetail(overrides: Partial<DefectDetail> = {}): DefectDetai
         event: "status",
         status: "pending",
         previousLocation: null,
+        previousValue: null,
+        newValue: null,
         changedBy: "Demo visitor",
         changedAt: "2026-12-20T08:00:00Z",
       },
@@ -167,6 +169,8 @@ export const report: Report = {
   timeRequired: "3 hours",
   createdBy: "Test Technician",
   createdAt: "2026-12-20T10:00:00Z",
+  corrections: [],
+  canEdit: true,
 };
 
 /** The records stored with the site. Ids differ from the live ones, so a test can tell which are on screen. */
@@ -175,7 +179,7 @@ export const demoSnapshot: DemoSnapshot = {
   defects: [
     defectDetail({ id: "seed-1", displayName: "Squat cluster", type: "SSquats", source: "seed", canEdit: false }),
   ],
-  reports: [{ ...report, id: "seed-report", defectId: "seed-1", title: "Stored repair report" }],
+  reports: [{ ...report, id: "seed-report", defectId: "seed-1", title: "Stored repair report", canEdit: false }],
 };
 
 export const page = (...items: DefectSummary[]) => ({ items, total: items.length });

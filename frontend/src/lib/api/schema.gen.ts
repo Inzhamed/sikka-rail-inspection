@@ -233,6 +233,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Report
+         * @description Correct what a report says. What it said before is kept with it.
+         */
+        patch: operations["correct_report_api_reports__report_id__patch"];
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -369,6 +389,17 @@ export interface components {
             label: string;
             /** Severity */
             severity: ("low" | "medium" | "high" | "critical") | null;
+        };
+        /** CorrectionOut */
+        CorrectionOut: {
+            /**
+             * Changedat
+             * Format: date-time
+             */
+            changedAt: string;
+            /** Changedby */
+            changedBy: string;
+            previous: components["schemas"]["ReportText"];
         };
         /** DefectCreate */
         DefectCreate: {
@@ -622,8 +653,12 @@ export interface components {
              * Event
              * @enum {string}
              */
-            event: "status" | "place";
+            event: "status" | "place" | "severity" | "team" | "date";
+            /** Newvalue */
+            newValue: string | null;
             previousLocation: components["schemas"]["Location"] | null;
+            /** Previousvalue */
+            previousValue: string | null;
             /**
              * Status
              * @enum {string}
@@ -757,6 +792,10 @@ export interface components {
         ReportOut: {
             /** Action */
             action: string;
+            /** Canedit */
+            canEdit: boolean;
+            /** Corrections */
+            corrections: components["schemas"]["CorrectionOut"][];
             /**
              * Createdat
              * Format: date-time
@@ -778,6 +817,41 @@ export interface components {
             timeRequired: string;
             /** Title */
             title: string;
+        };
+        /**
+         * ReportText
+         * @description What a correction replaced. Null is a part that was not corrected.
+         */
+        ReportText: {
+            /** Action */
+            action: string | null;
+            /** Description */
+            description: string | null;
+            /** Materials */
+            materials: string | null;
+            /** Technician */
+            technician: string | null;
+            /** Timerequired */
+            timeRequired: string | null;
+            /** Title */
+            title: string | null;
+        };
+        /** ReportUpdate */
+        ReportUpdate: {
+            /** Action */
+            action?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Materials */
+            materials?: string | null;
+            /** Seencorrections */
+            seenCorrections: number;
+            /** Technician */
+            technician?: string | null;
+            /** Timerequired */
+            timeRequired?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /**
          * TimingsOut
@@ -1455,6 +1529,50 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Not possible in the defect's current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    correct_report_api_reports__report_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

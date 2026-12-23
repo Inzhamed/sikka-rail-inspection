@@ -1,14 +1,15 @@
 /** The words for following up a finding. Damage is repaired, a joint is checked: see content/joint.ts. */
 import { joint } from "@/content/joint";
+import { reportWords } from "@/content/reports";
 import { ui } from "@/content/ui";
 import type { FindingKind, RepairStatus } from "@/lib/api/types";
 
-const DAMAGE = { defect: ui.defect, reports: ui.reports, confirm: ui.confirm.deleteDefect, toast: ui.toast };
+const DAMAGE = { defect: ui.defect, reports: reportWords, confirm: ui.confirm.deleteDefect, toast: ui.toast };
 export type Words = typeof DAMAGE;
 
 const JOINT: Words = {
   defect: { ...ui.defect, ...joint.defect },
-  reports: { ...ui.reports, ...joint.reports },
+  reports: { ...reportWords, ...joint.reports },
   confirm: { ...ui.confirm.deleteDefect, ...joint.confirm },
   toast: { ...ui.toast, ...joint.toast },
 };

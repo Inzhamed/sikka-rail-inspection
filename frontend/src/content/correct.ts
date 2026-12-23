@@ -1,5 +1,5 @@
 /**
- * Words for putting right what the model or a person got wrong. A file of its own, because ui.ts is part of what every
+ * Words for putting right what the model or a person got wrong, and for the history of it. A file of its own, because ui.ts is part of what every
  * page loads and these are only needed on Inspect and beside the map.
  */
 export const correct = {
@@ -17,6 +17,17 @@ export const correct = {
     entry: "Place corrected",
     was: (place: string) => `was ${place}`,
   },
+
+  /** In the history, with what it was and what it became under it. */
+  history: {
+    severity: "Severity changed",
+    team: "Team changed",
+    date: "Planned date changed",
+    change: (from: string, to: string) => `from ${from} to ${to}`,
+    noTeam: "no team",
+    noDate: "no date",
+  },
+  pastDate: "Not saved. Choose today or a later day.",
 
   missed: {
     question: "Do you see damage that the model missed?",

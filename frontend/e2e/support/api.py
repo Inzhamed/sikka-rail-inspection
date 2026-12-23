@@ -36,6 +36,8 @@ def drop_leftovers() -> None:
 
 drop_leftovers()
 app = create_app(settings)
+# Every test is a new visitor from this one address. The real limit is tested in backend/tests/test_limits.py.
+app.state.demo_login_limiter.limit = 1000
 server = uvicorn.Server(
     uvicorn.Config(
         app,

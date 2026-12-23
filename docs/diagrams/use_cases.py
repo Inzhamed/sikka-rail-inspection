@@ -12,7 +12,7 @@ HERE = Path(__file__).parent
 FONT = HERE.parents[1] / "frontend/src/assets/fonts/dinish.woff2"
 
 INK, SLATE, LINE, PLATE, TINT, GROUND, PAPER = "#14212B #4C5B66 #A9B4BA #12408F #DCE6F6 #EDF0F1 #FFFFFF".split()
-WIDTH, HEIGHT = 1880, 2127
+WIDTH, HEIGHT = 1880, 2204
 COLUMNS = {1: (640, 145), 2: (1075, 148), 3: (1478, 130)}  # centre, horizontal radius
 RY, PITCH = 31, 77
 
@@ -132,7 +132,7 @@ depend("move", "view", "extend")
 depend("alarm", "view", "extend")
 map_y = rows[0]
 
-rows, bottom = group("Repairs", bottom + 18, 5)
+rows, bottom = group("Repairs", bottom + 18, 6)
 case("follow", 1, rows[1], "Follow a repair")
 case("schedule", 2, rows[0], "Set the date", "and the team")
 case("status", 2, rows[1], "Change the status")
@@ -141,8 +141,10 @@ case("report", 1, rows[3], "File a repair report")
 case("resolve", 2, rows[3], "Mark as resolved")
 case("read", 1, rows[4], "Read reports")
 case("print", 2, rows[4], "Print a report")
+case("correct", 2, rows[5], "Correct a report")
 for extension, base in [
     ("schedule", "follow"), ("status", "follow"), ("note", "follow"), ("resolve", "report"), ("print", "read"),
+    ("correct", "read"),
 ]:  # fmt: skip
     depend(extension, base, "extend")
 

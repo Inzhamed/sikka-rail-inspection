@@ -1,10 +1,11 @@
 /** What people do on the map, defects, reports, users and settings pages. */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
-import type { DefectUpdate } from "@/lib/api/types";
+import { PARTS } from "@/features/reports/report-parts";
+import type { DefectUpdate, Report, ReportUpdate } from "@/lib/api/types";
 import { admin, defectA, defectB, defectDetail, demoUser, detections, page, report, technician } from "@/test/fixtures";
 import { rememberSession, renderApp } from "@/test/render";
 import { asleep, failure, server, url } from "@/test/server";
@@ -135,10 +136,33 @@ describe("the map page", () => {
       }),
     );
     as(demoUser, "/map?defect=defect-a");
-    await userEvent.type(await screen.findByLabelText("Planned for"), "2027-01-15");
+    await userEvent.type(await screen.findByLabelText("Planned for"), "2099-01-15");
     await userEvent.tab();
-    expect(await screen.findByText("Repair planned for 15 Jan 2027")).toBeVisible();
-    expect(sent).toEqual({ scheduledFor: "2027-01-15T12:00:00Z", seen: { scheduledFor: null } });
+    expect(await screen.findByText("Repair planned for 15 Jan 2099")).toBeVisible();
+    expect(sent).toEqual({ scheduledFor: "2099-01-15T12:00:00Z", seen: { scheduledFor: null } });
+  });
+
+  it("says in the history who changed the severity, the team and the date", async () => {
+    const [found] = defectA.history;
+    const change = (event: "severity" | "team" | "date", previousValue: string | null, newValue: string | null) => ({
+      ...found,
+      event,
+      previousValue,
+      newValue,
+      changedBy: "Test Admin",
+    });
+    const history = [
+      found,
+      change("severity", "high", "low"),
+      change("team", null, "Team A"),
+      change("date", "2027-01-05T12:00:00Z", null),
+    ];
+    answerWith(defectDetail({ history }));
+    as(demoUser, "/map?defect=defect-a");
+    const entry = async (text: string) => (await screen.findByText(text)).closest("li");
+    expect(await entry("from High to Monitor")).toHaveTextContent(/Severity changed.*Test Admin/);
+    expect(await entry("from no team to Team A")).toHaveTextContent(/Team changed.*Test Admin/);
+    expect(await entry("from 5 Jan 2027 to no date")).toHaveTextContent(/Planned date changed.*Test Admin/);
   });
 
   it("names the defect and the consequence before deleting", async () => {
@@ -179,6 +203,28 @@ describe("working on a defect", () => {
     return sent;
   }
   const team = () => screen.findByRole("textbox", { name: "Team" });
+
+  it("does not plan a repair for a day that is over", async () => {
+    const sent = recordPatches(defectDetail({ status: "scheduled", scheduledFor: "2020-05-04T12:00:00Z" }));
+    as(demoUser, "/map?defect=defect-a");
+    const field = await screen.findByLabelText("Planned for");
+    // A repair that is late: looking at its date is not a mistake.
+    await userEvent.click(field);
+    await userEvent.tab();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.change(field, { target: { value: "2099-01-15" } });
+    fireEvent.change(field, { target: { value: "2021-01-15" } });
+    fireEvent.blur(field);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not saved. Choose today or a later day.");
+    expect(field).toHaveAccessibleDescription("Not saved. Choose today or a later day.");
+    expect(sent).toEqual([]);
+
+    fireEvent.change(field, { target: { value: "2099-01-16" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.blur(field);
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
 
   it("saves a team name when the panel is closed with Escape", async () => {
     const sent = recordPatches();
@@ -449,6 +495,100 @@ describe("reports", () => {
     await userEvent.click(screen.getByRole("button", { name: "Print report" }));
     expect(print).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
+  });
+
+  describe("that say something wrong", () => {
+    /** A server with one report, which refuses a correction made on an old screen. */
+    function serveReport() {
+      let saved = report;
+      const correct = ({ seenCorrections, ...changes }: ReportUpdate, changedBy: string) => {
+        if (seenCorrections !== saved.corrections.length) return false;
+        const previous = Object.fromEntries(
+          PARTS.map((part) => [part, part in changes ? saved[part] : null]),
+        ) as Report["corrections"][number]["previous"];
+        const correction = { previous, changedBy, changedAt: "2026-12-21T09:00:00Z" };
+        saved = { ...saved, ...(changes as Partial<Report>), corrections: [...saved.corrections, correction] };
+        return true;
+      };
+      server.use(
+        http.get(url("/reports"), () => HttpResponse.json([saved])),
+        http.patch(url(`/reports/${report.id}`), async ({ request }) =>
+          correct((await request.json()) as ReportUpdate, "Me")
+            ? HttpResponse.json(saved)
+            : HttpResponse.json({ detail: "This report has just been corrected" }, { status: 409 }),
+        ),
+      );
+      return { now: () => saved, correct };
+    }
+    const open = () => screen.findByRole("button", { name: "Correct report" });
+    const save = () => userEvent.click(screen.getByRole("button", { name: "Save correction" }));
+    const write = async (label: string, text: string) => {
+      const field = screen.getByRole("textbox", { name: label });
+      await userEvent.clear(field);
+      if (text) await userEvent.type(field, text);
+    };
+
+    it("can be corrected, and keep what they said", async () => {
+      const { now } = serveReport();
+      const { container } = as(demoUser, `/reports?report=${report.id}`);
+      await userEvent.click(await open());
+      expect(screen.getByRole("heading", { name: "Correct this report" })).toHaveFocus();
+      expect(screen.queryByRole("article")).not.toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+
+      await write("Technician or team", "");
+      await save();
+      const technician = screen.getByRole("textbox", { name: "Technician or team" });
+      expect(technician).toHaveFocus();
+      expect(technician).toHaveAccessibleDescription("Say who did the work.");
+      await write("Technician or team", "Team Z");
+      await write("Work done", "Replaced the rail");
+      await save();
+
+      expect(await screen.findByText("Report corrected")).toBeVisible();
+      expect(await open()).toHaveFocus();
+      const sheet = within(screen.getByRole("article", { name: report.title }));
+      expect(sheet.getByText("Replaced the rail")).toBeVisible();
+      expect(sheet.getByText(/^Corrected by Me, .*: work done, technician or team$/)).toBeVisible();
+      await userEvent.click(sheet.getByText("What it said before"));
+      expect(sheet.getByText(report.action)).toBeVisible();
+      expect(now().corrections).toHaveLength(1);
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it("are left alone when nothing was changed", async () => {
+      const { now } = serveReport();
+      as(demoUser, `/reports?report=${report.id}`);
+      await userEvent.click(await open());
+      await save();
+      expect(await open()).toHaveFocus();
+      expect(now()).toEqual(report);
+    });
+
+    it("are not corrected over a colleague without saying so", async () => {
+      const { now, correct } = serveReport();
+      as(demoUser, `/reports?report=${report.id}`);
+      await userEvent.click(await open());
+      await write("Work done", "My version");
+      correct({ seenCorrections: 0, action: "Their version", technician: "Their team" }, "A colleague");
+      await save();
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^Someone else corrected this report/);
+      expect(now().action).toBe("Their version");
+      expect(screen.getByRole("textbox", { name: "Work done" })).toHaveValue("My version");
+      expect(screen.getByRole("textbox", { name: "Technician or team" })).toHaveValue("Their team");
+
+      await save();
+      expect(await screen.findByText("Report corrected")).toBeVisible();
+      expect(now()).toMatchObject({ action: "My version", technician: "Their team" });
+      expect(now().corrections[1]!.previous.action).toBe("Their version");
+    });
+
+    it("stay as they are when they belong to a sample", async () => {
+      server.use(http.get(url("/reports"), () => HttpResponse.json([{ ...report, canEdit: false }])));
+      as(demoUser, `/reports?report=${report.id}`);
+      await screen.findByRole("button", { name: "Print report" });
+      expect(screen.queryByRole("button", { name: "Correct report" })).not.toBeInTheDocument();
+    });
   });
 });
 

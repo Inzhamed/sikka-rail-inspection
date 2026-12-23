@@ -1,10 +1,12 @@
-import { useId } from "react";
+import { format } from "date-fns";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { correct } from "@/content/correct";
 import { ui } from "@/content/ui";
 import { useUpdateDefect } from "@/features/defects/queries";
 import { useSavedField } from "@/features/defects/use-saved-field";
@@ -15,8 +17,6 @@ import { statusStep, wordsFor } from "@/lib/words";
 
 /** The planned date is a day, not a moment. Noon keeps it the same day in every time zone near this one. */
 const toDay = (iso: string | null) => iso?.slice(0, 10) ?? "";
-/** Typing the year 2027 passes through the years 2, 20 and 202. */
-const EARLIEST_DAY = "2020-01-01";
 const fromDay = (day: string) => (day ? `${day}T12:00:00Z` : null);
 
 /** What the repair needs next: the steps, then who does it and when. */
@@ -48,6 +48,9 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
       .mutateAsync({ scheduledFor, seen: { scheduledFor: fromDay(seen) } })
       .then(() => toast(words.toast.dateChanged(scheduledFor && formatDate(scheduledFor))));
   });
+
+  /** Said when the field is left: typing the year 2027 passes through the years 2, 20 and 202. */
+  const [isPastDate, setIsPastDate] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -82,10 +85,25 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
               type="date"
               // Not a controlled value: a date that is half typed reads as empty, and would be emptied.
               defaultValue={dateField.value}
-              min={EARLIEST_DAY}
-              onChange={(event) => event.target.validity.valid && dateField.change(event.target.value)}
-              onBlur={dateField.save}
+              min={format(new Date(), "yyyy-MM-dd")}
+              aria-invalid={isPastDate}
+              aria-describedby={isPastDate ? `${id}-date-error` : undefined}
+              onChange={({ target }) => {
+                setIsPastDate(false);
+                // A day that can't be saved also takes back the one typed before it.
+                dateField.change(target.validity.valid ? target.value : toDay(defect.scheduledFor));
+              }}
+              onBlur={({ target }) => {
+                // The date of a repair that is late may stay.
+                setIsPastDate(target.validity.rangeUnderflow && target.value !== toDay(defect.scheduledFor));
+                dateField.save();
+              }}
             />
+            {isPastDate && (
+              <p id={`${id}-date-error`} role="alert" className="font-semibold">
+                {correct.pastDate}
+              </p>
+            )}
           </div>
         )}
         <div className="space-y-1.5">

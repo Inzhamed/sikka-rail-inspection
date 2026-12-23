@@ -162,7 +162,7 @@ def test_full_maintenance_workflow(client, db, tech_headers):
     ).json()
     assert updated["status"] == "scheduled"
     assert updated["severity"] == "critical"
-    assert [h["status"] for h in updated["history"]] == ["pending", "scheduled"]
+    assert [h["event"] for h in updated["history"]] == ["status", "status", "severity", "team"]
 
     noted = client.post(f"/api/defects/{defect['id']}/notes", headers=tech_headers, json={"text": "Bring grinder"})
     assert noted.json()["notes"][0]["text"] == "Bring grinder"
@@ -236,7 +236,7 @@ def test_status_follows_the_allowed_steps(client, tech_headers, path, allowed):
         ({"status": "in-progress"}, {"status": "scheduled"}, {"status": "pending"}),
         ({"severity": "critical"}, {"severity": "low"}, {"severity": "high"}),
         ({"assignedTo": "Team A"}, {"assignedTo": "Team B"}, {"assignedTo": None}),
-        ({"scheduledFor": "2027-01-05T12:00:00Z"}, {"scheduledFor": "2027-02-01T12:00:00Z"}, {"scheduledFor": None}),
+        ({"scheduledFor": "2099-01-05T12:00:00Z"}, {"scheduledFor": "2099-02-01T12:00:00Z"}, {"scheduledFor": None}),
         ({"location": {"lat": 36.1, "lng": 5.4}}, {"location": {"lat": 35.2, "lng": -0.6}}, {"location": LOCATION}),
     ],
 )
@@ -256,13 +256,13 @@ def test_a_change_made_on_an_old_screen_does_not_undo_a_colleagues(
 
 def test_changes_that_do_not_collide_are_accepted(client, tech_headers, admin_headers):
     url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
-    client.patch(url, headers=admin_headers, json={"status": "scheduled", "scheduledFor": "2027-01-05T08:30:00Z"})
+    client.patch(url, headers=admin_headers, json={"status": "scheduled", "scheduledFor": "2099-01-05T08:30:00Z"})
 
     # Another field, the same wish, and the same day at another time.
     for change, seen in (
         ({"assignedTo": "Team B"}, {"assignedTo": None, "status": "pending"}),
         ({"status": "scheduled"}, {"status": "pending"}),
-        ({"scheduledFor": "2027-01-09T12:00:00Z"}, {"scheduledFor": "2027-01-05T12:00:00Z"}),
+        ({"scheduledFor": "2099-01-09T12:00:00Z"}, {"scheduledFor": "2099-01-05T12:00:00Z"}),
     ):
         assert client.patch(url, headers=tech_headers, json={**change, "seen": seen}).status_code == 200
 
@@ -270,7 +270,7 @@ def test_changes_that_do_not_collide_are_accepted(client, tech_headers, admin_he
 def test_repeating_the_current_status_changes_nothing(client, tech_headers):
     url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
     updated = client.patch(url, headers=tech_headers, json={"status": "pending", "assignedTo": " Team B "}).json()
-    assert len(updated["history"]) == 1
+    assert [entry["event"] for entry in updated["history"]] == ["status", "team"]
     assert updated["assignedTo"] == "Team B"
     assert client.patch(url, headers=tech_headers, json={"assignedTo": ""}).json()["assignedTo"] is None
 
@@ -313,10 +313,62 @@ def test_status_and_place_in_one_change_are_two_lines_of_history(client, tech_he
     ]
 
 
+def test_the_history_says_who_changed_the_severity_the_team_and_the_date(client, tech_headers, admin_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    first, second = "2099-01-05T12:00:00Z", "2099-02-01T12:00:00Z"
+    client.patch(url, headers=tech_headers, json={"severity": "critical", "assignedTo": "Team A"})
+    client.patch(url, headers=admin_headers, json={"status": "scheduled", "scheduledFor": first})
+    client.patch(url, headers=tech_headers, json={"scheduledFor": second})
+    client.patch(url, headers=admin_headers, json={"scheduledFor": None, "assignedTo": ""})
+
+    history = client.get(url, headers=tech_headers).json()["history"][1:]
+    assert [(e["event"], e["previousValue"], e["newValue"], e["status"], e["changedBy"]) for e in history] == [
+        ("severity", "high", "critical", "pending", "Tech One"),
+        ("team", None, "Team A", "pending", "Tech One"),
+        ("status", None, None, "scheduled", "Admin"),
+        ("date", None, "2099-01-05T12:00:00+00:00", "scheduled", "Admin"),
+        ("date", "2099-01-05T12:00:00+00:00", "2099-02-01T12:00:00+00:00", "scheduled", "Tech One"),
+        ("team", "Team A", None, "scheduled", "Admin"),
+        ("date", "2099-02-01T12:00:00+00:00", None, "scheduled", "Admin"),
+    ]
+
+
+def test_values_that_stay_the_same_are_not_in_the_history(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    planned = {"severity": "low", "assignedTo": "Team A", "scheduledFor": "2099-01-05T12:00:00Z"}
+    changed = client.patch(url, headers=tech_headers, json=planned).json()
+    assert len(changed["history"]) == 4
+    again = client.patch(url, headers=tech_headers, json=planned | {"scheduledFor": "2099-01-05T08:00:00Z"}).json()
+    assert again["history"] == changed["history"]
+
+
+def test_a_repair_is_not_planned_for_the_past(client, db, tech_headers):
+    defect = save_defect(client, tech_headers)
+    url = f"/api/defects/{defect['id']}"
+
+    def plan(days: int):
+        day = (utcnow() + timedelta(days=days)).date()
+        return client.patch(url, headers=tech_headers, json={"scheduledFor": f"{day}T12:00:00Z"})
+
+    refused = plan(-2)
+    assert refused.status_code == 422
+    assert "in the past" in refused.json()["detail"]
+    assert client.get(url, headers=tech_headers).json() == defect
+    assert plan(0).status_code == 200
+
+    # A repair that is late keeps its date while something else is changed.
+    late = utcnow() - timedelta(days=9)
+    db.defects.update_one({}, {"$set": {"scheduled_for": late}})
+    same = client.patch(
+        url, headers=tech_headers, json={"scheduledFor": f"{late.date()}T12:00:00Z", "assignedTo": "Team A"}
+    )
+    assert same.status_code == 200
+
+
 def test_the_history_has_an_end(client, tech_headers):
     url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
-    move = [client.patch(url, headers=tech_headers, json={"location": {"lat": n / 2, "lng": 1}}) for n in range(50)]
-    assert [response.status_code for response in move] == [200] * 49 + [409]
+    move = [client.patch(url, headers=tech_headers, json={"location": {"lat": n / 4, "lng": 1}}) for n in range(200)]
+    assert [response.status_code for response in move] == [200] * 199 + [409]
     assert "too many" in move[-1].json()["detail"]
 
 
@@ -427,8 +479,8 @@ def test_dates_that_do_not_fit_the_calendar_are_rejected(client, tech_headers):
     url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
     response = client.patch(url, headers=tech_headers, json={"scheduledFor": "0001-01-01T00:00:00+14:00"})
     assert response.status_code == 422
-    planned = client.patch(url, headers=tech_headers, json={"scheduledFor": "2027-01-05T10:00:00+01:00"}).json()
-    assert datetime.fromisoformat(planned["scheduledFor"]) == datetime.fromisoformat("2027-01-05T09:00:00Z")
+    planned = client.patch(url, headers=tech_headers, json={"scheduledFor": "2099-01-05T10:00:00+01:00"}).json()
+    assert datetime.fromisoformat(planned["scheduledFor"]) == datetime.fromisoformat("2099-01-05T09:00:00Z")
 
 
 def test_only_admins_delete_defects_and_everything_linked_goes(client, db, tech_headers, admin_headers):

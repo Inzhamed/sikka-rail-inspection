@@ -7,13 +7,14 @@ import { ErrorNotice } from "@/components/error-notice";
 import { SeverityLabel } from "@/components/severity-mark";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { reportWords } from "@/content/reports";
 import { ui } from "@/content/ui";
 import { Thumbnail } from "@/features/defects/defect-row";
 import { useCreateReport } from "@/features/reports/queries";
+import { ReportField } from "@/features/reports/report-field";
+import { missingText } from "@/features/reports/report-parts";
 import type { DefectSummary } from "@/lib/api/types";
 import { lineName, placeName } from "@/lib/cities";
 import { cn } from "@/lib/utils";
@@ -46,9 +47,8 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
       : "");
 
   const problems: Record<Missing, string | false> = {
-    defect: !defect && ui.reports.chooseDefectFirst,
-    title: defect !== undefined && !title.trim() && ui.reports.titleMissing,
-    technician: !technician.trim() && ui.reports.technicianMissing,
+    defect: !defect && reportWords.chooseDefectFirst,
+    ...missingText({ title: defect ? title : "-", technician }),
   };
 
   const choose = (defectId: string) => {
@@ -79,31 +79,8 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
     );
   };
 
-  /** Ties a field to its error, which is only shown after the first attempt to file. */
-  const check = (name: Missing) => ({
-    "data-field": name,
-    "aria-invalid": checked && Boolean(problems[name]),
-    "aria-describedby": checked && problems[name] ? `${id}-${name}-error` : undefined,
-  });
-  const error = (name: Missing) =>
-    checked &&
-    problems[name] && (
-      <p id={`${id}-${name}-error`} className="font-semibold">
-        {problems[name]}
-      </p>
-    );
-
-  const area = (key: "action" | "materials" | "description", label: string, maxLength: number, rows: number) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`${id}-${key}`}>{label}</Label>
-      <Textarea
-        id={`${id}-${key}`}
-        value={values[key]}
-        maxLength={maxLength}
-        rows={rows}
-        onChange={(event) => setValues({ ...values, [key]: event.target.value })}
-      />
-    </div>
+  const field = (part: "action" | "materials" | "description" | "timeRequired") => (
+    <ReportField part={part} value={values[part]} onChange={(value) => setValues({ ...values, [part]: value })} />
   );
 
   return (
@@ -117,14 +94,16 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-defect`}>{ui.reports.defect}</Label>
+        <Label htmlFor={`${id}-defect`}>{reportWords.defect}</Label>
         <Select value={defect?.id ?? ""} onValueChange={choose}>
           <SelectTrigger
             id={`${id}-defect`}
             className="h-auto min-h-[4.5rem] py-2 text-left md:h-auto [&>span]:line-clamp-none"
-            {...check("defect")}
+            data-field="defect"
+            aria-invalid={checked && !defect}
+            aria-describedby={checked && !defect ? `${id}-defect-error` : undefined}
           >
-            <SelectValue placeholder={ui.reports.chooseDefect}>
+            <SelectValue placeholder={reportWords.chooseDefect}>
               {defect && <DefectOption defect={defect} />}
             </SelectValue>
           </SelectTrigger>
@@ -141,35 +120,17 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
             ))}
           </SelectContent>
         </Select>
-        {error("defect")}
+        {checked && !defect && (
+          <p id={`${id}-defect-error`} className="font-semibold">
+            {problems.defect}
+          </p>
+        )}
       </div>
 
-      {defect && (
-        <div className="space-y-1.5">
-          <Label htmlFor={`${id}-title`}>{ui.reports.reportTitle}</Label>
-          <Input
-            id={`${id}-title`}
-            value={title}
-            maxLength={120}
-            onChange={(event) => setTypedTitle(event.target.value)}
-            {...check("title")}
-          />
-          {error("title")}
-        </div>
-      )}
+      {defect && <ReportField part="title" value={title} error={checked && problems.title} onChange={setTypedTitle} />}
 
-      {area("action", ui.reports.workDone, 2000, 4)}
-
-      <div className="max-w-56 space-y-1.5">
-        <Label htmlFor={`${id}-time`}>{ui.reports.timeSpent}</Label>
-        <Input
-          id={`${id}-time`}
-          value={values.timeRequired}
-          maxLength={80}
-          placeholder={ui.reports.timePlaceholder}
-          onChange={(event) => setValues({ ...values, timeRequired: event.target.value })}
-        />
-      </div>
+      {field("action")}
+      {field("timeRequired")}
 
       <div>
         <button
@@ -186,19 +147,14 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
           {showMore ? ui.common.less : ui.common.more}
         </button>
         <div id={`${id}-more`} hidden={!showMore} className="mt-3 space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-technician`}>{ui.reports.technician}</Label>
-            <Input
-              id={`${id}-technician`}
-              value={technician}
-              maxLength={80}
-              onChange={(event) => setTechnician(event.target.value)}
-              {...check("technician")}
-            />
-            {error("technician")}
-          </div>
-          {area("materials", ui.reports.materials, 2000, 2)}
-          {area("description", ui.reports.observations, 4000, 3)}
+          <ReportField
+            part="technician"
+            value={technician}
+            error={checked && problems.technician}
+            onChange={setTechnician}
+          />
+          {field("materials")}
+          {field("description")}
         </div>
       </div>
 
@@ -209,13 +165,13 @@ export function ReportForm({ defects }: { defects: DefectSummary[] }) {
           onCheckedChange={(next) => setValues({ ...values, markResolved: next === true })}
         />
         <Label htmlFor={`${id}-resolve`} className="text-base font-normal">
-          {words?.reports.markResolved ?? ui.reports.markDone}
+          {words?.reports.markResolved ?? reportWords.markDone}
         </Label>
       </div>
 
       {create.isError && <ErrorNotice error={create.error} action="fileReport" onRetry={submit} />}
       <Button type="submit" disabled={create.isPending}>
-        {create.isPending ? ui.reports.submitting : ui.reports.submit}
+        {create.isPending ? reportWords.submitting : reportWords.submit}
       </Button>
     </form>
   );

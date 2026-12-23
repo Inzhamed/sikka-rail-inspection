@@ -28,6 +28,7 @@ export type DefectPage = Schemas["DefectPage"];
 export type DefectUpdate = Schemas["DefectUpdate"] & { seen: NonNullable<Schemas["DefectUpdate"]["seen"]> };
 export type DefectCreate = Schemas["DefectCreate"];
 export type DefectLocation = Schemas["Location"];
+export type ReportUpdate = Schemas["ReportUpdate"];
 export type MissedType = NonNullable<DefectCreate["missedType"]>;
 export type HistoryEntry = DefectDetail["history"][number];
 export type Severity = DefectSummary["severity"];

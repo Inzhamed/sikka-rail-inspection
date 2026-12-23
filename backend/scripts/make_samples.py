@@ -150,7 +150,7 @@ def main() -> None:
     demo = {
         "anchor": f"{ANCHOR:%Y-%m-%dT%H:%M:%SZ}",
         "defects": [defect_detail(d, can_edit=False).model_dump(mode="json", by_alias=True) for d in defects],
-        "reports": [report_out(r).model_dump(mode="json", by_alias=True) for r in reports],
+        "reports": [report_out(r, can_edit=False).model_dump(mode="json", by_alias=True) for r in reports],
     }
     write_json(PUBLIC_DIR / "demo.json", demo)
     print(f"Wrote {len(manifest)} sample photos, {len(defects)} records and {len(reports)} reports")

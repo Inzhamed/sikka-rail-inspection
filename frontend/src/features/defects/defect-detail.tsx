@@ -28,12 +28,12 @@ import { CorrectPlace } from "@/features/defects/correct-place";
 import { DefectWorkflow } from "@/features/defects/defect-workflow";
 import { useAddNote, useDefect, useDeleteDefect } from "@/features/defects/queries";
 import { useNoteDraft } from "@/features/defects/use-note-draft";
-import type { DefectDetail, DefectLocation, HistoryEntry } from "@/lib/api/types";
+import type { DefectDetail, DefectLocation, HistoryEntry, Severity } from "@/lib/api/types";
 import { lineName, placeName } from "@/lib/cities";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/dates";
 import { photoFindings } from "@/lib/defects";
 import { imageUrl } from "@/lib/images";
-import { STATUS } from "@/lib/severity";
+import { MARKS, STATUS } from "@/lib/severity";
 import { wordsFor } from "@/lib/words";
 
 interface DefectDetailProps {
@@ -149,18 +149,28 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
   );
 }
 
-function HistoryEvent({ entry: { event, status, previousLocation } }: { entry: HistoryEntry }) {
-  if (event === "status") return <StatusTrack status={status} />;
+function HistoryEvent({ entry }: { entry: HistoryEntry }) {
+  const { event, previousLocation } = entry;
+  if (event === "status") return <StatusTrack status={entry.status} />;
+  const detail =
+    event !== "place"
+      ? historyWords.change(historyValue(event, entry.previousValue), historyValue(event, entry.newValue))
+      : previousLocation &&
+        correct.place.was([lineName(previousLocation), coordinates(previousLocation)].filter(Boolean).join(", "));
   return (
-    <span>
-      {correct.place.entry}
-      {previousLocation && (
-        <span className="block text-sm tabular-nums text-muted-foreground">
-          {correct.place.was([lineName(previousLocation), coordinates(previousLocation)].filter(Boolean).join(", "))}
-        </span>
-      )}
+    <span className="min-w-0 [overflow-wrap:anywhere]">
+      {event === "place" ? correct.place.entry : historyWords[event]}
+      {detail && <span className="block text-sm tabular-nums text-muted-foreground">{detail}</span>}
     </span>
   );
+}
+
+const historyWords = correct.history;
+
+function historyValue(event: "severity" | "team" | "date", value: string | null): string {
+  if (event === "severity") return MARKS[value as Severity].label;
+  if (event === "team") return value ?? historyWords.noTeam;
+  return value ? formatDate(value) : historyWords.noDate;
 }
 
 const coordinates = ({ lat, lng }: DefectLocation) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;

@@ -10,3 +10,4 @@
 8. [Return boxes as fractions of the original photo](0008-boxes-on-the-original-photo.md)
 9. [Check that a photo shows a rail before looking for damage](0009-check-for-a-rail-surface.md)
 10. [Let people correct the model, and keep both answers](0010-people-correct-the-model.md)
+11. [Every change says who made it, and keeps what was there](0011-every-change-is-in-the-history.md)

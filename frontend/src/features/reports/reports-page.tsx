@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, QueryState } from "@/components/query-state";
 import { ButtonLink } from "@/components/ui/button";
+import { reportWords } from "@/content/reports";
 import { ui } from "@/content/ui";
 import { useDefects } from "@/features/defects/queries";
 import { useReports } from "@/features/reports/queries";
@@ -18,7 +19,7 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHeader title={ui.reports.title} />
+      <PageHeader title={reportWords.title} />
       {reportId ? (
         <QueryState
           resource={reports}
@@ -29,7 +30,7 @@ export default function ReportsPage() {
             <EmptyState
               action={
                 <ButtonLink variant="outline" to="/reports">
-                  {ui.reports.all}
+                  {reportWords.all}
                 </ButtonLink>
               }
             >
@@ -43,13 +44,13 @@ export default function ReportsPage() {
         <div className="flex flex-1 flex-col xl:grid xl:grid-cols-[minmax(0,1fr),25rem]">
           <NewReport />
           <section className="border-t bg-card xl:border-l xl:border-t-0">
-            <h2 className="border-b px-4 py-3 text-xl font-semibold md:px-6 xl:px-5">{ui.reports.recent}</h2>
+            <h2 className="border-b px-4 py-3 text-xl font-semibold md:px-6 xl:px-5">{reportWords.recent}</h2>
             <QueryState
               resource={reports}
               action="loadReports"
               className="px-4 py-3 md:px-6 xl:px-5"
               isEmpty={(items) => items.length === 0}
-              empty={<EmptyState>{ui.reports.empty}</EmptyState>}
+              empty={<EmptyState>{reportWords.empty}</EmptyState>}
             >
               {(items) => <ReportList reports={items} />}
             </QueryState>
@@ -66,14 +67,14 @@ function NewReport() {
   const defects = useDefects();
   return (
     <section className="space-y-4 px-4 py-5 md:px-6">
-      <h2 className="text-xl font-semibold">{ui.reports.newReport}</h2>
+      <h2 className="text-xl font-semibold">{reportWords.newReport}</h2>
       <QueryState
         resource={defects}
         action="loadDefects"
         isEmpty={({ items }) => !items.some(canReportOn)}
         empty={
           <div className="max-w-md space-y-4">
-            <p className="text-muted-foreground">{ui.reports.nothingToReport}</p>
+            <p className="text-muted-foreground">{reportWords.nothingToReport}</p>
             <ButtonLink to="/inspect">{ui.inspect.action}</ButtonLink>
           </div>
         }

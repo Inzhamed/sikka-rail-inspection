@@ -194,6 +194,29 @@
         "title": "ClassOut",
         "type": "object"
       },
+      "CorrectionOut": {
+        "properties": {
+          "changedAt": {
+            "format": "date-time",
+            "title": "Changedat",
+            "type": "string"
+          },
+          "changedBy": {
+            "title": "Changedby",
+            "type": "string"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/ReportText"
+          }
+        },
+        "required": [
+          "previous",
+          "changedBy",
+          "changedAt"
+        ],
+        "title": "CorrectionOut",
+        "type": "object"
+      },
       "DefectCreate": {
         "properties": {
           "analysisId": {
@@ -975,10 +998,24 @@
           "event": {
             "enum": [
               "status",
-              "place"
+              "place",
+              "severity",
+              "team",
+              "date"
             ],
             "title": "Event",
             "type": "string"
+          },
+          "newValue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newvalue"
           },
           "previousLocation": {
             "anyOf": [
@@ -989,6 +1026,17 @@
                 "type": "null"
               }
             ]
+          },
+          "previousValue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousvalue"
           },
           "status": {
             "enum": [
@@ -1006,6 +1054,8 @@
           "event",
           "status",
           "previousLocation",
+          "previousValue",
+          "newValue",
           "changedBy",
           "changedAt"
         ],
@@ -1330,6 +1380,17 @@
             "title": "Action",
             "type": "string"
           },
+          "canEdit": {
+            "title": "Canedit",
+            "type": "boolean"
+          },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -1378,9 +1439,180 @@
           "technician",
           "timeRequired",
           "createdBy",
-          "createdAt"
+          "createdAt",
+          "corrections",
+          "canEdit"
         ],
         "title": "ReportOut",
+        "type": "object"
+      },
+      "ReportText": {
+        "description": "What a correction replaced. Null is a part that was not corrected.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "materials": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Materials"
+          },
+          "technician": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technician"
+          },
+          "timeRequired": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timerequired"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "action",
+          "materials",
+          "technician",
+          "timeRequired"
+        ],
+        "title": "ReportText",
+        "type": "object"
+      },
+      "ReportUpdate": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "materials": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Materials"
+          },
+          "seenCorrections": {
+            "minimum": 0.0,
+            "title": "Seencorrections",
+            "type": "integer"
+          },
+          "technician": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technician"
+          },
+          "timeRequired": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timerequired"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "seenCorrections"
+        ],
+        "title": "ReportUpdate",
         "type": "object"
       },
       "TimingsOut": {
@@ -2487,6 +2719,74 @@
           }
         ],
         "summary": "Create Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/{report_id}": {
+      "patch": {
+        "description": "Correct what a report says. What it said before is kept with it.",
+        "operationId": "correct_report_api_reports__report_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not possible in the defect's current state"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Correct Report",
         "tags": [
           "reports"
         ]

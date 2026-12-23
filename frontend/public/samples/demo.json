@@ -61,6 +61,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-21T14:24:00Z"
         }
@@ -121,6 +123,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-20T16:48:00Z"
         }
@@ -181,6 +185,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-19T15:36:00Z"
         }
@@ -241,6 +247,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-18T09:36:00Z"
         },
@@ -248,6 +256,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-19T12:00:00Z"
         }
@@ -313,6 +323,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-17T13:12:00Z"
         }
@@ -373,6 +385,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-16T16:48:00Z"
         },
@@ -380,6 +394,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-17T14:24:00Z"
         }
@@ -446,6 +462,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-15T10:48:00Z"
         },
@@ -453,6 +471,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-16T09:36:00Z"
         },
@@ -460,6 +480,8 @@
           "event": "status",
           "status": "in-progress",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-21T09:36:00Z"
         }
@@ -520,6 +542,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-13T14:24:00Z"
         },
@@ -527,6 +551,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-15T16:48:00Z"
         }
@@ -587,6 +613,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-11T09:36:00Z"
         }
@@ -647,6 +675,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-08T16:48:00Z"
         },
@@ -654,6 +684,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-12-10T12:00:00Z"
         },
@@ -661,6 +693,8 @@
           "event": "status",
           "status": "in-progress",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-12-20T14:24:00Z"
         }
@@ -721,6 +755,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-05T12:00:00Z"
         },
@@ -728,6 +764,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-07T14:24:00Z"
         },
@@ -735,6 +773,8 @@
           "event": "status",
           "status": "resolved",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-12T12:00:00Z"
         }
@@ -795,6 +835,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-02T14:24:00Z"
         },
@@ -802,6 +844,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-06T09:36:00Z"
         }
@@ -868,6 +912,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-27T10:48:00Z"
         },
@@ -875,6 +921,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-29T12:00:00Z"
         },
@@ -882,6 +930,8 @@
           "event": "status",
           "status": "in-progress",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-08T09:36:00Z"
         },
@@ -889,6 +939,8 @@
           "event": "status",
           "status": "resolved",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-09T14:24:00Z"
         }
@@ -954,6 +1006,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-20T14:24:00Z"
         },
@@ -961,6 +1015,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-22T12:00:00Z"
         },
@@ -968,6 +1024,8 @@
           "event": "status",
           "status": "in-progress",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-18T09:36:00Z"
         }
@@ -1028,6 +1086,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-13T09:36:00Z"
         },
@@ -1035,6 +1095,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-11-16T12:00:00Z"
         },
@@ -1042,6 +1104,8 @@
           "event": "status",
           "status": "in-progress",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-11-30T09:36:00Z"
         },
@@ -1049,6 +1113,8 @@
           "event": "status",
           "status": "resolved",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-12-01T14:24:00Z"
         }
@@ -1109,6 +1175,8 @@
           "event": "status",
           "status": "pending",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-04T15:36:00Z"
         },
@@ -1116,6 +1184,8 @@
           "event": "status",
           "status": "scheduled",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-07T12:00:00Z"
         },
@@ -1123,6 +1193,8 @@
           "event": "status",
           "status": "in-progress",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-18T09:36:00Z"
         },
@@ -1130,6 +1202,8 @@
           "event": "status",
           "status": "resolved",
           "previousLocation": null,
+          "previousValue": null,
+          "newValue": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-18T16:48:00Z"
         }
@@ -1148,7 +1222,9 @@
       "technician": "Sample team C",
       "timeRequired": "4 hours",
       "createdBy": "Sample data",
-      "createdAt": "2026-12-12T12:00:00Z"
+      "createdAt": "2026-12-12T12:00:00Z",
+      "corrections": [],
+      "canEdit": false
     },
     {
       "id": "5f031e282f5c0473e98bce37",
@@ -1160,7 +1236,9 @@
       "technician": "Sample team A",
       "timeRequired": "4 hours",
       "createdBy": "Sample data",
-      "createdAt": "2026-12-09T14:24:00Z"
+      "createdAt": "2026-12-09T14:24:00Z",
+      "corrections": [],
+      "canEdit": false
     },
     {
       "id": "8fd8da695e883e60f07801ad",
@@ -1172,7 +1250,9 @@
       "technician": "Sample team B",
       "timeRequired": "4 hours",
       "createdBy": "Sample data",
-      "createdAt": "2026-12-01T14:24:00Z"
+      "createdAt": "2026-12-01T14:24:00Z",
+      "corrections": [],
+      "canEdit": false
     },
     {
       "id": "3c48151769c18f8d01752a0b",
@@ -1184,7 +1264,9 @@
       "technician": "Sample team A",
       "timeRequired": "4 hours",
       "createdBy": "Sample data",
-      "createdAt": "2026-11-18T16:48:00Z"
+      "createdAt": "2026-11-18T16:48:00Z",
+      "corrections": [],
+      "canEdit": false
     }
   ]
 }

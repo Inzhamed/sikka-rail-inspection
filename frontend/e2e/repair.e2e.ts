@@ -1,4 +1,5 @@
 import { landing } from "../src/content/landing";
+import { reportWords } from "../src/content/reports";
 import { ui } from "../src/content/ui";
 import {
   boxLabels,
@@ -62,10 +63,10 @@ test("a visitor follows a finding from the landing page to a printed report", as
 
   await test.step("file the report", async () => {
     await detail.getByRole("link", { name: ui.defect.fileReport }).click();
-    await expect(pageTitle(page, ui.reports.title)).toBeVisible();
-    await expect(page.getByLabel(ui.reports.reportTitle, { exact: true })).toHaveValue(/^Squat repair, /);
-    await page.getByLabel(ui.reports.workDone).fill("Ground the rail head over 40 cm.");
-    await page.getByRole("button", { name: ui.reports.submit, exact: true }).click();
+    await expect(pageTitle(page, reportWords.title)).toBeVisible();
+    await expect(page.getByLabel(reportWords.reportTitle, { exact: true })).toHaveValue(/^Squat repair, /);
+    await page.getByLabel(reportWords.workDone).fill("Ground the rail head over 40 cm.");
+    await page.getByRole("button", { name: reportWords.submit, exact: true }).click();
     await expect(toast(page, ui.toast.reportFiledAndResolved)).toBeVisible();
   });
 
@@ -83,7 +84,7 @@ test("a visitor follows a finding from the landing page to a printed report", as
     await page.emulateMedia({ media: "print" });
     await expect(sheet.getByText("Ground the rail head over 40 cm.")).toBeVisible();
     await expect(page.getByRole("banner")).toBeHidden();
-    await expect(page.getByRole("button", { name: ui.reports.print })).toBeHidden();
+    await expect(page.getByRole("button", { name: reportWords.print })).toBeHidden();
     const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
     expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   });
