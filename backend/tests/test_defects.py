@@ -237,6 +237,7 @@ def test_status_follows_the_allowed_steps(client, tech_headers, path, allowed):
         ({"severity": "critical"}, {"severity": "low"}, {"severity": "high"}),
         ({"assignedTo": "Team A"}, {"assignedTo": "Team B"}, {"assignedTo": None}),
         ({"scheduledFor": "2027-01-05T12:00:00Z"}, {"scheduledFor": "2027-02-01T12:00:00Z"}, {"scheduledFor": None}),
+        ({"location": {"lat": 36.1, "lng": 5.4}}, {"location": {"lat": 35.2, "lng": -0.6}}, {"location": LOCATION}),
     ],
 )
 def test_a_change_made_on_an_old_screen_does_not_undo_a_colleagues(
@@ -272,6 +273,88 @@ def test_repeating_the_current_status_changes_nothing(client, tech_headers):
     assert len(updated["history"]) == 1
     assert updated["assignedTo"] == "Team B"
     assert client.patch(url, headers=tech_headers, json={"assignedTo": ""}).json()["assignedTo"] is None
+
+
+def test_a_wrong_place_can_be_corrected_and_the_old_one_is_kept(client, tech_headers, admin_headers):
+    defect = save_defect(client, tech_headers)
+    url = f"/api/defects/{defect['id']}"
+    place = {"lat": 35.69, "lng": -0.64, "trackId": " Line 2 ", "kmMarker": None}
+
+    updated = client.patch(url, headers=admin_headers, json={"location": place, "seen": {"location": LOCATION}}).json()
+    assert updated["location"] == {**place, "trackId": "Line 2"}
+    assert updated["status"] == "pending"
+    first, correction = updated["history"]
+    assert (first["event"], first["previousLocation"]) == ("status", None)
+    assert (correction["event"], correction["previousLocation"]) == ("place", LOCATION)
+    assert correction["changedBy"] == "Admin"
+    listed = client.get("/api/defects", headers=tech_headers).json()["items"][0]
+    assert listed["location"] == updated["location"]
+
+    # The same place again, or no place, is not a correction.
+    for same in (updated["location"], None):
+        again = client.patch(url, headers=tech_headers, json={"location": same}).json()
+        assert again == updated
+
+
+def test_a_place_without_a_line_clears_the_old_line(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    updated = client.patch(url, headers=tech_headers, json={"location": {"lat": 35.69, "lng": -0.64}}).json()
+    assert updated["location"] == {"lat": 35.69, "lng": -0.64, "trackId": "", "kmMarker": None}
+    assert client.patch(url, headers=tech_headers, json={"location": {"lat": 95, "lng": 0}}).status_code == 422
+
+
+def test_status_and_place_in_one_change_are_two_lines_of_history(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    change = {"status": "scheduled", "location": {"lat": 35.69, "lng": -0.64}}
+    history = client.patch(url, headers=tech_headers, json=change).json()["history"]
+    assert [(entry["event"], entry["status"]) for entry in history[1:]] == [
+        ("status", "scheduled"),
+        ("place", "scheduled"),
+    ]
+
+
+def test_the_history_has_an_end(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    move = [client.patch(url, headers=tech_headers, json={"location": {"lat": n / 2, "lng": 1}}) for n in range(50)]
+    assert [response.status_code for response in move] == [200] * 49 + [409]
+    assert "too many" in move[-1].json()["detail"]
+
+
+def test_a_false_alarm_is_closed_but_not_resolved(client, tech_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    closed = client.patch(url, headers=tech_headers, json={"status": "false-alarm"}).json()
+    assert (closed["status"], closed["resolvedAt"], closed["type"]) == ("false-alarm", None, "Squats")
+    assert client.get("/api/defects?status=resolved", headers=tech_headers).json()["total"] == 0
+    assert client.get("/api/defects?status=false-alarm", headers=tech_headers).json()["total"] == 1
+
+    # There was nothing to repair, so nothing can be resolved.
+    report = {"defectId": closed["id"], "title": "Repair", "technician": "Team A"}
+    assert client.post("/api/reports", headers=tech_headers, json=report).status_code == 409
+    assert client.patch(url, headers=tech_headers, json={"status": "pending"}).json()["status"] == "pending"
+
+
+@pytest.mark.parametrize(
+    "found",
+    [[], [("Healthy", 0.9, (0, 0, 1, 1))], [("Joint", 0.8, (0.1, 0.1, 0.2, 0.2))]],
+    ids=["none", "healthy", "joint"],
+)
+def test_damage_the_model_missed_can_be_reported(client, tech_headers, pipeline, found):
+    pipeline.detections = found
+    defect = save_defect(client, tech_headers, missedType="SSquats")
+    assert (defect["type"], defect["displayName"], defect["severity"]) == ("SSquats", "Squat cluster", "medium")
+    assert (defect["foundBy"], defect["confidence"]) == ("person", None)
+    assert [d["label"] for d in defect["detections"]] == [label for label, *_ in found], "what the model said is kept"
+
+
+def test_missed_damage_is_only_for_photos_without_found_damage(client, tech_headers, pipeline):
+    analysis = upload(client, tech_headers).json()["id"]
+    body = {"analysisId": analysis, "location": LOCATION, "missedType": "Squats"}
+    assert client.post("/api/defects", headers=tech_headers, json=body).status_code == 409
+    for not_damage in ("Joint", "Healthy", "Crack"):
+        wrong = client.post("/api/defects", headers=tech_headers, json={**body, "missedType": not_damage})
+        assert wrong.status_code == 422
+    saved = client.post("/api/defects", headers=tech_headers, json={**body, "missedType": None}).json()
+    assert (saved["foundBy"], saved["confidence"]) == ("model", 0.91)
 
 
 def test_saving_twice_returns_the_same_defect(client, db, tech_headers):

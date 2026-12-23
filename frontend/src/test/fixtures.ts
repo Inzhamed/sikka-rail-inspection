@@ -107,6 +107,7 @@ export function defectDetail(overrides: Partial<DefectDetail> = {}): DefectDetai
     kind: "damage",
     severity: "high",
     status: "pending",
+    foundBy: "model",
     confidence: 0.74,
     location: { lat: 36.19, lng: 5.41, trackId: "Line 1", kmMarker: 280.1 },
     thumbnailId: "static:squats-1.jpg",
@@ -126,7 +127,15 @@ export function defectDetail(overrides: Partial<DefectDetail> = {}): DefectDetai
     description: "",
     scheduledFor: null,
     notes: [],
-    history: [{ status: "pending", changedBy: "Demo visitor", changedAt: "2026-12-20T08:00:00Z" }],
+    history: [
+      {
+        event: "status",
+        status: "pending",
+        previousLocation: null,
+        changedBy: "Demo visitor",
+        changedAt: "2026-12-20T08:00:00Z",
+      },
+    ],
     expiresAt: null,
     ...overrides,
   };

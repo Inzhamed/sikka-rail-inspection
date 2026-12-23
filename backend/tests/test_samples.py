@@ -27,7 +27,7 @@ def built(today: datetime = TODAY):
 def test_sample_records_tell_a_consistent_story():
     defects, reports = built()
     reports_by_defect = {report["defect_id"]: report for report in reports}
-    assert {d["status"] for d in defects} == set(TRANSITIONS)
+    assert {d["status"] for d in defects} == set(TRANSITIONS) - {"false-alarm"}, "every step of a repair"
     for defect in defects:
         info = CLASS_INFO[defect["type"]]
         assert info["severity"], "a healthy rail is not a record"

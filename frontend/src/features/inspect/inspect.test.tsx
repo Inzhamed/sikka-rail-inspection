@@ -4,8 +4,8 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import { MAX_SIDE, smallerSize } from "@/features/inspect/prepare-photo";
-import { snapToNetwork } from "@/features/inspect/snap";
-import type { Analysis } from "@/lib/api/types";
+import { snapToNetwork } from "@/lib/snap";
+import type { Analysis, DefectCreate } from "@/lib/api/types";
 import { analysis, defectA, demoUser, detections } from "@/test/fixtures";
 import { rememberSession, renderApp } from "@/test/render";
 import { asleep, failure, server, url } from "@/test/server";
@@ -95,6 +95,55 @@ describe("the verdict", () => {
     await waitFor(() => expect(railCrop).toBe("auto"));
     await waitFor(() => expect(screen.queryByText(/^Rail crop:/)).not.toBeInTheDocument());
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("damage the model missed", () => {
+  const report = () => screen.findByRole("button", { name: "Report missed damage" });
+
+  it("can be reported for a photo called healthy", async () => {
+    let saved: DefectCreate | null = null;
+    server.use(
+      answer({ verdict: "healthy", primary: null, detections: [{ ...detections.squat, kind: "healthy" }] }),
+      http.post(url("/defects"), async ({ request }) => {
+        saved = (await request.json()) as DefectCreate;
+        return HttpResponse.json(defectA, { status: 201 });
+      }),
+    );
+    const { container } = open("/inspect");
+    await choose(photo());
+    await verdict("No damage found in this photo");
+    await userEvent.click(await report());
+    expect(screen.getByRole("heading", { name: "What do you see?" })).toHaveFocus();
+    await type("Latitude", "36.2");
+    await type("Longitude", "5.4");
+
+    // It has to be said what it is: guessing would put a wrong name on the map.
+    await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose what you see.");
+    expect(screen.getByRole("radio", { name: /small depression/ })).toHaveFocus();
+    expect(saved).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await userEvent.click(screen.getByRole("radio", { name: /^Squat cluster/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save defect" }));
+    await waitFor(() => expect(saved).toMatchObject({ analysisId: "analysis-1", missedType: "SSquats" }));
+  });
+
+  it("can take the place of a joint, and back again", async () => {
+    open("/inspect?sample=joint-1");
+    await screen.findByRole("button", { name: "Save joint" });
+    await userEvent.click(await report());
+    expect(screen.getByRole("button", { name: "Save defect" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Save the joint instead" }));
+    expect(screen.getByRole("button", { name: "Save joint" })).toBeVisible();
+    expect(screen.queryByRole("radio", { name: /^Squat/ })).not.toBeInTheDocument();
+  });
+
+  it("is not asked about when damage was found", async () => {
+    open("/inspect?sample=squats-1");
+    await verdict("Squat found");
+    expect(screen.queryByRole("button", { name: "Report missed damage" })).not.toBeInTheDocument();
   });
 });
 

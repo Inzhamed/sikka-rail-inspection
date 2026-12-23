@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { scores } from "virtual:landing-data";
 import { landing } from "@/content/landing";
-import { STATUSES } from "@/lib/severity";
+import { REPAIR_STEPS } from "@/lib/severity";
 import { rememberSession, renderApp } from "@/test/render";
 import { demoUser } from "@/test/fixtures";
 import { asleep, server } from "@/test/server";
@@ -72,7 +72,7 @@ describe("the landing page", () => {
     const table = screen.getByRole("table", { name: landing.comparison.title });
     expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
     expect(within(table).getByRole("rowheader", { name: "Time per photo, all cores" })).toBeVisible();
-    expect(screen.getAllByText(/^(Pending|Scheduled|In progress|Resolved)$/)).toHaveLength(STATUSES.length);
+    expect(screen.getAllByText(/^(Pending|Scheduled|In progress|Resolved)$/)).toHaveLength(REPAIR_STEPS.length);
   });
 });
 

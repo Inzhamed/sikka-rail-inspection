@@ -15,7 +15,11 @@ from app.defect_classes import CLASS_INFO, ClassKind, Severity, choose_primary, 
 
 Role = Literal["admin", "technician", "demo"]
 StaffRole = Literal["admin", "technician"]
-RepairStatus = Literal["pending", "scheduled", "in-progress", "resolved"]
+# "false-alarm": a person looked and the finding is not real. It closes the record without counting as a repair.
+RepairStatus = Literal["pending", "scheduled", "in-progress", "resolved", "false-alarm"]
+# The damage a person can report when the model missed it.
+MissedType = Literal["Squats", "SSquats"]
+FoundBy = Literal["model", "person"]
 Source = Literal["web", "desktop", "seed"]
 # "joint" is not damage: a rail joint is a normal part of the track that needs regular checks.
 Verdict = Literal["damage", "joint", "healthy", "nothing_found"]
@@ -177,6 +181,8 @@ class DefectCreate(ApiModel):
     location: LocationIn
     description: Trimmed = Field("", max_length=2000)
     source: Literal["web", "desktop"] = "web"
+    # Damage the person sees and the model did not mark. Not for a photo in which the model did find damage.
+    missed_type: MissedType | None = None
 
 
 class DefectSeen(ApiModel):
@@ -186,6 +192,7 @@ class DefectSeen(ApiModel):
     severity: Severity | None = None
     assigned_to: str | None = Field(None, max_length=80)
     scheduled_for: UtcDatetime | None = None
+    location: LocationIn | None = None
 
 
 class DefectUpdate(ApiModel):
@@ -196,6 +203,8 @@ class DefectUpdate(ApiModel):
     assigned_to: Trimmed | None = Field(None, max_length=80)
     scheduled_for: UtcDatetime | None = None
     description: Trimmed | None = Field(None, max_length=2000)
+    # Replaces the whole place, line and kilometre included.
+    location: LocationIn | None = None
 
 
 class NoteCreate(ApiModel):
@@ -209,7 +218,11 @@ class NoteOut(ApiModel):
 
 
 class HistoryEntry(ApiModel):
+    event: Literal["status", "place"]
+    # The status after this change.
     status: RepairStatus
+    # Where the record was before its place was corrected.
+    previous_location: Location | None
     changed_by: str
     changed_at: datetime
 
@@ -223,7 +236,9 @@ class DefectSummary(ApiModel):
     kind: ClassKind
     severity: Severity
     status: RepairStatus
-    confidence: float
+    found_by: FoundBy
+    # The model's score. Null when a person reported damage the model missed.
+    confidence: float | None
     location: Location
     thumbnail_id: str
     detected_at: datetime
@@ -364,6 +379,23 @@ def _inspection_fields(doc: dict) -> dict:
     }
 
 
+def location_out(location: dict) -> Location:
+    return Location(
+        lat=location["lat"], lng=location["lng"], track_id=location["track_id"], km_marker=location["km_marker"]
+    )
+
+
+def history_out(entry: dict) -> HistoryEntry:
+    previous = entry.get("previous_location")
+    return HistoryEntry(
+        event=entry.get("event", "status"),
+        status=entry["status"],
+        previous_location=location_out(previous) if previous else None,
+        changed_by=entry["changed_by"],
+        changed_at=as_utc(entry["changed_at"]),
+    )
+
+
 def _summary_fields(doc: dict, can_edit: bool) -> dict:
     info, location = CLASS_INFO[doc["type"]], doc["location"]
     return {
@@ -373,13 +405,10 @@ def _summary_fields(doc: dict, can_edit: bool) -> dict:
         "kind": info["kind"],
         "severity": doc["severity"],
         "status": doc["status"],
+        # Records from before people could report missed damage do not say who found them.
+        "found_by": doc.get("found_by", "model"),
         "confidence": doc["confidence"],
-        "location": Location(
-            lat=location["lat"],
-            lng=location["lng"],
-            track_id=location["track_id"],
-            km_marker=location["km_marker"],
-        ),
+        "location": location_out(location),
         "thumbnail_id": doc["thumbnail_id"],
         "detected_at": as_utc(doc["detected_at"]),
         "resolved_at": as_utc(doc.get("resolved_at")),
@@ -407,10 +436,7 @@ def defect_detail(doc: dict, *, can_edit: bool) -> DefectDetail:
         description=doc["description"],
         scheduled_for=as_utc(doc.get("scheduled_for")),
         notes=[NoteOut(text=n["text"], author=n["author"], created_at=as_utc(n["created_at"])) for n in doc["notes"]],
-        history=[
-            HistoryEntry(status=h["status"], changed_by=h["changed_by"], changed_at=as_utc(h["changed_at"]))
-            for h in doc["history"]
-        ],
+        history=[history_out(entry) for entry in doc["history"]],
         expires_at=as_utc(doc.get("expires_at")),
     )
 

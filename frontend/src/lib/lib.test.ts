@@ -95,10 +95,11 @@ describe("severity and status", () => {
   it("offers only the steps the server accepts", () => {
     // Same table as TRANSITIONS in backend/app/routers/defects.py.
     const allowed = {
-      pending: ["in-progress", "resolved", "scheduled"],
-      scheduled: ["in-progress", "pending", "resolved"],
-      "in-progress": ["resolved", "scheduled"],
+      pending: ["false-alarm", "in-progress", "resolved", "scheduled"],
+      scheduled: ["false-alarm", "in-progress", "pending", "resolved"],
+      "in-progress": ["false-alarm", "resolved", "scheduled"],
       resolved: ["pending"],
+      "false-alarm": ["pending"],
     };
     for (const status of STATUSES) expect([...STATUS[status].next].sort()).toEqual(allowed[status]);
   });

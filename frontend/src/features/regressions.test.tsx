@@ -87,6 +87,7 @@ describe("a defect", () => {
   });
 
   describe("that a colleague changed in the meantime", () => {
+    const isEqual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     /** The server's side of it: refuses a change when what the person saw is not what it has. */
     const colleagueChanges = (changes: object) => {
       let current = defectDetail();
@@ -96,7 +97,9 @@ describe("a defect", () => {
         http.patch(url("/defects/defect-a"), async ({ request }) => {
           const { seen, ...wanted } = (await request.json()) as DefectUpdate;
           received.push({ seen, ...wanted });
-          const isOld = Object.entries(seen).some(([key, value]) => current[key as keyof typeof current] !== value);
+          const isOld = Object.entries(seen).some(
+            ([key, value]) => !isEqual(current[key as keyof typeof current], value),
+          );
           if (isOld) return failure(409, "This defect has just been changed, please reload it");
           current = { ...current, ...(wanted as object) };
           return HttpResponse.json(current);
@@ -132,6 +135,28 @@ describe("a defect", () => {
       expect(colleague.now().assignedTo).toBe("Team A");
     });
 
+    it("keeps their place, and shows it before it can be corrected again", async () => {
+      const theirs = { lat: 35.69, lng: -0.64, trackId: "Line 9", kmMarker: null };
+      const colleague = colleagueChanges({ location: theirs });
+      asDemo("/map?defect=defect-a");
+      await userEvent.click(await screen.findByRole("button", { name: "Correct the place" }));
+      const latitude = await screen.findByLabelText("Latitude");
+      await userEvent.clear(latitude);
+      await userEvent.type(latitude, "36.5");
+      colleague.happen();
+      await userEvent.click(screen.getByRole("button", { name: "Save place" }));
+      expect(await notice()).toBeVisible();
+      expect(colleague.now().location).toEqual(theirs);
+      expect(await screen.findByText("35.69000, -0.64000")).toBeVisible();
+
+      await userEvent.click(screen.getByRole("button", { name: "Correct the place" }));
+      expect(screen.queryByText(/Someone else changed this/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Latitude")).toHaveValue("35.69");
+      await userEvent.type(screen.getByLabelText("Latitude"), "5");
+      await userEvent.click(screen.getByRole("button", { name: "Save place" }));
+      await waitFor(() => expect(colleague.now().location.lat).toBe(35.695));
+    });
+
     it("lets the same person change the team twice", async () => {
       const colleague = colleagueChanges({});
       asDemo("/map?defect=defect-a");
@@ -156,6 +181,8 @@ describe("a defect", () => {
     await panel("Squat");
     expect(screen.queryByRole("button", { name: "Schedule repair" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add note" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Correct the place" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark as false alarm" })).not.toBeInTheDocument();
   });
 });
 

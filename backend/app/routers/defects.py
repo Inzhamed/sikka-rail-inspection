@@ -6,7 +6,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.db import as_utc, not_expired, object_id, utcnow
-from app.defect_classes import CLASS_INFO, Severity, choose_primary
+from app.defect_classes import CLASS_INFO, Severity, choose_primary, verdict_for
 from app.deps import AppSettings, Db
 from app.images import delete_images, set_image_expiry
 from app.schemas import (
@@ -16,6 +16,7 @@ from app.schemas import (
     DefectSeen,
     DefectUpdate,
     ErrorOut,
+    LocationIn,
     NoteCreate,
     RepairStatus,
     defect_detail,
@@ -27,16 +28,17 @@ from app.visibility import can_edit, visible_to
 router = APIRouter(prefix="/defects", tags=["defects"])
 
 TRANSITIONS: dict[str, set[str]] = {
-    "pending": {"scheduled", "in-progress", "resolved"},
-    "scheduled": {"pending", "in-progress", "resolved"},
-    "in-progress": {"scheduled", "resolved"},
+    "pending": {"scheduled", "in-progress", "resolved", "false-alarm"},
+    "scheduled": {"pending", "in-progress", "resolved", "false-alarm"},
+    "in-progress": {"scheduled", "resolved", "false-alarm"},
     "resolved": {"pending"},
+    "false-alarm": {"pending"},
 }
 
 # Demo limits keep a script from filling the free database; the others keep documents small.
 MAX_NOTES = 200
 MAX_DEMO_NOTES = 10
-MAX_STATUS_CHANGES = 50
+MAX_HISTORY = 50
 
 CONFLICT = {409: {"model": ErrorOut, "description": "Not possible in the defect's current state"}}
 
@@ -63,8 +65,7 @@ def status_change(defect: dict, new_status: str, user: dict) -> tuple[dict, dict
             status_code=status.HTTP_409_CONFLICT,
             detail=f"A defect cannot go from {defect['status']} to {new_status}",
         )
-    if len(defect["history"]) >= MAX_STATUS_CHANGES:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This defect has too many status changes")
+    refuse_full_history(defect)
     now = utcnow()
     return (
         {"status": new_status, "resolved_at": now if new_status == "resolved" else None},
@@ -72,10 +73,17 @@ def status_change(defect: dict, new_status: str, user: dict) -> tuple[dict, dict
     )
 
 
+def refuse_full_history(defect: dict, new_entries: int = 1) -> None:
+    if len(defect["history"]) + new_entries > MAX_HISTORY:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This defect has too many changes")
+
+
 def refuse_unseen_changes(defect: dict, changes: dict, seen: DefectSeen) -> None:
     """Stop a change made on an old screen from undoing what someone else did in the meantime."""
 
     def comparable(value: object) -> object:
+        if isinstance(value, LocationIn):
+            return value.model_dump()
         # The planned date is a day, whatever the time stored with it.
         return as_utc(value).date() if isinstance(value, datetime) else value or None
 
@@ -143,6 +151,12 @@ def create_defect(
             status_code=status.HTTP_404_NOT_FOUND, detail="This analysis has expired, please inspect the photo again"
         )
     primary = choose_primary(analysis["detections"])
+    if body.missed_type:
+        if verdict_for(analysis["detections"]) == "damage":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="The model did find damage in this photo, please save that"
+            )
+        primary = {"label": body.missed_type, "confidence": None}
     if primary is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -157,6 +171,7 @@ def create_defect(
         "type": primary["label"],
         "severity": CLASS_INFO[primary["label"]]["severity"],
         "status": "pending",
+        "found_by": "person" if body.missed_type else "model",
         "confidence": primary["confidence"],
         "location": body.location.model_dump(),
         **{
@@ -193,7 +208,10 @@ def create_defect(
 def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: Db) -> DefectDetail:
     defect = find_editable_defect(db, defect_id, user)
 
-    changes = body.model_dump(exclude_unset=True, exclude={"seen"})
+    changes = body.model_dump(exclude_unset=True, exclude={"seen", "location"})
+    if body.location:
+        # All of it: a line that was left out is no longer the line.
+        changes["location"] = body.location.model_dump()
     for required in ("status", "severity", "description"):
         if changes.get(required, "") is None:
             changes.pop(required)
@@ -204,11 +222,27 @@ def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: D
         refuse_unseen_changes(defect, changes, body.seen)
 
     # Written only if these are still the values that were checked.
-    unchanged = {field: defect.get(field) for field in ("severity", "assigned_to", "scheduled_for") if field in changes}
+    checked = ("severity", "assigned_to", "scheduled_for", "location")
+    unchanged = {field: defect.get(field) for field in checked if field in changes}
     update: dict = {"$set": changes}
+    entries = []
     if changes.get("status", defect["status"]) != defect["status"]:
-        status_fields, update["$push"] = status_change(defect, changes["status"], user)
+        status_fields, push = status_change(defect, changes["status"], user)
         changes.update(status_fields)
+        entries.append(push["history"])
+    if changes.get("location", defect["location"]) != defect["location"]:
+        entries.append(
+            {
+                "event": "place",
+                "status": changes.get("status", defect["status"]),
+                "previous_location": defect["location"],
+                "changed_by": user["name"],
+                "changed_at": utcnow(),
+            }
+        )
+    if entries:
+        refuse_full_history(defect, len(entries))
+        update["$push"] = {"history": {"$each": entries}}
     if not changes:
         return detail_out(user, defect)
     return detail_out(user, apply_update(db, defect, update, **unchanged))

@@ -9,7 +9,7 @@ import { cropAspect } from "@/lib/boxes";
 import { sampleUrl } from "@/lib/images";
 import { REPO_URL } from "@/lib/links";
 import { NETWORK_ASPECT, onNetwork } from "@/lib/network-frame";
-import { STATUSES } from "@/lib/severity";
+import { REPAIR_STEPS } from "@/lib/severity";
 import type { SampleSummary } from "@/lib/strip-frames";
 
 const percent = (share: number) => `${share * 100}%`;
@@ -41,7 +41,7 @@ export function HowItWorks({ samples }: { samples: SampleSummary[] }) {
           <h3 className="text-xl font-semibold">{followUp.title}</h3>
           <p className="mt-1 max-w-[46ch]">{followUp.text}</p>
           <ol className="mt-5 space-y-2 text-base">
-            {STATUSES.map((status) => (
+            {REPAIR_STEPS.map((status) => (
               <li key={status}>
                 <StatusTrack status={status} />
               </li>

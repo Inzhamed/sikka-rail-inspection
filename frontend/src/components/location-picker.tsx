@@ -7,13 +7,13 @@ import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
 import { InlineNotice } from "@/components/inline-notice";
 import { BaseLayers } from "@/components/map-layers";
 import { Button } from "@/components/ui/button";
+import { correct } from "@/content/correct";
 import { ui } from "@/content/ui";
-import { snapToNetwork, type LatLng } from "@/features/inspect/snap";
-import { strings } from "@/features/inspect/strings";
 import type { Severity } from "@/lib/api/types";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "@/lib/map-view";
 import { queryKeys } from "@/lib/query-keys";
 import { severityMarkSvg } from "@/lib/severity";
+import { snapToNetwork, type LatLng } from "@/lib/snap";
 
 const PIN_SIZE = 26;
 const pin = (mark: Severity) =>
@@ -97,7 +97,7 @@ export function LocationPicker({ value, mark, onChange }: LocationPickerProps) {
           <BaseLayers />
           <ClickToPlace
             onPlace={(position, snapped) => {
-              setMessage(snapped ? strings.snapped : null);
+              setMessage(snapped ? correct.place.snapped : null);
               onChange(position);
             }}
           />
@@ -110,7 +110,7 @@ export function LocationPicker({ value, mark, onChange }: LocationPickerProps) {
           <LocateFixed aria-hidden="true" />
           {ui.inspect.useMyLocation}
         </Button>
-        {message === strings.snapped && (
+        {message === correct.place.snapped && (
           <p role="status" className="text-muted-foreground">
             {message}
           </p>

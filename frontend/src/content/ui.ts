@@ -111,6 +111,8 @@ export const ui = {
     scheduled: "Scheduled",
     "in-progress": "In progress",
     resolved: "Resolved",
+    /** A person looked, and there is nothing there. */
+    "false-alarm": "False alarm",
   },
 
   /** Keys are the API's `verdict` values. `label` is the short form for tags and lists. */
@@ -128,7 +130,7 @@ export const ui = {
     healthy: {
       label: "No damage found",
       title: "No damage found in this photo",
-      body: "There is nothing to save. The model can miss damage, so trust your eyes if you see some.",
+      body: "The model can miss damage, so look at the photo yourself.",
     },
     nothing_found: {
       label: "No result",
@@ -250,6 +252,7 @@ export const ui = {
     reschedule: "Reschedule repair",
     /** Moves a scheduled repair back to pending. */
     unschedule: "Unschedule repair",
+    falseAlarm: "Mark as false alarm",
     reopen: "Reopen defect",
     fileReport: "File report",
     delete: "Delete defect",
@@ -271,7 +274,7 @@ export const ui = {
     anyDate: "Any time",
     anyPlace: "All places",
     open: "Open",
-    openAndResolved: "Open and resolved",
+    openAndClosed: "Open and closed",
     lastDays: (days: number) => `Last ${plural(days, "day")}`,
     count: (shown: number, total: number) =>
       shown === total ? plural(total, "finding") : `${shown} of ${plural(total, "finding")}`,
@@ -407,6 +410,7 @@ export const ui = {
     repairUnscheduled: "Repair unscheduled",
     defectResolved: "Defect marked as resolved",
     defectReopened: "Defect reopened",
+    falseAlarm: "Marked as false alarm",
     defectDeleted: "Defect deleted",
     severityChanged: (severity: string) => `Severity changed to ${severity}`,
     teamChanged: (team: string) => (team ? `Team changed to ${team}` : "Team removed"),
@@ -484,7 +488,7 @@ export const ui = {
     sampleReadOnly: "Sample records can't be changed. Inspect a photo to save one of your own.",
     tooManyNotes: "This record has reached its limit of notes.",
     tooManyReports: "This record has reached its limit of reports.",
-    tooManyStatusChanges: "This record has reached its limit of status changes.",
+    tooManyChanges: "This record has reached its limit of changes.",
     emailTaken: "Another user already has this email. Use a different one.",
     wrongPassword: "The current password is not right.",
     lastAdmin: "This is the last admin. Make someone else an admin first.",

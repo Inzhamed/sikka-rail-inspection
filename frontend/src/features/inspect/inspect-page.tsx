@@ -7,6 +7,7 @@ import { InlineNotice } from "@/components/inline-notice";
 import { PageHeader } from "@/components/page-header";
 import { RailStrip } from "@/components/rail-strip";
 import { Button } from "@/components/ui/button";
+import { correct } from "@/content/correct";
 import { ui } from "@/content/ui";
 import { HowDecided } from "@/features/inspect/how-decided";
 import { PhotoButtons } from "@/features/inspect/photo-buttons";
@@ -41,6 +42,8 @@ export default function InspectPage() {
   const [view, setView] = useState<View>("photo");
   /** Which finding the close-up shows. Null: the main one. */
   const [chosenFocus, setFocus] = useState<number | null>(null);
+  /** The photo in which someone sees damage that the model missed. */
+  const [missedIn, setMissedIn] = useState<Photo | null>(null);
   const analysis = useAnalyze();
   /** The last result, to keep on screen while the same photo is inspected again. */
   const [previous, setPrevious] = useState<LiveResult | null>(null);
@@ -61,6 +64,11 @@ export default function InspectPage() {
   const focus = chosenFocus ?? primaryIndex(result);
 
   const { headingRef, askForFocus } = useResultFocus(result, analysis.isPending);
+
+  // Where no rail was recognised, the first thing to try is to look anyway.
+  const canReportMissed =
+    result !== null && result.verdict !== "damage" && result.railDetection !== "no_rail" && !analysis.isPending;
+  const isMissed = canReportMissed && missedIn === photo;
 
   const railCrop = cropChoice?.photo === photo ? cropChoice.mode : "auto";
 
@@ -170,6 +178,17 @@ export default function InspectPage() {
                   />
                 </div>
               )}
+              {canReportMissed && (
+                <div className="mt-4">
+                  <PhotoNote
+                    text={correct.missed.question}
+                    action={
+                      isMissed ? correct.missed[result.primary ? "cancelJoint" : "cancel"] : correct.missed.action
+                    }
+                    onAction={() => setMissedIn(isMissed ? null : photo)}
+                  />
+                </div>
+              )}
               {!result && !analysis.isPending && (
                 <div className="hidden lg:block">
                   <KnownClasses />
@@ -212,14 +231,15 @@ export default function InspectPage() {
               )}
               {strip}
             </div>
-            {result?.primary && (
+            {result && (result.primary || isMissed) && (
               <SaveArea>
                 <SaveForm
                   // One form per photo: inspecting the same photo again keeps what was typed.
                   key={src}
                   finding={(live?.analysis ?? sample)!}
-                  severity={result.primary.severity}
+                  severity={result.primary?.severity ?? null}
                   isJoint={result.verdict === "joint"}
+                  isMissed={isMissed}
                   place={sample?.location}
                   onInspectAgain={() => inspectAgain()}
                   isInspecting={analysis.isPending}

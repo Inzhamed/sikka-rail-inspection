@@ -7,8 +7,8 @@
 import { ui } from "@/content/ui";
 import type { DefectSummary, RepairStatus, Severity } from "@/lib/api/types";
 
-/** What a mark can show: the severity of an open defect, or a tick once it is resolved. */
-export type MarkKey = Severity | "resolved";
+/** What a mark can show: the severity of an open defect, a tick once it is resolved, a cross for a false alarm. */
+export type MarkKey = Severity | "resolved" | "false-alarm";
 
 export interface Glyph {
   /** Path data in a 24 x 24 box. */
@@ -19,7 +19,7 @@ export interface Glyph {
 interface MarkInfo {
   label: string;
   /** CSS variable (RGB channels) in styles/tokens.css, different in light and dark. */
-  token: `--severity-${MarkKey}`;
+  token: `--severity-${Severity | "resolved"}`;
   glyph: Glyph;
 }
 
@@ -48,6 +48,11 @@ export const MARKS: Record<MarkKey, MarkInfo> = {
     label: ui.status.resolved,
     token: "--severity-resolved",
     glyph: { d: "M3.5 12.5 9.5 18.5 20.5 6", drawn: "stroke" },
+  },
+  "false-alarm": {
+    label: ui.status["false-alarm"],
+    token: "--severity-resolved",
+    glyph: { d: "M5 5 19 19M19 5 5 19", drawn: "stroke" },
   },
 };
 
@@ -104,22 +109,26 @@ export function photoTag(severity: Severity | null): { background: string; color
 
 interface StatusInfo {
   label: string;
-  /** How many of the three segments of a StatusTrack are filled. */
-  segments: 0 | 1 | 2 | 3;
+  /** How many of the three segments of a StatusTrack are filled. Null when there is nothing to repair. */
+  segments: 0 | 1 | 2 | 3 | null;
   /** Steps the server accepts from here, in the order to offer them. */
   next: RepairStatus[];
 }
 
 export const STATUS: Record<RepairStatus, StatusInfo> = {
-  pending: { label: ui.status.pending, segments: 0, next: ["scheduled", "in-progress", "resolved"] },
-  scheduled: { label: ui.status.scheduled, segments: 1, next: ["in-progress", "resolved", "pending"] },
-  "in-progress": { label: ui.status["in-progress"], segments: 2, next: ["resolved", "scheduled"] },
+  pending: { label: ui.status.pending, segments: 0, next: ["scheduled", "in-progress", "resolved", "false-alarm"] },
+  scheduled: { label: ui.status.scheduled, segments: 1, next: ["in-progress", "resolved", "pending", "false-alarm"] },
+  "in-progress": { label: ui.status["in-progress"], segments: 2, next: ["resolved", "scheduled", "false-alarm"] },
   resolved: { label: ui.status.resolved, segments: 3, next: ["pending"] },
+  "false-alarm": { label: ui.status["false-alarm"], segments: null, next: ["pending"] },
 };
 
-export const STATUSES: RepairStatus[] = ["pending", "scheduled", "in-progress", "resolved"];
+/** The way of a repair, in order. */
+export const REPAIR_STEPS: RepairStatus[] = ["pending", "scheduled", "in-progress", "resolved"];
+export const STATUSES: RepairStatus[] = [...REPAIR_STEPS, "false-alarm"];
 
-export const isOpen = (defect: Pick<DefectSummary, "status">): boolean => defect.status !== "resolved";
+export const isOpen = (defect: Pick<DefectSummary, "status">): boolean =>
+  defect.status !== "resolved" && defect.status !== "false-alarm";
 
-export const markFor = (defect: Pick<DefectSummary, "status" | "severity">): MarkKey =>
-  isOpen(defect) ? defect.severity : "resolved";
+export const markFor = ({ status, severity }: Pick<DefectSummary, "status" | "severity">): MarkKey =>
+  status === "resolved" || status === "false-alarm" ? status : severity;

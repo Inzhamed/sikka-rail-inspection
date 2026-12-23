@@ -31,7 +31,5 @@ export const strings = {
 
   uploadTooSlow: "The upload took too long. Your photo is still here.",
 
-  snapped: "Moved to the nearest line.",
-  kilometreInvalid: "Kilometre is a number from 0 to 10,000.",
   jointNotePlaceholder: "What should the next inspector look at?",
 };

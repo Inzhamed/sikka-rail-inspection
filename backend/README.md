@@ -150,9 +150,9 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 | `POST /api/auth/login`, `POST /api/auth/demo` | public | Open a session |
 | `GET /api/auth/me` | signed in | Current user |
 | `POST /api/analyses` | signed in | Inspect a photo: `image`, and optionally `railCrop` = `auto`, `always` or `never` |
-| `POST /api/defects` | signed in | Save an analysis with its location. Repeating it returns the same defect |
+| `POST /api/defects` | signed in | Save an analysis with its location. `missedType` reports damage the model missed. Repeating it returns the same defect |
 | `GET /api/defects`, `GET /api/defects/{id}` | signed in | Filter by `status`, `severity`, `type`; page with `limit`, `offset` |
-| `PATCH /api/defects/{id}` | signed in | Status, severity, team, planned date, description |
+| `PATCH /api/defects/{id}` | signed in | Status, severity, team, planned date, place, description |
 | `POST /api/defects/{id}/notes` | signed in | Add a note |
 | `DELETE /api/defects/{id}` | admin | Delete a defect with its photos and reports |
 | `GET /api/reports`, `POST /api/reports` | signed in | Intervention reports, newest 500; can mark the defect resolved |
@@ -161,7 +161,12 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 | `GET /api/images/{id}` | public | A photo or thumbnail |
 
 Status moves: pending to scheduled, in-progress or resolved; scheduled to pending, in-progress or
-resolved; in-progress to scheduled or resolved; resolved back to pending. Anything else is a 409.
+resolved; in-progress to scheduled or resolved; resolved back to pending. Anything open can become a
+false-alarm, which goes back to pending. Anything else is a 409.
+
+A `location` in a `PATCH` replaces the whole place, and the old one stays in the history. A defect saved
+with `missedType` has `foundBy: "person"` and no `confidence`. It is refused when the model did find
+damage in the photo.
 
 A `PATCH` can carry `seen`, the values that were on the person's screen, for example
 `{"status": "scheduled", "seen": {"status": "pending"}}`. If a colleague has changed that value in the

@@ -17,7 +17,8 @@ export const wordsFor = (kind: FindingKind): Words => (kind === "joint" ? JOINT 
 
 /** A step from one status to another: what the button says, and what the toast says afterwards with the same verb. */
 export function statusStep({ defect, toast }: Words, from: RepairStatus, to: RepairStatus) {
-  if (from === "resolved") return { action: defect.reopen, done: toast.defectReopened };
+  if (to === "false-alarm") return { action: defect.falseAlarm, done: toast.falseAlarm };
+  if (from === "resolved" || from === "false-alarm") return { action: defect.reopen, done: toast.defectReopened };
   if (to === "pending") return { action: defect.unschedule, done: toast.repairUnscheduled };
   if (to === "in-progress") return { action: defect.start, done: toast.repairStarted };
   if (to === "resolved") return { action: defect.resolve, done: toast.defectResolved };

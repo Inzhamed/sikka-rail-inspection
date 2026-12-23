@@ -22,11 +22,13 @@ import { Button, ButtonLink, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { correct } from "@/content/correct";
 import { ui } from "@/content/ui";
+import { CorrectPlace } from "@/features/defects/correct-place";
 import { DefectWorkflow } from "@/features/defects/defect-workflow";
 import { useAddNote, useDefect, useDeleteDefect } from "@/features/defects/queries";
 import { useNoteDraft } from "@/features/defects/use-note-draft";
-import type { DefectDetail } from "@/lib/api/types";
+import type { DefectDetail, DefectLocation, HistoryEntry } from "@/lib/api/types";
 import { lineName, placeName } from "@/lib/cities";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/dates";
 import { photoFindings } from "@/lib/defects";
@@ -111,7 +113,7 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
         {copy && <p>{copy.explanation}</p>}
         <p className="text-sm text-muted-foreground">
           {copy && "caveat" in copy && `${copy.caveat} `}
-          {ui.inspect.score(defect.confidence)}.
+          {defect.confidence === null ? correct.missed.noScore : `${ui.inspect.score(defect.confidence)}.`}
         </p>
       </Section>
 
@@ -124,9 +126,9 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
 
       <Section title={ui.defect.history}>
         <ol className="space-y-2.5">
-          {[...defect.history].reverse().map((entry) => (
-            <li key={entry.changedAt} className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <StatusTrack status={entry.status} />
+          {[...defect.history].reverse().map((entry, index, { length }) => (
+            <li key={length - index} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <HistoryEvent entry={entry} />
               <span className="text-sm text-muted-foreground">
                 {entry.changedBy}, {formatDateTime(entry.changedAt)}
               </span>
@@ -146,6 +148,22 @@ function Detail({ defect, onClose, takeFocus }: DetailProps) {
     </article>
   );
 }
+
+function HistoryEvent({ entry: { event, status, previousLocation } }: { entry: HistoryEntry }) {
+  if (event === "status") return <StatusTrack status={status} />;
+  return (
+    <span>
+      {correct.place.entry}
+      {previousLocation && (
+        <span className="block text-sm tabular-nums text-muted-foreground">
+          {correct.place.was([lineName(previousLocation), coordinates(previousLocation)].filter(Boolean).join(", "))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const coordinates = ({ lat, lng }: DefectLocation) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
 function Section({ title, aside, children }: { title?: string; aside?: string; children: ReactNode }) {
   return (
@@ -172,6 +190,13 @@ function Photo({ defect }: { defect: DefectDetail }) {
     zoomable: true,
     className: "mx-auto",
   };
+  // A close-up is about a box, and damage that a person reported has none.
+  if (defect.foundBy === "person")
+    return (
+      <div className="border-b bg-muted">
+        <DetectionFigure {...figure} />
+      </div>
+    );
   return (
     <Tabs defaultValue="photo" className="relative border-b bg-muted">
       <TabsContent value="photo" className="mt-0">
@@ -207,7 +232,6 @@ function SampleNotice() {
 const HOUR = 3600 * 1000;
 
 function Facts({ defect }: { defect: DefectDetail }) {
-  const { lat, lng } = defect.location;
   const facts: [string, string | null | false][] = [
     // These two are fields in the workflow for people who can change them.
     [ui.defect.team, !defect.canEdit && defect.assignedTo],
@@ -215,7 +239,7 @@ function Facts({ defect }: { defect: DefectDetail }) {
     [ui.defect.found, formatDateTime(defect.detectedAt)],
     [ui.defect.addedBy, defect.createdBy],
     [ui.defect.location, lineName(defect.location)],
-    [ui.defect.coordinates, `${lat.toFixed(5)}, ${lng.toFixed(5)}`],
+    [ui.defect.coordinates, coordinates(defect.location)],
     [ui.inspect.note, defect.source !== "seed" && defect.description],
     [
       ui.defect.demoRecord,
@@ -234,6 +258,7 @@ function Facts({ defect }: { defect: DefectDetail }) {
             </div>
           ))}
       </dl>
+      {defect.canEdit && <CorrectPlace defect={defect} />}
     </Section>
   );
 }

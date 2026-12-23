@@ -8,6 +8,7 @@
       "kind": "damage",
       "severity": "critical",
       "status": "pending",
+      "foundBy": "model",
       "confidence": 0.7431,
       "location": {
         "lat": 36.73603,
@@ -57,7 +58,9 @@
       ],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-21T14:24:00Z"
         }
@@ -71,6 +74,7 @@
       "kind": "joint",
       "severity": "low",
       "status": "pending",
+      "foundBy": "model",
       "confidence": 0.7522,
       "location": {
         "lat": 36.46598,
@@ -114,7 +118,9 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-20T16:48:00Z"
         }
@@ -128,6 +134,7 @@
       "kind": "damage",
       "severity": "medium",
       "status": "pending",
+      "foundBy": "model",
       "confidence": 0.9469,
       "location": {
         "lat": 35.62538,
@@ -171,7 +178,9 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-19T15:36:00Z"
         }
@@ -185,6 +194,7 @@
       "kind": "damage",
       "severity": "high",
       "status": "scheduled",
+      "foundBy": "model",
       "confidence": 0.7498,
       "location": {
         "lat": 36.33126,
@@ -228,12 +238,16 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-18T09:36:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-19T12:00:00Z"
         }
@@ -247,6 +261,7 @@
       "kind": "joint",
       "severity": "low",
       "status": "pending",
+      "foundBy": "model",
       "confidence": 0.7142,
       "location": {
         "lat": 36.83896,
@@ -295,7 +310,9 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-17T13:12:00Z"
         }
@@ -309,6 +326,7 @@
       "kind": "damage",
       "severity": "medium",
       "status": "scheduled",
+      "foundBy": "model",
       "confidence": 0.7491,
       "location": {
         "lat": 36.142,
@@ -352,12 +370,16 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-16T16:48:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-17T14:24:00Z"
         }
@@ -371,6 +393,7 @@
       "kind": "damage",
       "severity": "critical",
       "status": "in-progress",
+      "foundBy": "model",
       "confidence": 0.7431,
       "location": {
         "lat": 35.60789,
@@ -420,17 +443,23 @@
       ],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-15T10:48:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-16T09:36:00Z"
         },
         {
+          "event": "status",
           "status": "in-progress",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-21T09:36:00Z"
         }
@@ -444,6 +473,7 @@
       "kind": "joint",
       "severity": "low",
       "status": "scheduled",
+      "foundBy": "model",
       "confidence": 0.8012,
       "location": {
         "lat": 36.19438,
@@ -487,12 +517,16 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-13T14:24:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-15T16:48:00Z"
         }
@@ -506,6 +540,7 @@
       "kind": "damage",
       "severity": "high",
       "status": "pending",
+      "foundBy": "model",
       "confidence": 0.7498,
       "location": {
         "lat": 34.85014,
@@ -549,7 +584,9 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-11T09:36:00Z"
         }
@@ -563,6 +600,7 @@
       "kind": "damage",
       "severity": "medium",
       "status": "in-progress",
+      "foundBy": "model",
       "confidence": 0.9469,
       "location": {
         "lat": 35.15755,
@@ -606,17 +644,23 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-08T16:48:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-12-10T12:00:00Z"
         },
         {
+          "event": "status",
           "status": "in-progress",
+          "previousLocation": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-12-20T14:24:00Z"
         }
@@ -630,6 +674,7 @@
       "kind": "joint",
       "severity": "low",
       "status": "resolved",
+      "foundBy": "model",
       "confidence": 0.7522,
       "location": {
         "lat": 34.90361,
@@ -673,17 +718,23 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-05T12:00:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-07T14:24:00Z"
         },
         {
+          "event": "status",
           "status": "resolved",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-12T12:00:00Z"
         }
@@ -697,6 +748,7 @@
       "kind": "damage",
       "severity": "medium",
       "status": "scheduled",
+      "foundBy": "model",
       "confidence": 0.7491,
       "location": {
         "lat": 35.35922,
@@ -740,12 +792,16 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-12-02T14:24:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team C",
           "changedAt": "2026-12-06T09:36:00Z"
         }
@@ -759,6 +815,7 @@
       "kind": "damage",
       "severity": "high",
       "status": "resolved",
+      "foundBy": "model",
       "confidence": 0.7431,
       "location": {
         "lat": 36.42807,
@@ -808,22 +865,30 @@
       ],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-27T10:48:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-29T12:00:00Z"
         },
         {
+          "event": "status",
           "status": "in-progress",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-08T09:36:00Z"
         },
         {
+          "event": "status",
           "status": "resolved",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-09T14:24:00Z"
         }
@@ -837,6 +902,7 @@
       "kind": "joint",
       "severity": "low",
       "status": "in-progress",
+      "foundBy": "model",
       "confidence": 0.7142,
       "location": {
         "lat": 36.02054,
@@ -885,17 +951,23 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-20T14:24:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-22T12:00:00Z"
         },
         {
+          "event": "status",
           "status": "in-progress",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-12-18T09:36:00Z"
         }
@@ -909,6 +981,7 @@
       "kind": "damage",
       "severity": "medium",
       "status": "resolved",
+      "foundBy": "model",
       "confidence": 0.9469,
       "location": {
         "lat": 35.78216,
@@ -952,22 +1025,30 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-13T09:36:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-11-16T12:00:00Z"
         },
         {
+          "event": "status",
           "status": "in-progress",
+          "previousLocation": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-11-30T09:36:00Z"
         },
         {
+          "event": "status",
           "status": "resolved",
+          "previousLocation": null,
           "changedBy": "Sample team B",
           "changedAt": "2026-12-01T14:24:00Z"
         }
@@ -981,6 +1062,7 @@
       "kind": "damage",
       "severity": "high",
       "status": "resolved",
+      "foundBy": "model",
       "confidence": 0.7498,
       "location": {
         "lat": 34.72525,
@@ -1024,22 +1106,30 @@
       "notes": [],
       "history": [
         {
+          "event": "status",
           "status": "pending",
+          "previousLocation": null,
           "changedBy": "Sample data",
           "changedAt": "2026-11-04T15:36:00Z"
         },
         {
+          "event": "status",
           "status": "scheduled",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-07T12:00:00Z"
         },
         {
+          "event": "status",
           "status": "in-progress",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-18T09:36:00Z"
         },
         {
+          "event": "status",
           "status": "resolved",
+          "previousLocation": null,
           "changedBy": "Sample team A",
           "changedAt": "2026-11-18T16:48:00Z"
         }

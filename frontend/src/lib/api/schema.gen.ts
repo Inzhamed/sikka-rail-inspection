@@ -380,6 +380,8 @@ export interface components {
              */
             description: string;
             location: components["schemas"]["LocationIn"];
+            /** Missedtype */
+            missedType?: ("Squats" | "SSquats") | null;
             /**
              * Source
              * @default web
@@ -394,7 +396,7 @@ export interface components {
             /** Canedit */
             canEdit: boolean;
             /** Confidence */
-            confidence: number;
+            confidence: number | null;
             /** Createdby */
             createdBy: string;
             /** Description */
@@ -410,6 +412,11 @@ export interface components {
             displayName: string;
             /** Expiresat */
             expiresAt: string | null;
+            /**
+             * Foundby
+             * @enum {string}
+             */
+            foundBy: "model" | "person";
             /** History */
             history: components["schemas"]["HistoryEntry"][];
             /** Id */
@@ -463,7 +470,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "scheduled" | "in-progress" | "resolved";
+            status: "pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm";
             /** Thumbnailid */
             thumbnailId: string;
             /** Type */
@@ -483,12 +490,13 @@ export interface components {
         DefectSeen: {
             /** Assignedto */
             assignedTo?: string | null;
+            location?: components["schemas"]["LocationIn"] | null;
             /** Scheduledfor */
             scheduledFor?: string | null;
             /** Severity */
             severity?: ("low" | "medium" | "high" | "critical") | null;
             /** Status */
-            status?: ("pending" | "scheduled" | "in-progress" | "resolved") | null;
+            status?: ("pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm") | null;
         };
         /**
          * DefectSummary
@@ -500,7 +508,7 @@ export interface components {
             /** Canedit */
             canEdit: boolean;
             /** Confidence */
-            confidence: number;
+            confidence: number | null;
             /** Createdby */
             createdBy: string;
             /**
@@ -510,6 +518,11 @@ export interface components {
             detectedAt: string;
             /** Displayname */
             displayName: string;
+            /**
+             * Foundby
+             * @enum {string}
+             */
+            foundBy: "model" | "person";
             /** Id */
             id: string;
             /** Isdemo */
@@ -536,7 +549,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "scheduled" | "in-progress" | "resolved";
+            status: "pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm";
             /** Thumbnailid */
             thumbnailId: string;
             /** Type */
@@ -548,13 +561,14 @@ export interface components {
             assignedTo?: string | null;
             /** Description */
             description?: string | null;
+            location?: components["schemas"]["LocationIn"] | null;
             /** Scheduledfor */
             scheduledFor?: string | null;
             seen?: components["schemas"]["DefectSeen"] | null;
             /** Severity */
             severity?: ("low" | "medium" | "high" | "critical") | null;
             /** Status */
-            status?: ("pending" | "scheduled" | "in-progress" | "resolved") | null;
+            status?: ("pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm") | null;
         };
         /** DetectionOut */
         DetectionOut: {
@@ -605,10 +619,16 @@ export interface components {
             /** Changedby */
             changedBy: string;
             /**
+             * Event
+             * @enum {string}
+             */
+            event: "status" | "place";
+            previousLocation: components["schemas"]["Location"] | null;
+            /**
              * Status
              * @enum {string}
              */
-            status: "pending" | "scheduled" | "in-progress" | "resolved";
+            status: "pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm";
         };
         /** Location */
         Location: {
@@ -1031,7 +1051,7 @@ export interface operations {
     list_defects_api_defects_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "scheduled" | "in-progress" | "resolved") | null;
+                status?: ("pending" | "scheduled" | "in-progress" | "resolved" | "false-alarm") | null;
                 severity?: ("low" | "medium" | "high" | "critical") | null;
                 type?: string | null;
                 limit?: number;

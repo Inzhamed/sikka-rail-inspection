@@ -93,7 +93,7 @@ const SPECIFIC: Partial<Record<FailedAction, Reasons>> = {
   saveJoint: { 404: () => errors.photo.expired, 409: () => errors.photo.nothingToSave },
   updateDefect: {
     403: () => errors.sampleReadOnly,
-    409: (error) => (isLimit(error) ? errors.tooManyStatusChanges : errors.changedByColleague),
+    409: (error) => (isLimit(error) ? errors.tooManyChanges : errors.changedByColleague),
   },
   addNote: {
     403: () => errors.sampleReadOnly,

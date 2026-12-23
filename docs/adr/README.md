@@ -9,3 +9,4 @@
 7. [Signed tokens with a version number](0007-stateless-tokens-with-version.md)
 8. [Return boxes as fractions of the original photo](0008-boxes-on-the-original-photo.md)
 9. [Check that a photo shows a rail before looking for damage](0009-check-for-a-rail-surface.md)
+10. [Let people correct the model, and keep both answers](0010-people-correct-the-model.md)

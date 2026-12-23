@@ -210,6 +210,21 @@
           "location": {
             "$ref": "#/components/schemas/LocationIn"
           },
+          "missedType": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Squats",
+                  "SSquats"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missedtype"
+          },
           "source": {
             "default": "web",
             "enum": [
@@ -245,8 +260,15 @@
             "type": "boolean"
           },
           "confidence": {
-            "title": "Confidence",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           },
           "createdBy": {
             "title": "Createdby",
@@ -283,6 +305,14 @@
               }
             ],
             "title": "Expiresat"
+          },
+          "foundBy": {
+            "enum": [
+              "model",
+              "person"
+            ],
+            "title": "Foundby",
+            "type": "string"
           },
           "history": {
             "items": {
@@ -433,7 +463,8 @@
               "pending",
               "scheduled",
               "in-progress",
-              "resolved"
+              "resolved",
+              "false-alarm"
             ],
             "title": "Status",
             "type": "string"
@@ -454,6 +485,7 @@
           "kind",
           "severity",
           "status",
+          "foundBy",
           "confidence",
           "location",
           "thumbnailId",
@@ -515,6 +547,16 @@
             ],
             "title": "Assignedto"
           },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scheduledFor": {
             "anyOf": [
               {
@@ -551,7 +593,8 @@
                   "pending",
                   "scheduled",
                   "in-progress",
-                  "resolved"
+                  "resolved",
+                  "false-alarm"
                 ],
                 "type": "string"
               },
@@ -584,8 +627,15 @@
             "type": "boolean"
           },
           "confidence": {
-            "title": "Confidence",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           },
           "createdBy": {
             "title": "Createdby",
@@ -598,6 +648,14 @@
           },
           "displayName": {
             "title": "Displayname",
+            "type": "string"
+          },
+          "foundBy": {
+            "enum": [
+              "model",
+              "person"
+            ],
+            "title": "Foundby",
             "type": "string"
           },
           "id": {
@@ -656,7 +714,8 @@
               "pending",
               "scheduled",
               "in-progress",
-              "resolved"
+              "resolved",
+              "false-alarm"
             ],
             "title": "Status",
             "type": "string"
@@ -677,6 +736,7 @@
           "kind",
           "severity",
           "status",
+          "foundBy",
           "confidence",
           "location",
           "thumbnailId",
@@ -716,6 +776,16 @@
               }
             ],
             "title": "Description"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "scheduledFor": {
             "anyOf": [
@@ -763,7 +833,8 @@
                   "pending",
                   "scheduled",
                   "in-progress",
-                  "resolved"
+                  "resolved",
+                  "false-alarm"
                 ],
                 "type": "string"
               },
@@ -901,19 +972,40 @@
             "title": "Changedby",
             "type": "string"
           },
+          "event": {
+            "enum": [
+              "status",
+              "place"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "previousLocation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "enum": [
               "pending",
               "scheduled",
               "in-progress",
-              "resolved"
+              "resolved",
+              "false-alarm"
             ],
             "title": "Status",
             "type": "string"
           }
         },
         "required": [
+          "event",
           "status",
+          "previousLocation",
           "changedBy",
           "changedAt"
         ],
@@ -1749,7 +1841,8 @@
                     "pending",
                     "scheduled",
                     "in-progress",
-                    "resolved"
+                    "resolved",
+                    "false-alarm"
                   ],
                   "type": "string"
                 },

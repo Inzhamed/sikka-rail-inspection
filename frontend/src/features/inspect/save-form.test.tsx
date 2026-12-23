@@ -5,7 +5,7 @@ import { demoUser } from "@/test/fixtures";
 import { rememberSession, renderApp } from "@/test/render";
 import { server } from "@/test/server";
 
-vi.mock("@/features/inspect/location-picker", () => {
+vi.mock("@/components/location-picker", () => {
   throw new TypeError("Failed to fetch dynamically imported module");
 });
 

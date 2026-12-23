@@ -5,7 +5,7 @@ import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import type { DefectUpdate } from "@/lib/api/types";
-import { admin, defectA, defectB, defectDetail, demoUser, page, report, technician } from "@/test/fixtures";
+import { admin, defectA, defectB, defectDetail, demoUser, detections, page, report, technician } from "@/test/fixtures";
 import { rememberSession, renderApp } from "@/test/render";
 import { asleep, failure, server, url } from "@/test/server";
 
@@ -60,7 +60,7 @@ describe("the map page", () => {
     expect(rows[2]).toMatch(/Rail joint.*Monitor/);
 
     await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Open and resolved" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Open and closed" }));
     expect(names(await list(), "button")).toHaveLength(4);
   });
 
@@ -228,6 +228,66 @@ describe("working on a defect", () => {
     await userEvent.click(within(detail).getByRole("link", { name: "File report" }));
     expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("Rail joint check, Line 2");
     expect(screen.getByRole("checkbox", { name: "Mark the joint as resolved" })).toBeChecked();
+  });
+
+  it("corrects a wrong place, and does not ask the server when nothing changed", async () => {
+    const sent = recordPatches();
+    const { container } = as(demoUser, "/map?defect=defect-a");
+    const open = () => screen.findByRole("button", { name: "Correct the place" });
+    const save = () => userEvent.click(screen.getByRole("button", { name: "Save place" }));
+    await userEvent.click(await open());
+    expect(screen.getByRole("heading", { name: "Where is it really?" })).toHaveFocus();
+    expect(screen.getByLabelText("Longitude")).toHaveValue("5.41");
+    await save();
+    expect(await open()).toHaveFocus();
+    expect(sent).toEqual([]);
+
+    await userEvent.click(await open());
+    const latitude = screen.getByLabelText("Latitude");
+    await userEvent.clear(latitude);
+    await userEvent.type(latitude, "136");
+    await save();
+    expect(latitude).toHaveFocus();
+    expect(latitude).toHaveAccessibleDescription("Latitude is a number from -90 to 90.");
+    expect(await axe(container)).toHaveNoViolations();
+    await userEvent.clear(latitude);
+    await userEvent.type(latitude, "35,7");
+    await save();
+    expect(await screen.findByText("Place corrected")).toBeVisible();
+    expect(sent).toEqual([{ location: { lat: 35.7, lng: 5.41, trackId: "Line 1", kmMarker: 280.1 } }]);
+    expect(await open()).toHaveFocus();
+  });
+
+  it("shows in the history where a record was before", async () => {
+    const [found] = defectA.history;
+    const previousLocation = { lat: 34.5, lng: 3.25, trackId: "", kmMarker: null };
+    const moved = { ...found, event: "place" as const, previousLocation, changedBy: "Test Admin" };
+    answerWith(defectDetail({ history: [found, moved] }));
+    as(demoUser, "/map?defect=defect-a");
+    const entry = (await screen.findByText("was 34.50000, 3.25000")).closest("li");
+    expect(entry).toHaveTextContent(/Place corrected.*Test Admin/);
+  });
+
+  it("closes a false alarm without calling it a repair, and can reopen it", async () => {
+    const sent = recordPatches();
+    as(demoUser, "/map?defect=defect-a");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark as false alarm" }));
+    expect(await screen.findByText("Marked as false alarm")).toBeVisible();
+    const detail = screen.getByRole("article", { name: "Squat" });
+    expect(await within(detail).findByRole("button", { name: "Reopen defect" })).toBeVisible();
+    expect(within(detail).getByText("False alarm")).toBeVisible();
+    expect(within(detail).queryByRole("link", { name: "File report" })).not.toBeInTheDocument();
+    expect(sent).toEqual([{ status: "false-alarm" }]);
+  });
+
+  it("says that a person reported it, and draws no box the model did not make", async () => {
+    const healthy = { ...detections.squat, label: "Healthy", displayName: "Healthy rail", kind: "healthy" as const };
+    answerWith(defectDetail({ foundBy: "person", confidence: null, detections: [healthy] }));
+    as(demoUser, "/map?defect=defect-a");
+    expect(await screen.findByText(/Reported by a person. The model did not find it./)).toBeVisible();
+    expect(screen.queryByText(/Model score/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Close-up" })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Rail photo. Squat." })).toHaveAccessibleDescription("");
   });
 
   it("does not offer an admin to delete a sample record", async () => {

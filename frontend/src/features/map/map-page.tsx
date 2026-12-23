@@ -144,7 +144,7 @@ export default function MapPage() {
         <FilterSelect
           label={ui.status.label}
           value={filters.status}
-          options={[...STATUS_OPTIONS, ["all", ui.defects.openAndResolved]]}
+          options={[...STATUS_OPTIONS, ["all", ui.defects.openAndClosed]]}
           onChange={(status) => status && show({ status })}
           className="xl:w-40"
         />

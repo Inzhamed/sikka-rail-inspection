@@ -1,5 +1,5 @@
 import type { RepairStatus } from "@/lib/api/types";
-import { STATUS, STATUSES } from "@/lib/severity";
+import { REPAIR_STEPS, STATUS } from "@/lib/severity";
 import { cn } from "@/lib/utils";
 
 interface StatusTrackProps {
@@ -14,16 +14,18 @@ export function StatusTrack({ status, compact = false, className }: StatusTrackP
   const { label, segments } = STATUS[status];
   return (
     <span className={cn("inline-flex items-center gap-2 whitespace-nowrap", className)}>
-      <span className="flex gap-0.5" aria-hidden="true">
-        {[1, 2, 3].map((segment) => (
-          <span
-            key={segment}
-            data-filled={segment <= segments}
-            className={cn("h-1.5 w-3.5 border border-foreground", segment <= segments && "bg-foreground")}
-          />
-        ))}
-      </span>
-      <span className={cn(compact && "sr-only")}>{label}</span>
+      {segments !== null && (
+        <span className="flex gap-0.5" aria-hidden="true">
+          {[1, 2, 3].map((segment) => (
+            <span
+              key={segment}
+              data-filled={segment <= segments}
+              className={cn("h-1.5 w-3.5 border border-foreground", segment <= segments && "bg-foreground")}
+            />
+          ))}
+        </span>
+      )}
+      <span className={cn(compact && segments !== null && "sr-only")}>{label}</span>
     </span>
   );
 }
@@ -31,10 +33,11 @@ export function StatusTrack({ status, compact = false, className }: StatusTrackP
 /** The same track at full width with every step named, for the detail of one defect. Say the status next to it. */
 export function StatusSteps({ status, className }: Omit<StatusTrackProps, "compact">) {
   const { segments } = STATUS[status];
+  if (segments === null) return null;
   return (
     <div className={className} aria-hidden="true">
       <div className="flex gap-1 text-sm">
-        {STATUSES.slice(1).map((step, index) => (
+        {REPAIR_STEPS.slice(1).map((step, index) => (
           <div key={step} className="flex-1">
             <div
               data-filled={index < segments}

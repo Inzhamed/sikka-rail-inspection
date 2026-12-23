@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEnsureReady } from "@/app/services";
 import { api } from "@/lib/api/endpoints";
-import type { Analysis, DefectLocation, RailCropMode } from "@/lib/api/types";
+import type { Analysis, DefectLocation, MissedType, RailCropMode } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-keys";
 import { fetchSamplePhoto, fetchSamples, type Sample } from "@/lib/stored";
 
@@ -38,6 +38,8 @@ interface SaveFinding {
   finding: Analysis | Sample;
   location: DefectLocation;
   description: string;
+  /** Damage that a person sees and the model did not find. */
+  missedType: MissedType | null;
 }
 
 /** Save a finding as a defect. Safe to repeat: the server returns the defect it already made from the analysis. */
@@ -46,10 +48,10 @@ export function useSaveFinding() {
   const ensureReady = useEnsureReady();
   const run = useRunAnalysis();
   return useMutation({
-    mutationFn: async ({ finding, location, description }: SaveFinding) => {
+    mutationFn: async ({ finding, location, description, missedType }: SaveFinding) => {
       await ensureReady();
       const { id: analysisId } = "photoId" in finding ? finding : await run(finding, "auto");
-      return api.createDefect({ analysisId, location, description, source: "web" });
+      return api.createDefect({ analysisId, location, description, missedType, source: "web" });
     },
     onSuccess: (defect) => {
       queryClient.setQueryData(queryKeys.defect(defect.id), defect);
