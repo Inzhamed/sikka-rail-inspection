@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import type { DefectUpdate } from "@/lib/api/types";
 import { admin, defectA, defectB, defectDetail, demoUser, page, report, technician } from "@/test/fixtures";
 import { rememberSession, renderApp } from "@/test/render";
 import { asleep, failure, server, url } from "@/test/server";
@@ -137,7 +138,7 @@ describe("the map page", () => {
     await userEvent.type(await screen.findByLabelText("Planned for"), "2027-01-15");
     await userEvent.tab();
     expect(await screen.findByText("Repair planned for 15 Jan 2027")).toBeVisible();
-    expect(sent).toEqual({ scheduledFor: "2027-01-15T12:00:00Z" });
+    expect(sent).toEqual({ scheduledFor: "2027-01-15T12:00:00Z", seen: { scheduledFor: null } });
   });
 
   it("names the defect and the consequence before deleting", async () => {
@@ -167,10 +168,11 @@ describe("working on a defect", () => {
     server.use(
       http.get(url("/defects/:id"), () => HttpResponse.json(current)),
       http.patch(url("/defects/:id"), async ({ request }) => {
-        const changes = (await request.json()) as object;
+        const { seen, ...changes } = (await request.json()) as DefectUpdate;
+        expect(Object.keys(seen), "every change says what it replaces").toEqual(Object.keys(changes));
         sent.push(changes);
         await delay(30);
-        current = { ...current, ...changes };
+        current = { ...current, ...(changes as object) };
         return HttpResponse.json(current);
       }),
     );

@@ -153,8 +153,8 @@ re-evaluation.
 
 **2. The rail crop hurts close-ups.** The rail localiser was trained on colour side-view photos.
 On top-down close-ups it crops the wrong strip, turning a correct *Squat* into
-*Squat cluster + Joint*. In `auto` mode only colour images are cropped. The API also accepts
-`always` and `never`.
+*Squat cluster + Joint*. In `auto` mode a photo that already looks like a rail surface is used whole
+(see finding 6). The API also accepts `always` and `never`.
 
 **3. A border around the image matters.** Ultralytics' `val()` pads each 640 px image to a
 672 px canvas for `.pt` models, so the 2025 validation scores were measured with a gray border
@@ -198,6 +198,41 @@ all cores:
 | YOLOv8m INT8 | 37.9 MB | 100 ms | 0.970 / 0.720 |
 | YOLOv8n FP32 (deployed) | 12.3 MB | 35 ms | 0.989 / 0.738 |
 
+**6. The model has to know when it is not looking at a rail.** It names one of its classes in any
+picture, and colour close-ups used to go through the rail crop, which hid damage. `fit_rail_check.py`
+fits a linear check on the mean of the network's deepest layer and stores it in `defects.onnx` as a
+second output. The detections stay identical, bit for bit.
+
+The verdicts of the whole app in automatic mode, on the 184 test photos and altered copies of them
+(`evaluate_app.py`, `results/app-verdicts.json`):
+
+| Copy | Right before | Right now | Damaged rails called healthy, before and now |
+|---|---|---|---|
+| Original | 183 | 183 | 0, 0 |
+| Slight colour cast | 142 | **183** | 16, **0** |
+| Dark | 180 | 180 | 0, 0 |
+| Overexposed | 161 | 161 | 8, 8 |
+| Quarter turn | 179 | 177 | 1, 1 |
+| Noisy | 133 | 131 | 0, 0 |
+| Very blurred | 75 | 75 | 0, 0 |
+
+The colour cast is synthetic. Noise is the weak point: 44 of 79 undamaged photos get a damage box.
+
+How the check treats what it has not seen, leaving out one whole video or one sixth of the other
+pictures at a time (`results/rail-check.json`):
+
+| Pictures | Count | With a finding before | With a finding now | Refused |
+|---|---|---|---|---|
+| No rail: wallpapers, screenshots, street photos | 42 | 21 | **2** | 37 |
+| The ballast beside the rail | 84 | 63 | **11** | 73 |
+| Trackside photos of a rail | 360 | 358 | 357 | 1 |
+| The same, cut to a medium distance | 336 | 289 | 262 | 33 |
+
+The trackside photos are frames of six videos from the 2025 classifier dataset. Their labels use other
+classes, so they show whether a rail is recognised, not whether the damage is right. The number of
+pictures without a rail is small. The design was chosen while looking at these same pictures, so
+expect somewhat worse on new ones.
+
 ## Error analysis
 
 ![Confusion matrices at the served threshold](../docs/model/confusion-matrix.png)
@@ -218,7 +253,7 @@ Counts at the settings the API serves. The bottom row holds extra boxes where no
 - **Small test sets**: 175 and 171 photos, with 26 and 35 joints. The intervals above show how much
   that matters.
 - **Field photos are out of distribution.** Colour side-view photos are adapted (crop, rotate,
-  grayscale) but there is no labelled field set to measure accuracy on them.
+  grayscale) but there is no field set labelled with these classes to measure accuracy on them.
 - The `SSquats` definition is an assumption (see Classes).
 
 ## Reproduce
@@ -236,6 +271,8 @@ python check_onnx_parity.py --weights weights/defects-yolov8n.pt --onnx ../backe
     --images path/to/data/test/images
 python summarize.py && python plot_results.py                              # summary.json and figures
 python export_onnx.py --out ../backend/models                              # rails.onnx + defects.onnx
+python fit_rail_check.py --closeups path/to/data --trackside path/to/frames --other path/to/pictures
+python evaluate_app.py --data path/to/data                                 # results/app-verdicts.json
 pytest tests
 ```
 

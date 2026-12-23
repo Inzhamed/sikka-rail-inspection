@@ -32,15 +32,20 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
 
   const moveTo = (next: RepairStatus) => {
     if (status.isPending) return;
-    status.mutate({ status: next }, { onSuccess: () => toast(statusStep(words, defect.status, next).done) });
+    status.mutate(
+      { status: next, seen: { status: defect.status } },
+      { onSuccess: () => toast(statusStep(words, defect.status, next).done) },
+    );
   };
-  const teamField = useSavedField(defect.assignedTo ?? "", (name) =>
-    team.mutateAsync({ assignedTo: name || null }).then(() => toast(ui.toast.teamChanged(name))),
+  const teamField = useSavedField(defect.assignedTo ?? "", (name, seen) =>
+    team
+      .mutateAsync({ assignedTo: name || null, seen: { assignedTo: seen || null } })
+      .then(() => toast(ui.toast.teamChanged(name))),
   );
-  const dateField = useSavedField(toDay(defect.scheduledFor), (day) => {
+  const dateField = useSavedField(toDay(defect.scheduledFor), (day, seen) => {
     const scheduledFor = fromDay(day);
     return date
-      .mutateAsync({ scheduledFor })
+      .mutateAsync({ scheduledFor, seen: { scheduledFor: fromDay(seen) } })
       .then(() => toast(words.toast.dateChanged(scheduledFor && formatDate(scheduledFor))));
   });
 
@@ -101,7 +106,7 @@ export function DefectWorkflow({ defect }: { defect: DefectDetail }) {
             value={defect.severity}
             onValueChange={(value) =>
               severity.mutate(
-                { severity: value as Severity },
+                { severity: value as Severity, seen: { severity: defect.severity } },
                 { onSuccess: () => toast(ui.toast.severityChanged(MARKS[value as Severity].label)) },
               )
             }

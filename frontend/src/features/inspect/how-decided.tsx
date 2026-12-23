@@ -26,6 +26,7 @@ const MODES: RailCropMode[] = ["auto", "always", "never"];
 function railSentence({ railDetection, rotated }: InspectionResult, usedCrop: RailCropMode): string {
   if (usedCrop === "never") return strings.cropOff;
   if (railDetection === "cropped") return rotated ? ui.inspect.railCroppedAndTurned : ui.inspect.railCropped;
+  if (railDetection === "no_rail") return ui.inspect.noRail;
   return railDetection === "skipped" ? ui.inspect.railSkipped : ui.inspect.railNotFound;
 }
 

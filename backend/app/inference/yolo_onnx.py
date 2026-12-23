@@ -21,6 +21,9 @@ ResizeMode = Literal["letterbox", "stretch"]
 # Offset used to run class-aware NMS in a single pass (same trick as Ultralytics).
 _CLASS_OFFSET = 7680.0
 _LETTERBOX_FILL = (114, 114, 114)
+# Second output of the defect model, written by ml/fit_rail_check.py: above 0, the picture looks
+# like the surface of a rail.
+RAIL_SURFACE = "rail_surface"
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,7 @@ class YoloOnnx:
         height, width = ast.literal_eval(metadata.get("imgsz", "[640, 640]"))
         self.input_size = (int(width), int(height))
         self.input_name = self.session.get_inputs()[0].name
+        self.checks_rail_surface = RAIL_SURFACE in [output.name for output in self.session.get_outputs()]
 
     def predict(
         self,
@@ -73,9 +77,21 @@ class YoloOnnx:
         padding around the image inside the model canvas; see ml/README.md for
         why it measurably helps the defect model.
         """
+        return self._run(image, conf, iou, resize, border, max_det)[0]
+
+    def predict_and_check(
+        self, image: Image.Image, conf: float, iou: float, border: int
+    ) -> tuple[list[Detection], bool]:
+        """Detect objects, and say whether the picture is a rail surface at all (defect model only)."""
+        found, others = self._run(image, conf, iou, "stretch", border, 100)
+        return found, float(others[0].item()) > 0
+
+    def _run(
+        self, image: Image.Image, conf: float, iou: float, resize: ResizeMode, border: int, max_det: int
+    ) -> tuple[list[Detection], list[np.ndarray]]:
         tensor, transform = self._preprocess(image, resize, border)
-        output = self.session.run(None, {self.input_name: tensor})[0]
-        return decode_predictions(output[0], transform, image.size, self.names, conf, iou, max_det)
+        output, *others = self.session.run(None, {self.input_name: tensor})
+        return decode_predictions(output[0], transform, image.size, self.names, conf, iou, max_det), others
 
     def _preprocess(self, image: Image.Image, resize: ResizeMode, border: int) -> tuple[np.ndarray, _Transform]:
         rgb = image.convert("RGB")

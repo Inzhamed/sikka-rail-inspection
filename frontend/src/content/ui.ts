@@ -168,13 +168,14 @@ export const ui = {
     howDecided: "How it decided",
     railCropped: "The rail was found and cropped out of the photo.",
     railCroppedAndTurned: "The rail was found, cropped out and turned upright.",
-    railSkipped: "Grayscale close-up, so the whole photo was used.",
+    railSkipped: "The photo is a close-up of the rail, so all of it was used.",
     railNotFound: "No rail was found, so the whole photo was used.",
+    noRail: "Nothing in this photo looked like the surface of a rail, so the model did not look for damage.",
     timing: (ms: number) => `${Math.round(ms)} ms on the server`,
     cropSetting: "Rail crop",
     cropOptions: {
-      auto: { name: "Automatic", help: "Crops colour photos to the rail. Uses grayscale close-ups whole." },
-      always: { name: "Always", help: "Looks for the rail in every photo." },
+      auto: { name: "Automatic", help: "Uses close-ups whole. Crops other photos to the rail." },
+      always: { name: "Always", help: "Crops every photo, even when it is not sure there is a rail." },
       never: { name: "Never", help: "Uses the whole photo." },
     },
 
@@ -478,6 +479,8 @@ export const ui = {
     },
 
     statusChange: "The status changed since you opened this. Refresh to see the latest version.",
+    changedByColleague:
+      "Someone else changed this while you had it open. You now see the latest version, so check it before you change it again.",
     sampleReadOnly: "Sample records can't be changed. Inspect a photo to save one of your own.",
     tooManyNotes: "This record has reached its limit of notes.",
     tooManyReports: "This record has reached its limit of reports.",

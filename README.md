@@ -70,8 +70,8 @@ flowchart LR
     F --> DB[("MongoDB<br/>photo, thumbnail,<br/>defects, reports")]
 ```
 
-1. **Find the rail.** In colour photos, a first model locates the rail, crops it and turns it upright.
-   Grayscale close-ups skip this step.
+1. **Find the rail.** A close-up of the rail is used whole. In any other photo, a first model locates the
+   rail, crops it and turns it upright. A photo that shows no rail surface gets no result.
 2. **Mark what is on it.** A second model marks squats, squat clusters and joints. A joint is a normal
    part of the track, so the app shows it as "Monitor", not as damage.
 3. **Draw it where it is.** The API returns boxes as fractions of the original photo, so any client can
@@ -116,7 +116,9 @@ The files behind these numbers are in [`ml/results/`](ml/results), and the
 
 - The training and test photos come from the same few sources, and each source mostly shows one kind of
   finding. Expect lower scores on photos from other cameras.
-- There is no labelled set of colour field photos, so accuracy on them is unknown.
+- There is no set of colour field photos labelled with these classes, so accuracy on them is unknown.
+- It can still take another picture for a rail. In our test, 2 of 42 pictures without a rail got a finding, and
+  about 1 in 10 medium-distance rail photos was refused. The person can always ask for a result anyway.
 - Large, faint damage is its hardest case. In the strict test it called 2 of 35 squat clusters healthy.
 - Most of its false alarms are extra squat boxes on marks nobody labelled.
 - The dataset does not define the "squat cluster" label (`SSquats`). The name is our reading of it.

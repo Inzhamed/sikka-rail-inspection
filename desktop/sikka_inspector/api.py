@@ -94,7 +94,7 @@ class Analysis:
     verdict: Verdict
     primary: Detection | None
     detections: tuple[Detection, ...]
-    rail_detection: Literal["cropped", "not_found", "skipped"]
+    rail_detection: Literal["cropped", "not_found", "skipped", "no_rail"]
     rail_box: Box | None
     rotated: bool
     queue_ms: float

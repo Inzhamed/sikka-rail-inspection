@@ -1,0 +1,55 @@
+{
+  "fitted_on": {
+    "closeup": 1000,
+    "wide": 360,
+    "wide altered": 360,
+    "ballast": 84,
+    "medium": 336,
+    "other": 42,
+    "other part": 126
+  },
+  "videos": 6,
+  "held_out": {
+    "other": {
+      "photos": 42,
+      "whole": 2,
+      "crop": 3,
+      "refused": 37,
+      "finding": 2,
+      "finding_before": 21
+    },
+    "wide": {
+      "photos": 360,
+      "whole": 0,
+      "crop": 359,
+      "refused": 1,
+      "finding": 357,
+      "finding_before": 358
+    },
+    "wide altered": {
+      "photos": 360,
+      "whole": 2,
+      "crop": 335,
+      "refused": 23,
+      "finding": 210,
+      "finding_before": 219
+    },
+    "ballast": {
+      "photos": 84,
+      "whole": 0,
+      "crop": 11,
+      "refused": 73,
+      "finding": 11,
+      "finding_before": 63
+    },
+    "medium": {
+      "photos": 336,
+      "whole": 3,
+      "crop": 300,
+      "refused": 33,
+      "finding": 262,
+      "finding_before": 289
+    }
+  },
+  "largest_change_in_detections": 0.0
+}

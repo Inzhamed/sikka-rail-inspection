@@ -98,6 +98,35 @@ describe("the verdict", () => {
   });
 });
 
+describe("a photo without a rail", () => {
+  it("gets no result, says why, and can still be inspected", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(url("/analyses"), async ({ request }) => {
+        const railCrop = (await request.formData()).get("railCrop");
+        sent.push(railCrop);
+        const refused = { verdict: "nothing_found", primary: null, detections: [], railDetection: "no_rail" };
+        return HttpResponse.json({ ...analysis, ...(railCrop === "auto" && refused) }, { status: 201 });
+      }),
+    );
+    const { container } = open("/inspect");
+    await choose(photo());
+    await verdict("No rail surface recognised");
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
+    const details = container.querySelector("details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    expect(await screen.findByText(/the model did not look for damage/)).toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await userEvent.click(screen.getByRole("button", { name: "Look for damage anyway" }));
+    await verdict("Squat found");
+    expect(sent).toEqual(["auto", "always"]);
+    expect(screen.queryByRole("button", { name: "Look for damage anyway" })).not.toBeInTheDocument();
+    expect(screen.getByText(/^Rail crop: Always\./)).toBeVisible();
+  });
+});
+
 describe("the way a rail is cropped", () => {
   const openDetails = async (container: HTMLElement) => {
     await waitFor(() => expect(container.querySelector("details")).not.toBeNull());
@@ -113,7 +142,7 @@ describe("the way a rail is cropped", () => {
     await userEvent.click(screen.getByRole("radio", { name: /Never/ }));
     await userEvent.click(screen.getAllByRole("button", { name: "Inspect the test photo: Rail joint" })[0]);
     expect(await openDetails(container)).toBeChecked();
-    expect(screen.getByText(/Grayscale close-up, so the whole photo was used/)).toBeVisible();
+    expect(screen.getByText(/close-up of the rail, so all of it was used/)).toBeVisible();
     expect(screen.queryByText(/^Rail crop:/)).not.toBeInTheDocument();
   });
 
@@ -124,10 +153,10 @@ describe("the way a rail is cropped", () => {
     await openDetails(container);
     await userEvent.click(screen.getByRole("radio", { name: /Never/ }));
     // Only chosen so far: the result on screen was still made with the automatic crop.
-    expect(screen.getByText(/Grayscale close-up/)).toBeVisible();
+    expect(screen.getByText(/close-up of the rail/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Inspect again" }));
     expect(await screen.findByText(/The rail crop was set to Never, so the whole photo was used/)).toBeVisible();
-    expect(screen.queryByText(/Grayscale close-up/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/close-up of the rail/)).not.toBeInTheDocument();
   });
 });
 

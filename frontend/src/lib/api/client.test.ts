@@ -127,7 +127,7 @@ describe("errorReason", () => {
   it("tells a limit from a record that changed", () => {
     expect(errorReason(http(409, "A defect can have at most 10 notes here"), "addNote")).toMatch(/limit of notes/);
     expect(errorReason(http(409, "A defect cannot go from resolved to scheduled"), "updateDefect")).toMatch(
-      /status changed/,
+      /Someone else changed this/,
     );
   });
 });

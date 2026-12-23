@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useResource, type Resource } from "@/app/resource";
 import { api } from "@/lib/api/endpoints";
+import { isConflict } from "@/lib/api/error";
 import type { DefectDetail, DefectPage, DefectQuery, DefectUpdate } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-keys";
 import type { DemoSnapshot } from "@/lib/stored";
@@ -62,11 +63,15 @@ const defectScope = (id: string) => ({ id: `defect-${id}` });
  * others. Nothing changes on screen until the server agrees.
  */
 export function useUpdateDefect(id: string) {
+  const queryClient = useQueryClient();
   const cacheDefect = useCacheDefect();
   return useMutation({
     scope: defectScope(id),
     mutationFn: (changes: DefectUpdate) => api.updateDefect(id, changes),
     onSuccess: cacheDefect,
+    // A colleague was faster: show what they did, next to the message that says so.
+    onError: (error) =>
+      isConflict(error) ? queryClient.invalidateQueries({ queryKey: queryKeys.defects }) : undefined,
   });
 }
 

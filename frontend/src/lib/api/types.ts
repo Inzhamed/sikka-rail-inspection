@@ -24,7 +24,8 @@ export type RailCropMode = "auto" | "always" | "never";
 export type DefectSummary = Schemas["DefectSummary"];
 export type DefectDetail = Schemas["DefectDetail"];
 export type DefectPage = Schemas["DefectPage"];
-export type DefectUpdate = Schemas["DefectUpdate"];
+/** A change to a defect always says what it replaces, so it can not undo what a colleague just did. */
+export type DefectUpdate = Schemas["DefectUpdate"] & { seen: NonNullable<Schemas["DefectUpdate"]["seen"]> };
 export type DefectCreate = Schemas["DefectCreate"];
 export type DefectLocation = Schemas["Location"];
 export type Severity = DefectSummary["severity"];

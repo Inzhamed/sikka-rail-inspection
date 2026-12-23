@@ -97,7 +97,8 @@
             "enum": [
               "cropped",
               "not_found",
-              "skipped"
+              "skipped",
+              "no_rail"
             ],
             "title": "Raildetection",
             "type": "string"
@@ -374,7 +375,8 @@
             "enum": [
               "cropped",
               "not_found",
-              "skipped"
+              "skipped",
+              "no_rail"
             ],
             "title": "Raildetection",
             "type": "string"
@@ -496,6 +498,71 @@
           "total"
         ],
         "title": "DefectPage",
+        "type": "object"
+      },
+      "DefectSeen": {
+        "description": "The values on the person's screen when they made a change.",
+        "properties": {
+          "assignedTo": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignedto"
+          },
+          "scheduledFor": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduledfor"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "scheduled",
+                  "in-progress",
+                  "resolved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "DefectSeen",
         "type": "object"
       },
       "DefectSummary": {
@@ -661,6 +728,16 @@
               }
             ],
             "title": "Scheduledfor"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefectSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "severity": {
             "anyOf": [

@@ -1,11 +1,11 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from app.db import not_expired, object_id, utcnow
+from app.db import as_utc, not_expired, object_id, utcnow
 from app.defect_classes import CLASS_INFO, Severity, choose_primary
 from app.deps import AppSettings, Db
 from app.images import delete_images, set_image_expiry
@@ -13,6 +13,7 @@ from app.schemas import (
     DefectCreate,
     DefectDetail,
     DefectPage,
+    DefectSeen,
     DefectUpdate,
     ErrorOut,
     NoteCreate,
@@ -68,6 +69,26 @@ def status_change(defect: dict, new_status: str, user: dict) -> tuple[dict, dict
     return (
         {"status": new_status, "resolved_at": now if new_status == "resolved" else None},
         {"history": {"status": new_status, "changed_by": user["name"], "changed_at": now}},
+    )
+
+
+def refuse_unseen_changes(defect: dict, changes: dict, seen: DefectSeen) -> None:
+    """Stop a change made on an old screen from undoing what someone else did in the meantime."""
+
+    def comparable(value: object) -> object:
+        # The planned date is a day, whatever the time stored with it.
+        return as_utc(value).date() if isinstance(value, datetime) else value or None
+
+    for field in seen.model_fields_set & changes.keys():
+        current = comparable(defect.get(field))
+        # Asking for what is already there is harmless: a repeated request, or two people who agree.
+        if current not in (comparable(getattr(seen, field)), comparable(changes[field])):
+            raise just_changed()
+
+
+def just_changed() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT, detail="This defect has just been changed, please reload it"
     )
 
 
@@ -172,31 +193,34 @@ def create_defect(
 def update_defect(defect_id: str, body: DefectUpdate, user: InspectorUser, db: Db) -> DefectDetail:
     defect = find_editable_defect(db, defect_id, user)
 
-    changes = body.model_dump(exclude_unset=True)
+    changes = body.model_dump(exclude_unset=True, exclude={"seen"})
     for required in ("status", "severity", "description"):
         if changes.get(required, "") is None:
             changes.pop(required)
     if "assigned_to" in changes:
         changes["assigned_to"] = changes["assigned_to"] or None
 
+    if body.seen:
+        refuse_unseen_changes(defect, changes, body.seen)
+
+    # Written only if these are still the values that were checked.
+    unchanged = {field: defect.get(field) for field in ("severity", "assigned_to", "scheduled_for") if field in changes}
     update: dict = {"$set": changes}
     if changes.get("status", defect["status"]) != defect["status"]:
         status_fields, update["$push"] = status_change(defect, changes["status"], user)
         changes.update(status_fields)
     if not changes:
         return detail_out(user, defect)
-    return detail_out(user, apply_update(db, defect, update))
+    return detail_out(user, apply_update(db, defect, update, **unchanged))
 
 
-def apply_update(db: Db, defect: dict, update: dict, **conditions: dict) -> dict:
+def apply_update(db: Db, defect: dict, update: dict, **conditions: object) -> dict:
     # Matching on the status that was read means two people cannot both move the same defect.
     updated = db.defects.find_one_and_update(
         {"_id": defect["_id"], "status": defect["status"], **conditions}, update, return_document=ReturnDocument.AFTER
     )
     if updated is None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="This defect has just been changed, please reload it"
-        )
+        raise just_changed()
     return updated
 
 

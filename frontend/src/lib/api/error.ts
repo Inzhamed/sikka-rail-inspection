@@ -61,6 +61,9 @@ export const isTransient = (error: unknown): boolean =>
   error instanceof ApiError &&
   (error.kind === "network" || (error.status !== null && UNAVAILABLE.includes(error.status)));
 
+/** The record is no longer what the person saw when they changed it. */
+export const isConflict = (error: unknown): boolean => error instanceof ApiError && error.status === 409;
+
 export type FailedAction = keyof typeof ui.errors.failed;
 
 const minutesLeft = (error: ApiError) => Math.max(1, Math.ceil((error.secondsLeft() || 60) / 60));
@@ -90,7 +93,7 @@ const SPECIFIC: Partial<Record<FailedAction, Reasons>> = {
   saveJoint: { 404: () => errors.photo.expired, 409: () => errors.photo.nothingToSave },
   updateDefect: {
     403: () => errors.sampleReadOnly,
-    409: (error) => (isLimit(error) ? errors.tooManyStatusChanges : errors.statusChange),
+    409: (error) => (isLimit(error) ? errors.tooManyStatusChanges : errors.changedByColleague),
   },
   addNote: {
     403: () => errors.sampleReadOnly,

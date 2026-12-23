@@ -66,6 +66,11 @@ def result_text(analysis: Analysis) -> ResultText:
 def _rail(analysis: Analysis) -> str:
     if analysis.rail_detection == "skipped":
         return "The whole photo was used, without a rail crop."
+    if analysis.rail_detection == "no_rail":
+        return (
+            "Nothing in the photo looked like the surface of a rail, so the model did not look for damage. "
+            "If this is a rail, set the rail crop to Always and inspect it again."
+        )
     if analysis.rail_detection == "not_found":
         return "No rail was found, so the whole photo was used."
     if analysis.rotated:

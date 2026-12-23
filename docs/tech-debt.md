@@ -13,7 +13,7 @@ What we know is not ideal, and what would make it worth fixing. Priority is (imp
 | 6 | The queue, the rate limits and the last-admin lock live in memory, so only one instance may run | Architecture | 2 | 2 | 3 | 12 | One instance is not enough |
 | 7 | The meaning of `SSquats` is our reading, not CDTA's. The name and severity "Squat cluster" depend on it | Documentation | 3 | 3 | 4 | 12 | Someone at CDTA confirms it |
 | 8 | React 18, Tailwind 3 and react-leaflet 4 are one major version behind, Vite 6 is two | Dependency | 2 | 2 | 4 | 8 | One of them stops getting fixes |
-| 9 | No labelled colour field photos, so the step that finds the rail has no score | Data | 4 | 3 | 5 | 7 | There is a new set of photos to label |
+| 9 | No colour field photos labelled with our classes, so damage found in them has no score | Data | 4 | 3 | 5 | 7 | There is a new set of photos to label |
 
 ## Order
 

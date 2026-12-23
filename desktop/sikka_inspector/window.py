@@ -39,7 +39,7 @@ from sikka_inspector.wording import finding_text, job_text, result_text, saved_t
 CROP_MODES = [("Automatic", "auto"), ("Always", "always"), ("Never", "never")]
 # Lines the form up with the result, which has a 2 px focus border around its 8 px margin.
 SIDE_MARGIN = 10
-CROP_HELP = "Automatic crops colour photos to the rail and uses grayscale close-ups whole."
+CROP_HELP = "Automatic uses close-ups whole and crops other photos to the rail."
 
 
 class ResultPanel(QFrame):

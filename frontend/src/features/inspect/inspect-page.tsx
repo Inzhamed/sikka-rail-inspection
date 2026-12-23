@@ -160,6 +160,16 @@ export default function InspectPage() {
                   />
                 </div>
               )}
+              {/* The check that recognises a rail is sometimes wrong, and the person has seen the track. */}
+              {live?.analysis.railDetection === "no_rail" && !analysis.isPending && (
+                <div className="mt-4">
+                  <PhotoNote
+                    text={strings.noRail}
+                    action={strings.noRailAction}
+                    onAction={() => inspectAgain("always")}
+                  />
+                </div>
+              )}
               {!result && !analysis.isPending && (
                 <div className="hidden lg:block">
                   <KnownClasses />

@@ -19,7 +19,8 @@ RepairStatus = Literal["pending", "scheduled", "in-progress", "resolved"]
 Source = Literal["web", "desktop", "seed"]
 # "joint" is not damage: a rail joint is a normal part of the track that needs regular checks.
 Verdict = Literal["damage", "joint", "healthy", "nothing_found"]
-RailDetection = Literal["cropped", "not_found", "skipped"]
+# "no_rail": automatic mode saw no rail surface in the photo, so it did not look for damage.
+RailDetection = Literal["cropped", "not_found", "skipped", "no_rail"]
 
 # x1, y1, x2, y2 as fractions (0 to 1) of the stored photo, whatever its size or orientation.
 Unit = Annotated[float, Field(ge=0, le=1)]
@@ -178,7 +179,18 @@ class DefectCreate(ApiModel):
     source: Literal["web", "desktop"] = "web"
 
 
+class DefectSeen(ApiModel):
+    """The values on the person's screen when they made a change."""
+
+    status: RepairStatus | None = None
+    severity: Severity | None = None
+    assigned_to: str | None = Field(None, max_length=80)
+    scheduled_for: UtcDatetime | None = None
+
+
 class DefectUpdate(ApiModel):
+    # When a value given here is no longer the current one, someone else changed it: the update is a 409.
+    seen: DefectSeen | None = None
     status: RepairStatus | None = None
     severity: Severity | None = None
     assigned_to: Trimmed | None = Field(None, max_length=80)

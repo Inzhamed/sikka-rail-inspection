@@ -17,6 +17,12 @@ def test_verdicts():
     assert text_for(verdict="nothing_found").title == "No rail surface recognised"
 
 
+def test_a_photo_that_was_not_inspected_says_why_and_what_to_do():
+    how = text_for(verdict="nothing_found", railDetection="no_rail").how
+    assert "did not look for damage" in how
+    assert "set the rail crop to Always" in how
+
+
 def test_time_in_the_queue_is_told_apart():
     timings = {"queue": 2400.0, "rail": 0, "defects": 0, "total": 2500.0}
     assert "100 ms on the server, after 2.4 s behind other photos" in text_for(SQUAT, timingsMs=timings).how

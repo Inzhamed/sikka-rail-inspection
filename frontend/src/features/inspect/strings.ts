@@ -24,6 +24,8 @@ export const strings = {
     return `${ui.inspect.cropSetting}: ${name}. ${help}`;
   },
   cropOff: `The rail crop was set to ${ui.inspect.cropOptions.never.name}, so the whole photo was used.`,
+  noRail: "Is this a rail? You can ask the model to look anyway. Check its answer against the photo.",
+  noRailAction: "Look for damage anyway",
   cropAutomatic: "Inspect with automatic crop",
   cropNext: "Choose another one and inspect again. It applies to this photo only.",
 

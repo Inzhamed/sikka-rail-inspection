@@ -230,6 +230,42 @@ def test_status_follows_the_allowed_steps(client, tech_headers, path, allowed):
     assert len(defect["history"]) == 1 + len(path) - (not allowed)
 
 
+@pytest.mark.parametrize(
+    ("colleague", "mine", "seen"),
+    [
+        ({"status": "in-progress"}, {"status": "scheduled"}, {"status": "pending"}),
+        ({"severity": "critical"}, {"severity": "low"}, {"severity": "high"}),
+        ({"assignedTo": "Team A"}, {"assignedTo": "Team B"}, {"assignedTo": None}),
+        ({"scheduledFor": "2027-01-05T12:00:00Z"}, {"scheduledFor": "2027-02-01T12:00:00Z"}, {"scheduledFor": None}),
+    ],
+)
+def test_a_change_made_on_an_old_screen_does_not_undo_a_colleagues(
+    client, tech_headers, admin_headers, colleague, mine, seen
+):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    after_colleague = client.patch(url, headers=admin_headers, json=colleague).json()
+
+    refused = client.patch(url, headers=tech_headers, json={**mine, "seen": seen})
+    assert refused.status_code == 409
+    assert client.get(url, headers=tech_headers).json() == after_colleague
+
+    now = {field: after_colleague[field] for field in seen}
+    assert client.patch(url, headers=tech_headers, json={**mine, "seen": now}).status_code == 200
+
+
+def test_changes_that_do_not_collide_are_accepted(client, tech_headers, admin_headers):
+    url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
+    client.patch(url, headers=admin_headers, json={"status": "scheduled", "scheduledFor": "2027-01-05T08:30:00Z"})
+
+    # Another field, the same wish, and the same day at another time.
+    for change, seen in (
+        ({"assignedTo": "Team B"}, {"assignedTo": None, "status": "pending"}),
+        ({"status": "scheduled"}, {"status": "pending"}),
+        ({"scheduledFor": "2027-01-09T12:00:00Z"}, {"scheduledFor": "2027-01-05T12:00:00Z"}),
+    ):
+        assert client.patch(url, headers=tech_headers, json={**change, "seen": seen}).status_code == 200
+
+
 def test_repeating_the_current_status_changes_nothing(client, tech_headers):
     url = f"/api/defects/{save_defect(client, tech_headers)['id']}"
     updated = client.patch(url, headers=tech_headers, json={"status": "pending", "assignedTo": " Team B "}).json()

@@ -86,6 +86,63 @@ describe("a defect", () => {
     await waitFor(() => expect(status()).toBe("scheduled"));
   });
 
+  describe("that a colleague changed in the meantime", () => {
+    /** The server's side of it: refuses a change when what the person saw is not what it has. */
+    const colleagueChanges = (changes: object) => {
+      let current = defectDetail();
+      const received: DefectUpdate[] = [];
+      server.use(
+        http.get(url("/defects/defect-a"), () => HttpResponse.json(current)),
+        http.patch(url("/defects/defect-a"), async ({ request }) => {
+          const { seen, ...wanted } = (await request.json()) as DefectUpdate;
+          received.push({ seen, ...wanted });
+          const isOld = Object.entries(seen).some(([key, value]) => current[key as keyof typeof current] !== value);
+          if (isOld) return failure(409, "This defect has just been changed, please reload it");
+          current = { ...current, ...(wanted as object) };
+          return HttpResponse.json(current);
+        }),
+      );
+      return { received, happen: () => (current = { ...current, ...changes }), now: () => current };
+    };
+    const notice = () => screen.findByText(/Someone else changed this while you had it open/);
+
+    it("keeps their status, and shows it", async () => {
+      const colleague = colleagueChanges({ status: "in-progress" });
+      asDemo("/map?defect=defect-a");
+      const schedule = await screen.findByRole("button", { name: "Schedule repair" });
+      colleague.happen();
+      await userEvent.click(schedule);
+      expect(await notice()).toBeVisible();
+      expect(colleague.received).toEqual([{ status: "scheduled", seen: { status: "pending" } }]);
+      expect(colleague.now().status).toBe("in-progress");
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Schedule repair" })).not.toBeInTheDocument());
+    });
+
+    it("keeps their team, also when the panel is closed afterwards", async () => {
+      const colleague = colleagueChanges({ assignedTo: "Team A" });
+      asDemo("/map?defect=defect-a");
+      const team = within(await panel("Squat")).getByRole("textbox", { name: "Team" });
+      await userEvent.type(team, "Team B");
+      colleague.happen();
+      await userEvent.tab();
+      expect(await notice()).toBeVisible();
+      await waitFor(() => expect(team).toHaveValue("Team A"));
+      await userEvent.click(within(await panel("Squat")).getByRole("button", { name: "Close" }));
+      expect(colleague.received).toHaveLength(1);
+      expect(colleague.now().assignedTo).toBe("Team A");
+    });
+
+    it("lets the same person change the team twice", async () => {
+      const colleague = colleagueChanges({});
+      asDemo("/map?defect=defect-a");
+      const team = within(await panel("Squat")).getByRole("textbox", { name: "Team" });
+      await userEvent.type(team, "Team B{Enter}");
+      await userEvent.type(team, "2{Enter}");
+      await waitFor(() => expect(colleague.now().assignedTo).toBe("Team B2"));
+      expect(colleague.received.map(({ seen }) => seen)).toEqual([{ assignedTo: null }, { assignedTo: "Team B" }]);
+    });
+  });
+
   it("that no longer exists says so and leads back to the list", async () => {
     asDemo("/map?defect=gone");
     expect(await screen.findByText(/This defect did not load. This page or record doesn't exist/)).toBeVisible();

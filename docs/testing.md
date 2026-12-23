@@ -44,6 +44,7 @@ The version of `@playwright/test` is fixed, because every version brings its own
 | --- | --- |
 | `repair` | From the landing page to a saved finding, a scheduled repair, a report and its printed page |
 | `sleeping-server` | Everything a visitor can do while the API is away, then the switch to live data |
+| `two-people` | Two technicians with the same defect open: the slower one is told, and undoes nothing |
 | `own-photo` | Two files that cannot work, then a colour photo, then saving it |
 | `isolation` | A second visitor does not see the first one's record, in the list or by its address |
 | `staff` | Users, deleting a defect, a new password that ends the session |

@@ -342,7 +342,7 @@ export interface components {
              * Raildetection
              * @enum {string}
              */
-            railDetection: "cropped" | "not_found" | "skipped";
+            railDetection: "cropped" | "not_found" | "skipped" | "no_rail";
             /** Rotated */
             rotated: boolean;
             /** Thumbnailid */
@@ -442,7 +442,7 @@ export interface components {
              * Raildetection
              * @enum {string}
              */
-            railDetection: "cropped" | "not_found" | "skipped";
+            railDetection: "cropped" | "not_found" | "skipped" | "no_rail";
             /** Resolvedat */
             resolvedAt: string | null;
             /** Rotated */
@@ -475,6 +475,20 @@ export interface components {
             items: components["schemas"]["DefectSummary"][];
             /** Total */
             total: number;
+        };
+        /**
+         * DefectSeen
+         * @description The values on the person's screen when they made a change.
+         */
+        DefectSeen: {
+            /** Assignedto */
+            assignedTo?: string | null;
+            /** Scheduledfor */
+            scheduledFor?: string | null;
+            /** Severity */
+            severity?: ("low" | "medium" | "high" | "critical") | null;
+            /** Status */
+            status?: ("pending" | "scheduled" | "in-progress" | "resolved") | null;
         };
         /**
          * DefectSummary
@@ -536,6 +550,7 @@ export interface components {
             description?: string | null;
             /** Scheduledfor */
             scheduledFor?: string | null;
+            seen?: components["schemas"]["DefectSeen"] | null;
             /** Severity */
             severity?: ("low" | "medium" | "high" | "critical") | null;
             /** Status */

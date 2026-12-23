@@ -40,7 +40,7 @@ start of the name, so two runs can share a server.
 3. **Wait in line.** `inference/queue.py` runs one inspection at a time in one worker thread. Eight
    more may wait; after that the answer is a 503. Waiting photos over 1 MB stay on disk. A photo whose
    sender has left is dropped from the line.
-4. **Inspect.** `inference/pipeline.py` crops colour photos to the rail, turns the crop upright and
+4. **Inspect.** `inference/pipeline.py` uses close-ups whole and crops other photos to the rail, turns the crop upright and
    runs the defect model. `inference/geometry.py` maps every box back to the photo.
 5. **Store.** One photo (longest side 1280 px, at most 300 KB) and one thumbnail (320 px, at most
    30 KB). Only pixels are kept: location, camera data, comments and colour profile are all dropped.
@@ -162,6 +162,10 @@ is `{"detail": "one sentence"}`. 429, and 503 when busy or starting, carry `Retr
 
 Status moves: pending to scheduled, in-progress or resolved; scheduled to pending, in-progress or
 resolved; in-progress to scheduled or resolved; resolved back to pending. Anything else is a 409.
+
+A `PATCH` can carry `seen`, the values that were on the person's screen, for example
+`{"status": "scheduled", "seen": {"status": "pending"}}`. If a colleague has changed that value in the
+meantime, the answer is a 409 and nothing is overwritten. The website always sends it.
 
 A new password or role ends all open sessions of that account, including the one that made the change.
 
