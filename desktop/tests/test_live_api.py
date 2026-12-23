@@ -1,11 +1,12 @@
 """Integration test against a running API: set SIKKA_TEST_SERVER=http://localhost:8000/api to enable."""
 
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from sikka_inspector.api import ApiError, Place, ServerUnreachable, Session, SikkaClient
-from sikka_inspector.photo_file import open_photo
+from sikka_inspector.photo_file import decode, open_photo
 
 SERVER = os.environ.get("SIKKA_TEST_SERVER")
 SAMPLES = Path(__file__).resolve().parents[2] / "frontend" / "public" / "samples"
@@ -33,6 +34,29 @@ def test_demo_inspect_and_save_twice(client):
     defect = client.save_defect(analysis.id, place, "desktop integration test")
     assert (defect.source, defect.is_demo, defect.place) == ("desktop", True, place)
     assert client.save_defect(analysis.id, Place(1, 1)) == defect
+
+
+def test_missed_damage_and_corrections(client):
+    analysis = client.inspect(open_photo(SAMPLES / "healthy-1.jpg")[0])
+    taken = datetime(2026, 12, 20, 13, 5, tzinfo=UTC)
+    saved = client.save_defect(analysis.id, Place(36.75, 3.06, "DZ-TEST"), missed=("Squats",), taken_at=taken)
+    assert (saved.name, saved.confidence, saved.photo_taken_at) == ("Squat", None, taken)
+
+    assert saved.id in [item.id for item in client.records().items if item.can_edit]
+    record = client.record(saved.id)
+    assert record.detection is None
+    assert decode(client.image(record.photo_id))[0] == "image/jpeg"
+
+    moved = client.correct(saved, place=Place(35.7, -0.64), severity="critical").defect
+    assert (moved.place, moved.severity) == (Place(35.7, -0.64), "critical")
+    with pytest.raises(ApiError) as caught:
+        client.correct(saved, place=Place(1, 1))
+    assert caught.value.status == 409, "what this screen shows is out of date"
+
+    assert client.correct(moved, status="false-alarm").defect.is_closed
+    reopened = client.correct(client.record(saved.id).defect, status="pending")
+    assert reopened.defect.status == "pending"
+    assert {change.event for change in reopened.history} == {"status", "place", "severity"}
 
 
 def test_joint_and_healthy(client):

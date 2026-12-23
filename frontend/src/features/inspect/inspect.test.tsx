@@ -147,6 +147,7 @@ describe("damage the model missed", () => {
   });
 
   it("is saved beside a joint, or instead of it", async () => {
+    const saved = answerSave();
     open("/inspect?sample=joint-1");
     await screen.findByRole("button", { name: "Save joint" });
     await userEvent.click(await report());
@@ -157,8 +158,10 @@ describe("damage the model missed", () => {
     expect(screen.getByRole("button", { name: "Save defect" })).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Nothing was missed" }));
-    // The joint was taken out by hand, so it does not come back on its own.
-    expect(screen.queryByRole("checkbox", { name: /small depression/ })).not.toBeInTheDocument();
+    // Nothing is left to choose, so the joint is saved as if nothing had happened.
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save joint" }));
+    await waitFor(() => expect(saved).toMatchObject([{ detections: [0], missed: [] }]));
   });
 
   it("can be reported beside damage the model found", async () => {

@@ -27,4 +27,4 @@ Leaving Inspect before saving, with the back button or a link, lost the photo, i
 - PNG and WebP photos are not read. Cameras write JPEG.
 - The place is as good as the phone's GPS, and is not moved to the nearest line.
 - One inspection is kept, not a list. The next photo replaces it.
-- The desktop tool does not read the photo's place and date yet.
+- The desktop tool reads the place and date by the same rules, with its own code. A change to the rules has to be made in both. It has no map to check the place on, and does not keep an unsaved inspection when it is closed.

@@ -2,24 +2,46 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sikka_inspector.api import (
     Analysis,
     ApiError,
     Box,
+    Change,
     Defect,
     Detection,
+    MissedType,
     NotSikka,
     PhotoProblem,
+    Place,
+    Record,
     ServerTooSlow,
     ServerUnreachable,
     Severity,
+    Status,
 )
 from sikka_inspector.jobs import Failure, JobRunner, Kind, Waiting
+from sikka_inspector.place import show_moment, show_number
 
 # "low" is only used for joints, which are not damage.
 SEVERITY: dict[Severity, str] = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Monitor"}
+STATUS: dict[Status, str] = {
+    "pending": "Pending",
+    "scheduled": "Scheduled",
+    "in-progress": "In progress",
+    "resolved": "Resolved",
+    "false-alarm": "False alarm",
+}
+# What a person can report when the model missed it, and what it looks like.
+MISSED: dict[MissedType, tuple[str, str]] = {
+    "Squats": (
+        "Squat",
+        "A small depression in the running surface, caused by repeated wheel contact. It can grow into a crack.",
+    ),
+    "SSquats": ("Squat cluster", "Squat damage spread over a large part of the running surface."),
+}
 
 OFFLINE = "No connection to the server. Check your connection and retry."
 STARTING = "The server is not answering yet. It may be starting, which can take a minute."
@@ -57,7 +79,7 @@ def result_text(analysis: Analysis) -> ResultText:
         "joint": ("Rail joint found", "Joints are a normal part of the track. Check it regularly."),
         "healthy": (
             "No damage found in this photo",
-            "There is nothing to save. The model can miss damage, so trust your eyes if you see some.",
+            "The model can miss damage, so look at the photo yourself.",
         ),
         "nothing_found": ("No rail surface recognised", "Take the photo from above, closer to the rail head."),
     }[analysis.verdict]
@@ -140,8 +162,8 @@ def same_spot(box: Box, other: Box) -> bool:
     return width > 0 and height > 0 and width * height >= smaller / 2
 
 
-def describe_findings(analysis: Analysis) -> str:
-    return " ".join(f"{finding_text(d)}, in {describe_position(d.box)}." for d in analysis.detections)
+def describe_findings(detections: Sequence[Detection]) -> str:
+    return " ".join(f"{finding_text(d)}, in {describe_position(d.box)}." for d in detections)
 
 
 def saved_text(defect: Defect) -> str:
@@ -149,11 +171,99 @@ def saved_text(defect: Defect) -> str:
     noun = "Joint" if defect.kind == "joint" else "Defect"
     if defect.from_photo > 1:
         noun = plural(defect.from_photo, "finding")
+    them = "them" if defect.from_photo > 1 else "it"
     place = f"{defect.place.lat:.5f}, {defect.place.lng:.5f}"
     if defect.place.track:
         place += f", line {defect.place.track}"
     demo = " Demo records are kept for a limited time." if defect.is_demo else ""
-    return f"{noun} saved at {place}.{demo}"
+    return f"{noun} saved at {place}. To correct {them}, open Records.{demo}"
+
+
+# --- saved records ---------------------------------------------------------------------------
+
+NO_RECORDS = "There is nothing to correct yet. What you save appears here."
+NO_MATCH = "No record matches."
+CHOOSE_RECORD = "Choose a record to see it and correct it."
+PHOTO_GONE = "The photo is no longer on the server."
+CHANGED_BY_SOMEONE = (
+    "The change was not saved. Someone else changed this record while you had it open. "
+    "You now see the latest version, so check it before you change it again."
+)
+
+
+def place_text(place: Place) -> str:
+    parts = [
+        f"line {place.track}" if place.track else "",
+        f"km {show_number(place.km)}" if place.km is not None else "",
+    ]
+    return ", ".join([*filter(None, parts), f"{place.lat:.5f}, {place.lng:.5f}"])
+
+
+def item_text(defect: Defect) -> str:
+    """One record in the list, in two lines."""
+    where = f"Line {defect.place.track}" if defect.place.track else f"{defect.place.lat:.5f}, {defect.place.lng:.5f}"
+    return f"{defect.name}, {STATUS[defect.status].lower()}\n{where}, {show_moment(defect.saved_at)[:10]}"
+
+
+def matches(defect: Defect, search: str) -> bool:
+    text = f"{item_text(defect)} {place_text(defect.place)} {SEVERITY[defect.severity]} {defect.saved_by}".casefold()
+    return all(word in text for word in search.casefold().split())
+
+
+def record_text(record: Record) -> str:
+    """Who found it, when, and what was written about it."""
+    defect = record.defect
+    lines = [
+        "Reported by a person. The model did not find it."
+        if defect.confidence is None
+        else f"Model score {percent(defect.confidence)}.",
+        f"Saved {show_moment(defect.saved_at)} by {defect.saved_by}.",
+    ]
+    if defect.photo_taken_at:
+        lines.append(f"Photo taken {show_moment(defect.photo_taken_at)}.")
+    if record.note:
+        lines.append(f"Note: {record.note}")
+    return "\n".join(lines)
+
+
+def change_text(change: Change) -> str:
+    if change.event == "status":
+        what = STATUS[change.status]
+    elif change.event == "place":
+        what = "Place corrected" + (f", was {place_text(change.old_place)}" if change.old_place else "")
+    else:
+        name, nothing = {
+            "severity": ("Severity", ""),
+            "team": ("Team", "no team"),
+            "date": ("Planned date", "no date"),
+        }[change.event]
+
+        def say(value: str | None) -> str:
+            if not value:
+                return nothing
+            if change.event == "severity":
+                return SEVERITY[value]
+            return value[:10] if change.event == "date" else value
+
+        what = f"{name} changed from {say(change.old)} to {say(change.new)}"
+    return f"{what}\n{change.by}, {show_moment(change.at)}"
+
+
+def corrected_text(old: Defect, new: Defect) -> str:
+    noun = "Joint" if new.kind == "joint" else "Defect"
+    if old.status != new.status:
+        return "Marked as false alarm." if new.status == "false-alarm" else f"{noun} reopened."
+    changes = []
+    if old.place != new.place:
+        changes.append(f"Place corrected to {place_text(new.place)}.")
+    if old.severity != new.severity:
+        changes.append(f"Severity changed to {SEVERITY[new.severity]}.")
+    return " ".join(changes)
+
+
+def is_limit(error: ApiError) -> bool:
+    """The server uses 409 for a limit that is reached and for a record that changed. Only its text tells them apart."""
+    return error.status == 409 and "too many" in error.detail.lower()
 
 
 # --- progress and errors ------------------------------------------------------------------
@@ -164,6 +274,9 @@ _BUSY = {
     Kind.START_DEMO: "Starting the demo",
     Kind.INSPECT: "Inspecting the photo",
     Kind.SAVE: "Saving",
+    Kind.LIST_RECORDS: "Loading the records",
+    Kind.OPEN_RECORD: "Loading the record",
+    Kind.CORRECT: "Saving the change",
 }
 _NEXT = {
     Kind.CONNECT: "",
@@ -171,6 +284,9 @@ _NEXT = {
     Kind.START_DEMO: " The demo opens as soon as it is ready.",
     Kind.INSPECT: " Your photo is next and will be inspected as soon as it is ready.",
     Kind.SAVE: " This finding will be saved as soon as it is ready.",
+    Kind.LIST_RECORDS: " The records will load as soon as it is ready.",
+    Kind.OPEN_RECORD: " The record will load as soon as it is ready.",
+    Kind.CORRECT: " The change will be saved as soon as it is ready.",
 }
 _FAILED = {
     Kind.CONNECT: "",
@@ -178,6 +294,9 @@ _FAILED = {
     Kind.START_DEMO: "The demo did not start. ",
     Kind.INSPECT: "The photo was not inspected. ",
     Kind.SAVE: "The finding was not saved. ",
+    Kind.LIST_RECORDS: "The records did not load. ",
+    Kind.OPEN_RECORD: "This record did not load. ",
+    Kind.CORRECT: "The change was not saved. ",
 }
 
 
@@ -216,6 +335,10 @@ def _reason(kind: Kind, error: ApiError, seconds_left: int) -> str:
             return "The demo is switched off on this server."
         case Kind.SAVE, 404:
             return "This result is too old to save. Inspect the photo again, it is still here."
+        case ((Kind.OPEN_RECORD | Kind.CORRECT), 404):
+            return "It has been deleted."
+        case Kind.CORRECT, 409 if is_limit(error):
+            return "This record has reached its limit of changes."
         case _, 401:
             return "Sign in to continue."
         case _, 413:

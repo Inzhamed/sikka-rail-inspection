@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from datetime import UTC, datetime
 
 from sikka_inspector.api import Place
+from sikka_inspector.photo_origin import OLDEST_PHOTO, is_possible
 
 MAX_TRACK = 40
 MAX_NOTE = 2000
 MAX_KM = 10_000
+
+WRONG_MOMENT = "Write the date and time like 2026-12-20 14:05, not in the future, or leave it empty."
 
 _SIGN = r"[+-]?"
 _POINT = rf"{_SIGN}\d{{1,3}}(?:\.\d+)?"
@@ -62,3 +66,32 @@ def read_place(fields: Mapping[str, str]) -> tuple[Place | None, dict[str, str]]
     if errors:
         return None, errors
     return Place(lat, lng, track, km), {}
+
+
+def show_number(value: float) -> str:
+    """Without an exponent, which the form would not read back."""
+    text = f"{value:.10f}".rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def show_moment(moment: datetime) -> str:
+    """The time here, in the form that `read_moment` reads."""
+    return f"{moment.astimezone():%Y-%m-%d %H:%M}"
+
+
+def read_moment(text: str, now: datetime | None = None) -> datetime | None:
+    """When the photo was taken, or None for an empty text. Raises ValueError for anything else."""
+    text = " ".join(text.split())
+    if not text:
+        return None
+    if not re.fullmatch(r"\d{4}-\d\d?-\d\d? \d\d?:\d\d", text, re.ASCII):
+        raise ValueError(WRONG_MOMENT)
+    try:
+        typed = datetime.strptime(text, "%Y-%m-%d %H:%M")
+        # Windows cannot place moments long before or after now in a time zone.
+        moment = typed.astimezone(UTC) if OLDEST_PHOTO.year <= typed.year < 3000 else None
+    except (ValueError, OSError, OverflowError) as error:
+        raise ValueError(WRONG_MOMENT) from error
+    if moment is None or not is_possible(moment, now or datetime.now(UTC)):
+        raise ValueError(WRONG_MOMENT)
+    return moment

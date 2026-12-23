@@ -18,7 +18,10 @@ import httpx
 DEFAULT_SERVER = "http://localhost:8000/api"
 
 Severity = Literal["low", "medium", "high", "critical"]
+Status = Literal["pending", "scheduled", "in-progress", "resolved", "false-alarm"]
 Verdict = Literal["damage", "joint", "healthy", "nothing_found"]
+# The damage a person can report when the model missed it.
+MissedType = Literal["Squats", "SSquats"]
 PhotoProblem = Literal["noisy", "blurred", "dark", "overexposed"]
 Box = tuple[float, float, float, float]
 T = TypeVar("T")
@@ -28,6 +31,9 @@ T = TypeVar("T")
 SLOW = httpx.Timeout(20, read=150, write=60)
 NORMAL = httpx.Timeout(20, read=75)
 QUICK = httpx.Timeout(5)
+
+# The most the server lists at once.
+LIST_SIZE = 500
 
 
 class ApiError(Exception):
@@ -71,6 +77,13 @@ class Place:
     lng: float
     track: str = ""
     km: float | None = None
+
+    @classmethod
+    def from_json(cls, data: dict) -> Place:
+        return cls(data["lat"], data["lng"], data["trackId"], data["kmMarker"])
+
+    def to_json(self) -> dict:
+        return {"lat": self.lat, "lng": self.lng, "trackId": self.track, "kmMarker": self.km}
 
 
 @dataclass(frozen=True)
@@ -123,30 +136,119 @@ class Analysis:
     def can_be_saved(self) -> bool:
         return self.verdict in ("damage", "joint")
 
+    @property
+    def shows_a_rail(self) -> bool:
+        """Damage that the model missed can only be on a rail."""
+        return self.rail_detection != "no_rail"
+
 
 @dataclass(frozen=True)
 class Defect:
+    """A saved record, as it is in a list."""
+
     id: str
     name: str
     kind: Literal["damage", "joint", "healthy"]
     source: str
     is_demo: bool
+    severity: Severity
+    status: Status
     place: Place
+    # The model's score, or None when a person reported damage the model missed.
+    confidence: float | None
+    saved_at: datetime
+    photo_taken_at: datetime | None
+    saved_by: str
+    can_edit: bool
     # How many records this photo gave, this one included.
     from_photo: int = 1
 
     @classmethod
     def from_json(cls, data: dict) -> Defect:
-        location = data["location"]
+        taken = data["photoTakenAt"]
         return cls(
             id=data["id"],
             name=data["displayName"],
             kind=data["kind"],
             source=data["source"],
             is_demo=data["isDemo"],
-            place=Place(location["lat"], location["lng"], location["trackId"], location["kmMarker"]),
-            from_photo=1 + len(data.get("samePhoto", ())),  # an older server saves one for each photo
+            severity=data["severity"],
+            status=data["status"],
+            place=Place.from_json(data["location"]),
+            confidence=data["confidence"],
+            saved_at=datetime.fromisoformat(data["detectedAt"]),
+            photo_taken_at=datetime.fromisoformat(taken) if taken else None,
+            saved_by=data["createdBy"],
+            can_edit=data["canEdit"],
+            from_photo=1 + len(data.get("samePhoto", ())),  # not in lists
         )
+
+    @property
+    def is_closed(self) -> bool:
+        return self.status in ("resolved", "false-alarm")
+
+
+@dataclass(frozen=True)
+class Change:
+    """One line of the history of a record."""
+
+    event: Literal["status", "place", "severity", "team", "date"]
+    status: Status
+    old_place: Place | None
+    old: str | None
+    new: str | None
+    by: str
+    at: datetime
+
+    @classmethod
+    def from_json(cls, data: dict) -> Change:
+        old_place = data["previousLocation"]
+        return cls(
+            event=data["event"],
+            status=data["status"],
+            old_place=Place.from_json(old_place) if old_place else None,
+            old=data["previousValue"],
+            new=data["newValue"],
+            by=data["changedBy"],
+            at=datetime.fromisoformat(data["changedAt"]),
+        )
+
+
+@dataclass(frozen=True)
+class Record:
+    """Everything the app shows about one saved record."""
+
+    defect: Defect
+    photo_id: str
+    # What the record is about, or None when the model has no box for it.
+    detection: Detection | None
+    note: str
+    history: tuple[Change, ...]
+
+    @classmethod
+    def from_json(cls, data: dict) -> Record:
+        index = data["detectionIndex"]
+        # People can change the severity, and the photo must not go on showing what the model thought.
+        found = None if index is None else {**data["detections"][index], "severity": data["severity"]}
+        return cls(
+            defect=Defect.from_json(data),
+            photo_id=data["photoId"],
+            detection=Detection.from_json(found) if found else None,
+            note=data["description"],
+            history=tuple(Change.from_json(entry) for entry in data["history"]),
+        )
+
+
+@dataclass(frozen=True)
+class RecordList:
+    """The newest records, and how many there are in all."""
+
+    items: tuple[Defect, ...]
+    total: int
+
+    @classmethod
+    def from_json(cls, data: dict) -> RecordList:
+        return cls(tuple(Defect.from_json(item) for item in data["items"]), data["total"])
 
 
 @dataclass(frozen=True)
@@ -249,19 +351,57 @@ class SikkaClient:
         response = self._request("POST", "/analyses", files=files, data={"railCrop": rail_crop}, timeout=SLOW)
         return _read(Analysis.from_json, response)
 
-    def save_defect(self, analysis_id: str, place: Place, note: str = "", findings: Sequence[int] = ()) -> Defect:
-        """Save findings by their position in the analysis, or the main one. The answer is the most urgent one.
+    def save_defect(
+        self,
+        analysis_id: str,
+        place: Place,
+        note: str = "",
+        findings: Sequence[int] = (),
+        missed: Sequence[MissedType] = (),
+        taken_at: datetime | None = None,
+    ) -> Defect:
+        """Save findings by their position in the analysis, and damage the model missed. Neither: the main finding.
+
+        The answer is the most urgent one.
 
         Safe to repeat: what the server already made from this analysis is not made again.
         """
         body = {
             "analysisId": analysis_id,
-            "location": {"lat": place.lat, "lng": place.lng, "trackId": place.track, "kmMarker": place.km},
+            "location": place.to_json(),
             "description": note,
             "source": "desktop",
             "detections": list(findings),
+            "missed": list(missed),
+            "photoTakenAt": taken_at.isoformat() if taken_at else None,
         }
         return _read(Defect.from_json, self._request("POST", "/defects", json=body))
+
+    def records(self) -> RecordList:
+        return _read(RecordList.from_json, self._request("GET", "/defects", params={"limit": LIST_SIZE}))
+
+    def record(self, record_id: str) -> Record:
+        return _read(Record.from_json, self._request("GET", f"/defects/{record_id}"))
+
+    def image(self, image_id: str) -> bytes:
+        return self._request("GET", f"/images/{image_id}").content
+
+    def correct(
+        self,
+        seen: Defect,
+        place: Place | None = None,
+        severity: Severity | None = None,
+        status: Status | None = None,
+    ) -> Record:
+        """Change a record. `seen` is what was on screen: when it is no longer true, the server refuses with 409."""
+        changes, before = {}, {}
+        if place:
+            changes["location"], before["location"] = place.to_json(), seen.place.to_json()
+        if severity:
+            changes["severity"], before["severity"] = severity, seen.severity
+        if status:
+            changes["status"], before["status"] = status, seen.status
+        return _read(Record.from_json, self._request("PATCH", f"/defects/{seen.id}", json={**changes, "seen": before}))
 
     def _open_session(self, path: str, body: dict | None = None) -> Session:
         self.session = _read(Session.from_json, self._request("POST", path, auth=False, json=body))

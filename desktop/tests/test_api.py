@@ -3,9 +3,10 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from conftest import SQUAT, analysis_json, defect_json, session_json
+from conftest import HEALTHY, SQUAT, analysis_json, defect_json, session_json
 from sikka_inspector.api import (
     ApiError,
+    Defect,
     NotSikka,
     Place,
     ServerTooSlow,
@@ -163,8 +164,40 @@ def test_save_defect(server, client):
     assert first.place == place
     assert b'"source":"desktop"' in server.requests[0].content
     assert json.loads(server.requests[0].content)["detections"] == [], "the server picks the main one"
-    client.save_defect("a1", place, findings=(0, 2))
-    assert json.loads(server.requests[-1].content)["detections"] == [0, 2]
+    client.save_defect("a1", place, "", (0, 2), ("Squats",), datetime(2026, 12, 20, 13, 5, tzinfo=UTC))
+    body = json.loads(server.requests[-1].content)
+    assert (body["detections"], body["missed"]) == ([0, 2], ["Squats"])
+    assert body["photoTakenAt"] == "2026-12-20T13:05:00+00:00"
+
+
+def test_records(server, client):
+    server.on("GET /defects", (200, {"items": [defect_json(), defect_json(id="d2", canEdit=False)], "total": 812}))
+    page = client.records()
+    assert server.requests[0].url.params["limit"] == "500"
+    assert [(item.id, item.can_edit) for item in page.items] == [("d1", True), ("d2", False)]
+    assert page.total == 812
+
+
+def test_record_is_drawn_with_the_severity_people_gave_it(server, client):
+    server.on("GET /defects/d1", (200, defect_json(severity="critical", detections=[HEALTHY, SQUAT], detectionIndex=1)))
+    record = client.record("d1")
+    assert (record.detection.name, record.detection.severity) == ("Squat", "critical")
+
+
+def test_correction_says_what_was_on_screen(server, client):
+    server.on("PATCH /defects/d1", (200, defect_json()))
+    seen = Defect.from_json(defect_json())
+    client.correct(seen, place=Place(35, 1, "", 2.5))
+    assert json.loads(server.requests[-1].content) == {
+        "location": {"lat": 35, "lng": 1, "trackId": "", "kmMarker": 2.5},
+        "seen": {"location": {"lat": 36.75, "lng": 3.06, "trackId": "DZ-04", "kmMarker": None}},
+    }
+    client.correct(seen, severity="low", status="false-alarm")
+    assert json.loads(server.requests[-1].content) == {
+        "severity": "low",
+        "status": "false-alarm",
+        "seen": {"severity": "high", "status": "pending"},
+    }
 
 
 def test_default_client_needs_no_session():

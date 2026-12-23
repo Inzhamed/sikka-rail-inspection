@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication, QWidget
 
-from sikka_inspector.api import Severity
+from sikka_inspector.api import Defect, Severity
 from sikka_inspector.nameplate_path import ARABIC_PATH, ARABIC_WIDTH, LATIN_PATH, LATIN_WIDTH
 
 
@@ -29,6 +29,7 @@ class Theme:
     ring: str
     accent: str
     severity: dict[Severity, str]
+    closed: str
 
 
 LIGHT = Theme(
@@ -43,6 +44,7 @@ LIGHT = Theme(
     ring="#12408F",
     accent="#E3EAF6",
     severity={"critical": "#A8121C", "high": "#CF4711", "medium": "#EE9A2B", "low": "#12408F"},
+    closed="#6B7A85",
 )
 DARK = Theme(
     background="#17212B",
@@ -56,6 +58,7 @@ DARK = Theme(
     ring="#9DBDF5",
     accent="#24395A",
     severity={"critical": "#F0524A", "high": "#F57A31", "medium": "#FFB847", "low": "#9DBDF5"},
+    closed="#8C9AA5",
 )
 
 # Photos do not change with the theme, so neither does what is drawn on them: colour, then text.
@@ -75,6 +78,8 @@ _SHAPES: dict[Severity, str] = {
     "medium": '<path d="M3.5 3.5H20.5V20.5H3.5Z" fill="{0}"/>',
     "low": '<circle cx="12" cy="12" r="8" fill="none" stroke="{0}" stroke-width="3.5"/>',
 }
+# A closed record needs nobody any more, so its mark is grey: a tick, or a cross for a false alarm.
+_CLOSED = {"resolved": "M3.5 12.5 9.5 18.5 20.5 6", "false-alarm": "M5 5 19 19M19 5 5 19"}
 
 
 def current_theme() -> Theme:
@@ -82,7 +87,17 @@ def current_theme() -> Theme:
 
 
 def severity_svg(severity: Severity) -> str:
-    shape = _SHAPES[severity].format(current_theme().severity[severity])
+    return _mark(_SHAPES[severity].format(current_theme().severity[severity]))
+
+
+def record_svg(defect: Defect) -> str:
+    if not defect.is_closed:
+        return severity_svg(defect.severity)
+    path = _CLOSED[defect.status]
+    return _mark(f'<path d="{path}" fill="none" stroke="{current_theme().closed}" stroke-width="3.5"/>')
+
+
+def _mark(shape: str) -> str:
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{shape}</svg>'
 
 
@@ -124,6 +139,21 @@ def app_icon() -> QIcon:
         paint_svg(painter, _compact_sign_svg() if side <= 32 else nameplate_svg(), QRectF(pixmap.rect()))
         painter.end()
         icon.addPixmap(pixmap)
+    return icon
+
+
+def svg_icon(svg: str, side: int) -> QIcon:
+    icon = QIcon()
+    for scale in (1, 1.25, 1.5, 2, 3):
+        pixmap = QPixmap(round(side * scale), round(side * scale))
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        paint_svg(painter, svg, QRectF(pixmap.rect()))
+        painter.end()
+        # The same drawing when its row is selected.
+        for mode in (QIcon.Mode.Normal, QIcon.Mode.Selected, QIcon.Mode.Disabled):
+            icon.addPixmap(pixmap, mode)
     return icon
 
 
@@ -211,6 +241,15 @@ def _stylesheet(theme: Theme) -> str:
     QLineEdit:disabled, QPlainTextEdit:disabled {{
         background: transparent; color: {theme.muted_foreground}; border-color: {theme.border};
     }}
+    QListWidget {{
+        background: {theme.card}; color: {theme.foreground};
+        border: 1px solid {theme.control}; border-radius: 6px; padding: 2px; outline: none;
+    }}
+    QListWidget:focus {{ border: 2px solid {theme.ring}; padding: 1px; }}
+    QListWidget::item {{ padding: 6px; border-radius: 4px; }}
+    QListWidget::item:hover {{ background: {theme.muted}; }}
+    QListWidget::item:selected {{ background: {theme.accent}; color: {theme.foreground}; }}
+
     QCheckBox {{ spacing: 8px; }}
     QCheckBox::indicator {{ width: 16px; height: 16px; }}
     QCheckBox::indicator:unchecked {{

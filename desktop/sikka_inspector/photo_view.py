@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -59,20 +61,37 @@ class PhotoView(QWidget):
         super().__init__()
         self._picture = QImage()
         self._scaled = QPixmap()
-        self._analysis: Analysis | None = None
+        self._detections: tuple[Detection, ...] = ()
+        self._rail_box: Box | None = None
+        self._hint = "Open a photo to start.\nIt works best from above, close to the rail head."
         self.setMinimumSize(320, 280)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setAccessibleName("No photo open")
 
     def show_photo(self, picture: QImage, name: str) -> None:
-        self._picture, self._scaled, self._analysis = picture, QPixmap(), None
+        self._picture, self._scaled = picture, QPixmap()
         self.setAccessibleName(f"Rail photo {name}")
-        self.setAccessibleDescription("")
-        self.update()
+        self._show_findings(())
+
+    def show_nothing(self, hint: str) -> None:
+        """No photo, and why."""
+        self._picture, self._scaled, self._hint = QImage(), QPixmap(), hint
+        self.setAccessibleName(hint)
+        self._show_findings(())
 
     def show_analysis(self, analysis: Analysis | None) -> None:
-        self._analysis = analysis
-        self.setAccessibleDescription(describe_findings(analysis) if analysis else "")
+        if analysis:
+            self._show_findings(analysis.detections, analysis.rail_box)
+        else:
+            self._show_findings(())
+
+    def show_finding(self, detection: Detection | None) -> None:
+        """What a saved record is about. Damage that a person reported has no box."""
+        self._show_findings((detection,) if detection else ())
+
+    def _show_findings(self, detections: Sequence[Detection], rail_box: Box | None = None) -> None:
+        self._detections, self._rail_box = tuple(detections), rail_box
+        self.setAccessibleDescription(describe_findings(self._detections))
         self.update()
 
     def sizeHint(self) -> QSize:
@@ -85,15 +104,13 @@ class PhotoView(QWidget):
         painter.fillRect(self.rect(), QColor(theme.muted))
         if self._picture.isNull():
             painter.setPen(QColor(theme.muted_foreground))
-            hint = "Open a photo to start.\nIt works best from above, close to the rail head."
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, hint)
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self._hint)
             return
 
         area = fit(self._picture.size(), QSizeF(self.size()))
         painter.drawPixmap(area.topLeft(), self._photo_for(area.size()))
-        if self._analysis:
-            painter.setClipRect(area)
-            self._paint_findings(painter, area, self._analysis)
+        painter.setClipRect(area)
+        self._paint_findings(painter, area)
 
     def _photo_for(self, size: QSizeF) -> QPixmap:
         """The photo in the exact number of screen pixels, kept until the window or the screen changes."""
@@ -108,21 +125,21 @@ class PhotoView(QWidget):
         self._scaled.setDevicePixelRatio(ratio)
         return self._scaled
 
-    def _paint_findings(self, painter: QPainter, area: QRectF, analysis: Analysis) -> None:
-        if analysis.rail_box:
-            _outline(painter, to_screen(analysis.rail_box, area), RAIL_OUTLINE, 2, dashed=True)
-        for detection in analysis.detections:
+    def _paint_findings(self, painter: QPainter, area: QRectF) -> None:
+        if self._rail_box:
+            _outline(painter, to_screen(self._rail_box, area), RAIL_OUTLINE, 2, dashed=True)
+        for detection in self._detections:
             _outline(painter, to_screen(detection.box, area), PHOTO_TAG[detection.severity][0], 3)
 
         font = self.font()
         font.setBold(True)
         painter.setFont(font)
         metrics = QFontMetricsF(font)
-        texts = [_label(detection) for detection in analysis.detections]
+        texts = [_label(detection) for detection in self._detections]
         sizes = [QSizeF(metrics.horizontalAdvance(text) + 12, metrics.height() + 4) for text in texts]
-        boxes = [to_screen(detection.box, area) for detection in analysis.detections]
+        boxes = [to_screen(detection.box, area) for detection in self._detections]
         labels = place_labels(area, list(zip(boxes, sizes, strict=True)))
-        for detection, text, label in zip(analysis.detections, texts, labels, strict=True):
+        for detection, text, label in zip(self._detections, texts, labels, strict=True):
             background, foreground = PHOTO_TAG[detection.severity]
             painter.fillRect(label, QColor(background))
             painter.setPen(QColor(foreground))

@@ -96,10 +96,10 @@ export function SaveForm(props: SaveFormProps) {
   const choices = result.detections.flatMap((item, index) => (item.severity ? [{ ...item, index }] : []));
   // By what was found, so the choice survives when the same photo has to be inspected again.
   const found = String(result.detections.map(({ label, box }) => [label, box]));
-  const fromModel = chosen?.of === found ? chosen.indexes : choices.length ? [main] : [];
-  const fromPerson = isMissed ? missed : [];
-  // One finding on its own is saved without asking.
+  // One finding on its own is saved without asking, even if it was unticked while there was a choice.
   const hasChoice = choices.length > (isMissed ? 0 : 1);
+  const fromModel = hasChoice && chosen?.of === found ? chosen.indexes : choices.length ? [main] : [];
+  const fromPerson = isMissed ? missed : [];
   const typeMissing = isMissed && missed.length === 0;
   const noneChosen = fromModel.length + fromPerson.length === 0;
   const count = fromModel.length + fromPerson.length;

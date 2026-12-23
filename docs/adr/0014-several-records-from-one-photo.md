@@ -27,4 +27,4 @@ On the 551 test and validation photos the model finds two things in 17, and neve
 - Records of one photo have the same place, so their pins lie on each other. The most urgent is on top, and the list and "Also in this photo" lead to the others.
 - Counts are of findings, not of photos.
 - The index of older versions, one record for each analysis, is replaced when the server starts.
-- The desktop tool lets people choose among what the model found. Missed damage is still reported on the website.
+- The desktop tool offers the same choice, missed damage included.

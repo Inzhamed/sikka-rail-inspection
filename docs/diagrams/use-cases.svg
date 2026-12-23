@@ -79,14 +79,14 @@
 <text x="1075" y="683.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Save the finding</text>
 <ellipse cx="1478" cy="677" rx="130" ry="31" fill="#DCE6F6" stroke="#14212B" stroke-width="1.6"/>
 <text x="1478" y="683.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Give its place</text>
-<ellipse cx="1075" cy="754" rx="148" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
+<ellipse cx="1075" cy="754" rx="148" ry="31" fill="#DCE6F6" stroke="#14212B" stroke-width="1.6"/>
 <text x="1075" y="750.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Report damage</text>
 <text x="1075" y="770.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >the model missed</text>
 <ellipse cx="640" cy="880" rx="145" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
 <text x="640" y="886.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >See defects on the map</text>
 <ellipse cx="640" cy="957" rx="145" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
 <text x="640" y="963.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Search and filter defects</text>
-<ellipse cx="640" cy="1034" rx="145" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
+<ellipse cx="640" cy="1034" rx="145" ry="31" fill="#DCE6F6" stroke="#14212B" stroke-width="1.6"/>
 <text x="640" y="1030.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >View a defect</text>
 <text x="640" y="1050.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >and its history</text>
 <ellipse cx="640" cy="1111" rx="145" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
@@ -94,9 +94,9 @@
 <text x="640" y="1127.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >urgent defects</text>
 <ellipse cx="1075" cy="957" rx="148" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
 <text x="1075" y="963.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Export the list (CSV)</text>
-<ellipse cx="1075" cy="1034" rx="148" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
+<ellipse cx="1075" cy="1034" rx="148" ry="31" fill="#DCE6F6" stroke="#14212B" stroke-width="1.6"/>
 <text x="1075" y="1040.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Correct the place</text>
-<ellipse cx="1075" cy="1111" rx="148" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
+<ellipse cx="1075" cy="1111" rx="148" ry="31" fill="#DCE6F6" stroke="#14212B" stroke-width="1.6"/>
 <text x="1075" y="1117.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Mark as false alarm</text>
 <ellipse cx="640" cy="1314" rx="145" ry="31" fill="#FFFFFF" stroke="#14212B" stroke-width="1.6"/>
 <text x="640" y="1320.0" font-size="17.5" fill="#14212B" font-weight="500" text-anchor="middle" >Follow a repair</text>

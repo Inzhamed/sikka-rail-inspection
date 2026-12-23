@@ -35,6 +35,9 @@ class Kind(Enum):
     START_DEMO = auto()
     INSPECT = auto()
     SAVE = auto()
+    LIST_RECORDS = auto()
+    OPEN_RECORD = auto()
+    CORRECT = auto()
 
 
 class Waiting(Enum):

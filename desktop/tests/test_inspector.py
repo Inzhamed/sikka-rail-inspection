@@ -1,10 +1,10 @@
 import httpx
 import pytest
 from conftest import HEALTHY, JOINT, SQUAT, analysis_json, defect_json, session_json
-from sikka_inspector.api import Photo, Place
+from sikka_inspector.api import Defect, Photo, Place
 from sikka_inspector.inspector import Inspector
 from sikka_inspector.jobs import GIVE_UP_AFTER, SLOW_AFTER, Kind, Waiting
-from sikka_inspector.wording import job_text
+from sikka_inspector.wording import job_text, saved_text
 
 PLACE = Place(36.75, 3.06)
 OFFLINE = httpx.ConnectError("refused")
@@ -70,6 +70,20 @@ def test_finding_is_saved_once(inspector, server, runner, photo):
     runner.answer()
     assert inspector.defect.id == "d1"
     assert not inspector.can_save
+
+
+def test_correcting_one_of_several_says_nothing_about_the_others(inspector, server, runner, photo):
+    inspected(inspector, server, runner, photo, SQUAT, JOINT)
+    server.on("POST /defects", (201, defect_json(samePhoto=[{}])))
+    inspector.save(PLACE, findings=(0, 1))
+    runner.answer()
+    assert saved_text(inspector.defect).startswith("2 findings saved at 36.75000")
+    assert "To correct them, open Records." in saved_text(inspector.defect)
+    inspector.corrected(Defect.from_json(defect_json(id="other")))
+    assert inspector.defect.from_photo == 2
+    there = {"lat": 35, "lng": 1, "trackId": "", "kmMarker": None}
+    inspector.corrected(Defect.from_json(defect_json(location=there, samePhoto=[{}])))
+    assert saved_text(inspector.defect).startswith("Defect saved at 35.00000")
 
 
 def test_failed_new_inspection_keeps_the_last_result(inspector, server, runner, photo):
