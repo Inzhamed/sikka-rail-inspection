@@ -1,6 +1,6 @@
 # Sikka web app
 
-React 18, TypeScript, Vite, Tailwind CSS, TanStack Query and Leaflet. Needs Node 22.12 or later.
+React 18, TypeScript, Vite, Tailwind CSS, TanStack Query and Leaflet. Needs Node 24 or later: the npm of older versions reads the lock file differently.
 
 ```bash
 npm ci

@@ -157,7 +157,7 @@ docker compose up --build
 The site is at http://localhost:8080 and the API docs at http://localhost:8000/docs. Use the demo
 button. To sign in as staff, add `ADMIN_EMAIL` and `ADMIN_PASSWORD` to `.env` and start again.
 
-Without Docker, you need Python 3.12, Node 22 and MongoDB on localhost:
+Without Docker, you need Python 3.12, Node 24 and MongoDB on localhost:
 
 ```bash
 cd backend
