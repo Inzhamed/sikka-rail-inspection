@@ -127,15 +127,18 @@ Set `CLIENT_IP_HEADER` to a header that the proxy itself sets. For a list such a
 document it, so **check it after the first deploy**:
 
 ```bash
-for i in $(seq 1 35); do
-  curl -s -o /dev/null -w "%{http_code} " -X POST -H "CF-Connecting-IP: 203.0.113.$i" \
-    https://<your-api>/api/auth/demo
+for header in CF-Connecting-IP X-Forwarded-For; do
+  for i in $(seq 1 35); do
+    curl -s -o /dev/null -w "%{http_code} " -X POST -H "$header: 203.0.113.$i" \
+      https://<your-api>/api/auth/demo
+  done; echo
 done
 ```
 
-The last answers must be `429`. If all 35 are `200`, visitors can choose their own address: remove
-`CLIENT_IP_HEADER`. Then open the demo from another network. If it answers `429` too, the header is
-missing and everybody shares one limit.
+The first line must have no `200` after the thirtieth, the second must end in `429`. On 24 December 2026
+Cloudflare refused every request of the first line itself (`403`), and the second ended in `429`. If all
+35 are `200`, visitors can choose their own address: remove `CLIENT_IP_HEADER`. Then open the demo from
+another network. If it answers `429` too, the header is missing and everybody shares one limit.
 
 ## API
 
@@ -235,7 +238,7 @@ emails, tokens or image ids. Error lines show the type and place of an error, no
    themselves. The free plan sleeps when unused.
 3. **Check** that `/api/ready` answers 200, then check the visitor addresses as described above.
 4. **Dashboard on GitHub Pages:** set *Pages > Source* to *GitHub Actions* and add the variable
-   `API_URL`, for example `https://sikka-api.onrender.com/api`.
+   `API_URL`, for example `https://<your-api>/api`. Copy the address from Render: it may add letters to the name.
 
 Run a single instance: limits, the waiting line and the lock that protects the last admin are kept in
 memory. The limits reset on restart.

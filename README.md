@@ -2,11 +2,9 @@
 
 **Find rail damage in a photo. Follow the repair on a map.**
 
-<!-- After the first deployment, uncomment the demo link and the CI badge below.
 **[Open the demo](https://inzhamed.github.io/sikka-rail-inspection/)** (no sign-up)
 
 [![CI](https://github.com/Inzhamed/sikka-rail-inspection/actions/workflows/ci.yml/badge.svg)](https://github.com/Inzhamed/sikka-rail-inspection/actions/workflows/ci.yml)
--->
 
 ![The landing page: a strip of rail photos with the damage marked in each](docs/screenshots/landing.png)
 

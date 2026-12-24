@@ -1,7 +1,7 @@
 # Publishes the website to GitHub Pages, only from commits on main that passed CI. A run started by hand, for example
 # after a change of API_URL, checks that first.
 # Before the first run: set Pages > Source to "GitHub Actions", and add the repository variable API_URL
-# (Settings > Secrets and variables > Actions > Variables), e.g. https://sikka-api.onrender.com/api
+# (Settings > Secrets and variables > Actions > Variables), e.g. https://<your-api>/api
 name: Deploy website
 
 on:
